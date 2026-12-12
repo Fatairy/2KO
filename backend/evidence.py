@@ -38,6 +38,32 @@ CONTENT_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 LEGACY_TABLE = re.compile(r"^(?P<path>.+?\.(?:csv|xlsx))[:!](?:(?P<sheet>[^!]+)!)?(?P<row>\d+)$")
+LEGACY_FILE = re.compile(r"^[^:]+\.(?:pdf|png|jpe?g)$", re.IGNORECASE)
+# Identifiers worth searching for in a cited PDF: ECN-2026-118, SHP-2026-04234, CMP-ECP-005, 4500318981, 5000413585.
+IDENTIFIER = re.compile(r"\b(?:[A-Z]{2,}(?:-[A-Z0-9]+)*-\d{2,}|\d{7,})\b")
+
+
+def _find_identifier(path: Path, excerpt: str) -> tuple[int, list[float]] | None:
+    """(1-based page, [x0,y0,x1,y1] page fractions) of the first identifier from the excerpt found in the PDF text."""
+    tokens = list(dict.fromkeys(IDENTIFIER.findall(excerpt)))
+    if not tokens:
+        return None
+    try:
+        import fitz  # pymupdf
+    except ImportError:
+        return None
+    try:
+        with fitz.open(path) as pdf:
+            for token in tokens:
+                for number, page in enumerate(pdf, start=1):
+                    hits = page.search_for(token)
+                    if hits:
+                        r, w, h = hits[0], page.rect.width or 1, page.rect.height or 1
+                        box = [max(0.0, r.x0 / w), max(0.0, r.y0 / h), min(1.0, r.x1 / w), min(1.0, r.y1 / h)]
+                        return number, [round(v, 4) for v in box]
+    except Exception:  # an unreadable PDF still opens as a whole page
+        return None
+    return None
 LEGACY_SOURCE_TYPE = {"tracker": "xlsx", "plan": "xlsx", "inbound": "xlsx", "reply": "email"}
 CONTRACT_ORIGINS = {"source", "gmail_metadata", "user_attested", "replay_fixture"}
 
@@ -226,6 +252,8 @@ class EvidenceReader:
                   "locator": {"kind": "message_span", "messageId": mid, "charStart": start, "charEnd": end}}
             return {"evidence": ev, "document": _document_out(doc)}
         m = LEGACY_TABLE.match(row["locator"])
+        if m is None and LEGACY_FILE.match(row["locator"]):
+            return self._legacy_file(row, base)
         if m is None:
             raise EvidenceError(422, "unmappable_locator", f"cannot map locator {row['locator']!r}")
         rel = m["path"]
@@ -233,6 +261,26 @@ class EvidenceReader:
         ev = {**base, "sourceType": "xlsx" if rel.endswith(".xlsx") else "csv", "file": rel,
               "fileHash": "sha256:" + doc["sha256"],
               "locator": {"kind": "table_row", "sheet": m["sheet"], "row": int(m["row"]), "column": None}}
+        return {"evidence": ev, "document": _document_out(doc)}
+
+    def _legacy_file(self, row: sqlite3.Row, base: dict[str, Any]) -> dict[str, Any]:
+        """A source that cites a whole PDF or image (the pump page's ECN and inspection notes).
+
+        Opens on the first page whose text layer names one of the excerpt's identifiers (ECN, batch, report
+        or PO number), boxed around that hit. A scan without a text layer, or no hit, opens page 1 whole.
+        """
+        rel = row["locator"]
+        doc = self._document_for_path(rel)
+        page, bbox, method = 1, [0, 0, 1, 1], "manual"
+        path = claims_mod.resolve_in(self.data_dir, rel) if self.data_dir else None
+        if rel.lower().endswith(".pdf") and path is not None and path.is_file():
+            hit = _find_identifier(path, row["excerpt"] or "")
+            if hit is not None:
+                page, bbox, method = hit[0], hit[1], "pdf-text-layer"
+        source_type = ("pdf_text" if method == "pdf-text-layer" else "pdf_image") if rel.lower().endswith(".pdf") else "scan_image"
+        ev = {**base, "sourceType": source_type, "file": rel,
+              "fileHash": "sha256:" + doc["sha256"],
+              "locator": {"kind": "page_box", "page": page, "bbox": bbox, "method": method, "ocrConf": None}}
         return {"evidence": ev, "document": _document_out(doc)}
 
     # -------------------------------------------------------------- messages
