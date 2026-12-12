@@ -144,7 +144,7 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
         )}
       </section>
       {!showActions && list && !noData && (
-        <TimelinePage key={`${selected}:${last?.lastSuccessfulAt}`} view="parts" list={list}
+        <TimelinePage key={`${selected}:${list.snapshotId}`} view="parts" list={list}
           materialId={cases.find(c => c.id === selected)?.materialId} />
       )}
       {selected && (
