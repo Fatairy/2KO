@@ -113,6 +113,26 @@ main{flex:1;min-height:0;position:relative;overflow:auto}
 .laterchip{display:flex;flex-direction:column;gap:3px;cursor:pointer}
 svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .foot{margin:0 18px 30px;font-size:12px;color:var(--ink2)}
+/* "?" = something we have, but nobody has confirmed it. Hover for why, click to decide. */
+.qm{position:absolute;top:10px;width:19px;height:19px;margin-left:-9px;border-radius:50%;background:var(--panel);border:2px solid var(--ds);color:var(--ds);
+    font:700 11.5px/15px var(--sans);text-align:center;z-index:6;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .1s}
+.qm:hover,.qm.on{transform:scale(1.18);background:var(--ds);color:#fff}
+.qm.ms{border-color:var(--ms);color:var(--ms)} .qm.ms:hover,.qm.ms.on{background:var(--ms);color:#fff}
+.qm.wait{border-color:var(--ink3);color:var(--ink2)} .qm.wait:hover{background:var(--ink2);color:#fff}
+.qm svg{width:11px;height:11px;margin-top:2px}
+.blab{position:absolute;top:12px;font-size:11.5px;font-weight:500;white-space:nowrap;z-index:3;color:var(--ink2);cursor:pointer}
+.nb{position:absolute;top:3px;bottom:3px;border-left:2px solid var(--ink);z-index:2;pointer-events:none}
+.nb span{position:absolute;bottom:-1px;left:4px;font-size:10px;color:var(--ink2);white-space:nowrap;background:var(--panel);padding:0 2px}
+.cell.risk{background:repeating-linear-gradient(135deg,var(--ds-bg) 0 4px,#fff 4px 7px);color:var(--ds);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ds-bd)}
+.pop{position:fixed;z-index:30;width:330px;background:var(--panel);border:1px solid var(--rule2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:12px 14px;font-size:12px;display:none}
+.pop.on{display:block}
+.pop .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);font-weight:600}
+.pop .t{font-weight:650;font-size:13px;margin:3px 0 8px;line-height:1.35}
+.pop .cl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:7px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.pop .cl .v{font-family:var(--mono);font-weight:600;text-align:right}
+.pop .stake{margin:8px 0;color:var(--ink)} .pop .stake b{color:var(--ds)}
+.pop .ft{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink2)}
+.pop .go{margin-left:auto;border:0;background:var(--ink);color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600}
 </style>
 <style>
 /* ---------- shared: decision panel (approval card + evidence) ---------- */
@@ -214,6 +234,7 @@ table.row th.hit{color:#9A6700}
 <main id="main"><div class="gantt" id="gantt"></div><div class="foot" id="foot"></div></main>
 <aside class="drawer" id="drawer"><button class="x" onclick="closeDrawer()" title="Close (Esc)">×</button><div class="dp" id="drawer-body"></div></aside>
 <div class="toast" id="toast"></div>
+<div class="pop" id="pop" onmouseenter="clearTimeout(showPop._t)" onmouseleave="hidePop()"></div>
 <script>
 /* =====================================================================================
    DATA. Real W51 numbers from Acme's snapshot (stock_snapshot.csv, weekly_plan_2026-W51.xlsx,
@@ -693,12 +714,11 @@ const inAxis = s => s && s!=='<' && dayIdx(s)>=0 && dayIdx(s)<ND;
 function segs(key){
   const B=INB[key], dec = B.item && approved(B.item);
   switch(key){
-    case '04287': return [{a:'2026-12-11',z:'2026-12-12',c:dec?'es':'es',t:dec?'chase sent · waiting for reply':'booked · not dispatched',dep:1},
-                          {a:'2026-12-12',z:null,c:'ov',t:'if it slips past Thu → Fri short 5,600',risk:1}];
+    case '04287': return [{a:'2026-12-11',z:'2026-12-12',c:'es',t:dec?'booked for today · chase sent':'booked for today · not dispatched'}];
     case '04308': return [{a:'2026-12-11',z:'2026-12-20',c:'es',t:'booked · dock Sun 20 Dec'}];
-    case '04234': return dec ? [{a:'<',z:'2026-12-10',c:'ok',t:'at sea'},{a:'2026-12-10',z:'2026-12-15',c:'es',t:'pick-up requested · dock Tue 15',dep:1}]
-                             : [{a:'<',z:'2026-12-10',c:'ok',t:'at sea · arrived 10 Dec'},{a:'2026-12-10',z:'2026-12-12',c:'ds',t:'port ≠ transit'},{a:'2026-12-12',z:'2026-12-16',c:'ms',t:'pick-up ?',dep:1}];
-    case '04246': return [{a:'<',z:'2026-12-18',c:'es',t:'at sea · port ETA 18 Dec',dep:1},{a:'2026-12-18',z:null,c:'ms',t:dec?'dock slot requested':'dock ?'}];
+    case '04234': return dec ? [{a:'<',z:'2026-12-10',c:'ok',t:'at sea'},{a:'2026-12-10',z:'2026-12-15',c:'es',t:'at port · truck requested · dock Tue 15'}]
+                             : [{a:'<',z:'2026-12-10',c:'ok',t:'at sea',after:'at the Hamburg terminal · no truck booked'}];
+    case '04246': return [{a:'<',z:'2026-12-18',c:'es',t:'at sea · port ETA 18 Dec',after:dec?'dock slot requested':'dock: no date'}];
     case '04281': return [{a:'2026-12-11',z:'2026-12-12',c:'ok',t:'air'}];
     case '04288': return [{a:'2026-12-12',z:'2026-12-14',c:'ok',t:'air'}];
     case '04237': return [{a:'<',z:'2026-12-15',c:'es',t:'at sea · port 15 Dec'},{a:'2026-12-15',z:'2026-12-17',c:'es',t:'promise 17'}];
@@ -707,12 +727,42 @@ function segs(key){
   }
   return [];
 }
+const QM = {
+  '04287':{d:'2026-12-12', c:'ds', stake:'If they arrive after Thursday: <b>Fri 18 short 5,600</b>. The next carton truck is Sun 20.', sent:'Chase sent · waiting for Karton Nowak\'s reply'},
+  '04234':{d:'2026-12-10', c:'ds', stake:'Not counted until a truck is booked. Rotors are <b>below safety all week</b>.'},
+  '04246':{d:'2026-12-18', c:'ms', stake:'Not counted until it docks: below safety from <b>Mon 21</b>.', sent:'Dock slot requested · waiting for the carrier'},
+  'gr585':{d:'2026-12-08', c:'ds', stake:'Taken out of stock until Clara decides: below safety <b>two days earlier</b>.'},
+  'wz286':{d:'2026-12-09', c:'ds', stake:'No shortage either way, but cover drops from 147 to <b>47 days</b>.'},
+  'po980':{d:null, c:'ds', stake:'No shortage before January, but every plan after Christmas reads SAP\'s 25 Jan.'},
+};
+const CLCOL = {confirmed:'--ok', estimate:'--es', disputed:'--ds', risk:'--ds', stale:'--st', missing:'--ms', superseded:'--ink3'};
+/* one marker per open question; it stays (as "waiting") after a chase or request is approved, until the answer arrives */
+function qmHTML(key, style){
+  const q=QM[key]; if(!q) return ''; const B=INB[key]||ADJ[key], it=IT[B.item]; if(!it) return '';
+  const d=S.decided[it.id];
+  if(d && !(d.action==='approved' && q.sent)) return '';
+  const wait = d && q.sent;
+  return `<span class="qm ${wait?'wait':q.c} ${S.pop===key?'on':''}" style="${style}" onmouseenter="showPop('${key}',this)" onmouseleave="hidePop()" onclick="event.stopPropagation();hidePop(1);openItem('${it.id}')">${wait?ic('mail'):'?'}</span>`;
+}
+function showPop(key, el){
+  clearTimeout(showPop._t);
+  const q=QM[key], B=INB[key]||ADJ[key], it=IT[B.item], d=S.decided[it.id], pop=$('#pop');
+  pop.innerHTML = `<div class="k">${esc(it.kind)} · <span class="av need" style="width:15px;height:15px;font-size:9px;vertical-align:-3px">${AVATAR[it.id]}</span> ${PEOPLE[AVATAR[it.id]]}</div>
+    <div class="t">${d?esc(q.sent):esc(it.title)}</div>
+    <div class="cl">${it.claims.map(c=>`<span>${esc(c.label)}</span><span class="v" style="color:var(${CLCOL[c.st]||'--ink'});${c.strike?'text-decoration:line-through':''}">${esc(c.value)}</span>`).join('')}</div>
+    <div class="stake">${q.stake}</div>
+    <div class="ft">${d?'Approved '+esc(d.at):`Decide by <b class="mono" style="color:var(${it.by.startsWith(TODAY)?'--ds':'--ink'})">${esc(it.byLabel)}</b>`}<button class="go" onclick="hidePop(1);openItem('${it.id}')">See the sources →</button></div>`;
+  const r=el.getBoundingClientRect(); pop.classList.add('on');
+  const w=330, h=pop.offsetHeight; let x=r.left+r.width/2-w/2, y=r.bottom+8;
+  x=Math.max(10,Math.min(innerWidth-w-10,x)); if(y+h>innerHeight-10) y=r.top-h-8;
+  pop.style.left=x+'px'; pop.style.top=y+'px';
+}
+function hidePop(now){ clearTimeout(showPop._t); if(now){ $('#pop').classList.remove('on'); return; } showPop._t=setTimeout(()=>$('#pop').classList.remove('on'),180); }
 function laterHTML(key){
   const B=INB[key]||ADJ[key]; const dec=B.item&&approved(B.item);
   if(key==='po980') return dec ? `<div class="laterchip" onclick="openItem('cnf-980')"><span class="pill p-ok">${ic('check')}OC 1 Feb</span><span class="faint">SAP ticket to Nils</span></div>`
-    : `<div class="laterchip" onclick="openItem('cnf-980')"><span><span class="pill p-ds">SAP 25 Jan</span></span><span><span class="pill p-ds">OC 1 Feb</span> <b class="mono" style="color:var(--ds)">+7 d</b></span></div>`;
+    : `<div class="laterchip" style="position:relative;padding-left:24px" onclick="openItem('cnf-980')">${qmHTML('po980','left:9px;top:3px')}<span>SAP <b class="mono">25 Jan</b> · OC <b class="mono">1 Feb</b></span><b class="mono" style="color:var(--ds)">+7 days</b></div>`;
   if(key==='04287') return `<span class="faint">next carton truck: SHP-04308, Sun 20</span>`;
-  if(key==='04246') return `<span style="color:var(--ms)">dock: no date from any source</span>`;
   return '';
 }
 function rowsOf(p){
@@ -726,6 +776,12 @@ function visibleRow(r){
   if(S.who==='M') return !!r.item;
   return r.item && AVATAR[r.item]===S.who;
 }
+/* the day a part's open delivery is needed by: its first short day, or the first day below safety */
+function needBy(p){
+  const fs=firstShort(p,'worst'); if(fs) return {slot:fs.slot, txt:'needed by '+SLOTS[fs.slot].l};
+  const fl=firstLow(p,'worst'); if(fl!==null) return {slot:fl, txt:'needed by '+SLOTS[fl].l+' for safety'};
+  return null;
+}
 function partFlag(p){
   const fs=firstShort(p,S.scen); if(fs) return {slot:fs.slot, red:true, txt:`runs out · −${fmt(fs.unmet)}`};
   const fl=firstLow(p,S.scen); if(fl!==null) return {slot:fl, red:false, txt:'below safety'};
@@ -733,7 +789,7 @@ function partFlag(p){
 }
 function partPill(p){
   const fs=firstShort(p,S.scen), fl=firstLow(p,S.scen);
-  if(fs) return `<span class="pill p-ds">short ${SLOTS[fs.slot].l} · −${fmt(fs.unmet)}</span>`;
+  if(fs) return `<span class="pill p-ds">${firstShort(p,'exp')?'short':'at risk'} ${SLOTS[fs.slot].l} · −${fmt(fs.unmet)}</span>`;
   if(fl!==null) return `<span class="pill p-st">below safety ${SLOTS[fl].l}</span>`;
   return `<span class="pill p-ok">${ic('check','width:12px;height:12px')}covered</span>`;
 }
@@ -758,13 +814,14 @@ function renderGantt(){
     const rows=rowsOf(p).filter(visibleRow);
     if(S.who!=='all' && !rows.length) return;
     if(S.who==='all' && false) return;
-    const pr=project(p,S.scen), fl=partFlag(p);
+    const pr=project(p,S.scen), pe=project(p,'exp'), fl=partFlag(p);
     h+=`<div class="row part"><div class="lab"><span class="pico">${ic(PICON[p.key])}</span><span class="nm">${esc(p.name)}</span><span class="sp"></span>${partPill(p)}
         <div class="meta">${p.id} · ${fmt(pr.start)} in stock · ${fmt(p.demand)}/day · safety ${k(p.safety)}</div></div><div class="track">${axisBg()}`;
     pr.forEach((r,i)=>{ const x=dayIdx(SLOTS[i].d); if(x<0||x>=ND) return;
-      h+=`<div class="cell ${r.unmet?'short':r.low?'low':''}" style="left:calc(${x/ND*100}% + 2px);width:calc(${100/ND}% - 4px)" title="${SLOTS[i].l}: open ${fmt(r.open)} + in ${fmt(r.qin)} − use ${fmt(r.use)} = ${r.unmet?'short '+fmt(r.unmet):fmt(r.close)}">${r.unmet?'−'+k(r.unmet):k(r.close)}</div>`; });
+      const cls = r.unmet ? (pe[i].unmet ? 'short' : 'risk') : r.low ? 'low' : '';
+      h+=`<div class="cell ${cls}" style="left:calc(${x/ND*100}% + 2px);width:calc(${100/ND}% - 4px)" title="${SLOTS[i].l}: open ${fmt(r.open)} + in ${fmt(r.qin)} − use ${fmt(r.use)} = ${r.unmet?'short '+fmt(r.unmet):fmt(r.close)}${cls==='risk'?' · only if the open question goes the wrong way':''}">${r.unmet?'−'+k(r.unmet):k(r.close)}</div>`; });
     if(fl) h+=`<div class="flag ${fl.red?'red':'amb'}" id="flag-${p.key}" style="left:${xc(SLOTS[fl.slot].d)}%">${ic('flag')}</div>`;
-    h+=`</div><div class="later">${fl?`<span style="color:var(${fl.red?'--ds':'--st'});font-weight:700">${fl.red?'runs out':'below safety'} ${SLOTS[fl.slot].l}</span>${fl.red?`<div class="mono" style="color:var(--ds)">−${fmt(firstShort(p,S.scen).unmet)}</div>`:''}`:'<span class="faint">to Wed 23</span>'}</div></div>`;
+    h+=`</div><div class="later">${fl?`<span style="color:var(${fl.red?'--ds':'--st'});font-weight:700">${fl.red?(firstShort(p,'exp')?'runs out':'at risk'):'below safety'} ${SLOTS[fl.slot].l}</span>${fl.red?`<div class="mono" style="color:var(--ds)">−${fmt(firstShort(p,S.scen).unmet)}</div>`:''}`:'<span class="faint">to Wed 23</span>'}</div></div>`;
 
     rows.forEach(r=>{
       const isAdj=r.kind==='adj', B=isAdj?ADJ[r.key]:INB[r.key], it=r.item?IT[r.item]:null;
@@ -780,14 +837,21 @@ function renderGantt(){
         </div><div class="track" style="height:38px">${axisBg()}`;
       if(isAdj){
         const dec=approved(r.item); const x=xc(B.d);
-        h+=`<div class="dia ${dec?'ok':'ds'}" id="end-${r.key}" style="left:${x}%" ${click}></div>
-            <div class="dlab" style="left:calc(${x}% + 14px);color:var(${dec?'--ink2':'--ds'})" ${click}>${dec ? (r.key==='gr585'?'block requested · Nils keys it':'8,000 taken · correction to Nils') : (r.key==='gr585'?'failed inspection 8 Dec · 1,400 still unrestricted':'SAP 80,000 · delivery note 8,000 (×10)')}</div>`;
+        h+=`<div class="dia ${dec?'ok':'ds'}" style="left:${x}%" ${click}></div>
+            <div class="dlab" style="left:calc(${x}% + 14px);color:var(${dec?'--ink2':'--ink'})" ${click}>${dec ? (r.key==='gr585'?'block requested · Nils keys it':'8,000 taken · correction to Nils') : (r.key==='gr585'?'1,400 failed inspection':'80,000 or 8,000?')}</div>
+            ${qmHTML(r.key,`left:calc(${x}% + ${r.key==='gr585'?160:128}px)`)}`;
       } else {
         const first=B.ms.find(m=>m.d);
         segs(r.key).forEach(s=>{
           const a=xc(s.a), z=xc(s.z); if(s.a==='<' && first && dayIdx(first.d)<0) s.t=`◂ ${dShort(first.d)} · ${s.t}`;
-          h+=`<div class="bar ${s.c} ${s.flat?'flat':''} ${it&&S.sel===it.id?'sel':''}" ${s.dep?`id="end-${r.key}"`:''} style="left:${a}%;width:max(${z-a}%,8px)" ${s.flat?'':click} title="${esc(B.label)}">${s.t}</div>`;
+          const narrow = (z-a) < 3/ND*100 + 0.1;
+          h+=`<div class="bar ${s.c} ${s.flat?'flat':''} ${it&&S.sel===it.id?'sel':''}" style="left:${a}%;width:max(${z-a}%,8px)" ${s.flat?'':click} title="${esc(B.label)}">${narrow?'':s.t}</div>`;
+          const side = narrow ? s.t + (s.after?' · '+s.after:'') : s.after;
+          if(side) h+=`<span class="blab" style="left:calc(${z}% + ${QM[r.key]&&qmHTML(r.key,'')?18:8}px)" ${click}>${esc(side)}</span>`;
         });
+        if(QM[r.key] && QM[r.key].d) h+=qmHTML(r.key, `left:${xc(QM[r.key].d)}%`);
+        const nb = it && needBy(p);
+        if(nb) h+=`<div class="nb" style="left:${dayIdx(SLOTS[nb.slot].d)/ND*100}%"><span>${nb.txt}</span></div>`;
       }
       h+=`</div><div class="later">${laterHTML(r.key)}</div></div>`;
       if(hasSteps && S.open[r.key]) B.ms.forEach(m=>{
@@ -814,6 +878,7 @@ function drawDeps(){
   // now line at 12 Dec 08:55 inside the track column
   const tr=g.querySelector('.axis .track').getBoundingClientRect();
   const nowX = tr.left-G.left + (dayIdx(TODAY)+0.37)/ND*tr.width; $('#nowline').style.left=nowX+'px';
+  return;
   let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.8"/></marker></defs>`;
   PARTS.forEach(p=>{
     const f=document.getElementById('flag-'+p.key); if(!f) return; const F=f.getBoundingClientRect();
@@ -834,7 +899,7 @@ function drawDeps(){
 
 function renderTop(){
   $('#who').innerHTML = Object.entries(PEOPLE).map(([k2,n])=>`<button class="${S.who===k2?'on':''}" onclick="S.who='${k2}';render()">${k2==='all'?'':`<span class="av" style="width:16px;height:16px;font-size:9.5px">${k2}</span>`}${n}</button>`).join('');
-  $('#scen').innerHTML = `<button class="${S.scen==='worst'?'on':''}" onclick="S.scen='worst';render()" title="Disputed deliveries count on the later date; at-risk or undated ones not at all">Worst credible</button><button class="${S.scen==='exp'?'on':''}" onclick="S.scen='exp';render()" title="Everything as booked">As booked</button>`;
+  $('#scen').style.display='none'; if(0) $('#scen').innerHTML = `<button class="${S.scen==='worst'?'on':''}" onclick="S.scen='worst';render()" title="Disputed deliveries count on the later date; at-risk or undated ones not at all">Worst credible</button><button class="${S.scen==='exp'?'on':''}" onclick="S.scen='exp';render()" title="Everything as booked">As booked</button>`;
   $('#nosend').innerHTML = `${ic('lock')}Nothing is sent or written to SAP without you`;
   const its=[...ITEMS].filter(it=>S.who==='all'||S.who==='M'||AVATAR[it.id]===S.who).sort((a,b)=>(S.decided[a.id]?1:0)-(S.decided[b.id]?1:0)||a.by.localeCompare(b.by));
   const n=its.filter(it=>!S.decided[it.id]).length;
@@ -842,16 +907,15 @@ function renderTop(){
     return `<button class="nchip ${d?'done':''}" onclick="openItem('${it.id}')"><span class="av ${d?'':'need'}">${AVATAR[it.id]}</span>${esc(it.short)}<span class="by ${!d&&it.by.startsWith(TODAY)?'urgent':''}">${d?(d.action==='approved'?'approved':'rejected'):'by '+esc(it.byLabel)}</span></button>`; }).join('');
   $('#legend').innerHTML = `<span class="it"><span class="sw" style="background:var(--ok-bg);border:1px solid var(--ok-bd)"></span>confirmed</span>
     <span class="it"><span class="sw" style="background:var(--es-bg);border:1px solid var(--es-bd)"></span>booked / estimate</span>
-    <span class="it"><span class="sw" style="background:var(--ds-bg);border:1px solid var(--ds-bd)"></span>sources disagree</span>
-    <span class="it"><span class="sw" style="border:1.5px dashed var(--ms-bd)"></span>no date</span>
-    <span class="it"><span class="sw" style="background:repeating-linear-gradient(135deg,var(--ds-bg) 0 4px,#fff 4px 7px);border:1.5px dashed var(--ds-bd)"></span>if it slips</span>
+    <span class="it"><span class="qm" style="position:static;margin:0;width:16px;height:16px;font-size:10px;line-height:12px">?</span>not confirmed · hover for why</span>
+    <span class="it"><span class="qm ms" style="position:static;margin:0;width:16px;height:16px;font-size:10px;line-height:12px">?</span>no date</span>
+    <span class="it"><span class="qm wait" style="position:static;margin:0;width:16px;height:16px">${ic('mail')}</span>waiting for a reply</span>
+    <span class="it"><span style="display:inline-block;width:2px;height:12px;background:var(--ink)"></span>needed by</span>
     <span class="it" style="color:var(--ds)">${ic('flag')}runs out</span><span class="it" style="color:var(--st)">${ic('flag')}below safety</span>
-    <span class="it"><span class="sw" style="background:var(--low)"></span>stock below safety</span><span class="it"><span class="sw" style="background:var(--short)"></span>short</span>
+    <span class="it"><span class="sw" style="background:var(--low)"></span>stock below safety</span><span class="it"><span class="sw" style="background:repeating-linear-gradient(135deg,var(--ds-bg) 0 3px,#fff 3px 5px);box-shadow:inset 0 0 0 1px var(--ds-bd)"></span>short if a ? goes wrong</span><span class="it"><span class="sw" style="background:var(--short)"></span>short</span>
     <span class="it"><span class="av need" style="width:16px;height:16px;font-size:9.5px">R</span>who decides</span>
-    <span class="it faint">Click a bar to decide · ▸ shows the shipment's steps</span>`;
-  $('#foot').innerHTML = S.scen==='worst'
-    ? 'Worst credible: a disputed or unconfirmed delivery counts on its later date; a delivery with no dock date or at risk is not counted; stock a source disputes (the failed lot, the crossed-out 80,000) is taken out. 21–23 Dec assume W51 rates (the W52 plan is not in the data). 6 more parts are covered through Wed 23.'
-    : 'As booked: every delivery on its booked or SAP date, SAP stock as booked. Switch to Worst credible to see what is at stake.';
+    <span class="it faint">Click a ? or a bar to decide · ▸ shows the shipment's steps</span>`;
+  $('#foot').innerHTML = 'Stock counts only what nobody disputes: a delivery with a ? counts on its later date, or not at all if it has no dock date; stock a source disputes (the failed lot, the crossed-out 80,000) is taken out. Hatched days are short only if a ? goes the wrong way. 21–23 Dec assume W51 rates (the W52 plan is not in the data). 6 more parts are covered through Wed 23.';
 }
 function render(){
   renderTop(); renderGantt();

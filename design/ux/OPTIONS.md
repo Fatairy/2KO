@@ -6,11 +6,12 @@ Chosen with Karim on 12 Dec after the four directions below felt noisy. It borro
 
 - **One group per part**, time running left to right (7–24 Dec, plus a "Later" column for Jan/Feb).
 - The part's header row carries its **coverage** (amber = below safety, red = short) and a **flag** on the day it runs out or drops below safety.
-- **Each delivery is one bar** with an icon (truck, ship, plane) and a status colour: green confirmed, blue booked, red sources disagree, dashed violet no date, red hatched "if it slips".
-- **Dependency arrows** run from the bar that should cover a part to the part's flag: grey dashed = open, red = arrives too late, green solid = decided.
+- **Each delivery is one bar** with an icon (truck, ship, plane) and a status colour (green confirmed, blue booked), drawn only as far as we actually know it.
+- **A small `?` marks what we have but nobody has confirmed**, on the exact date it concerns ("booked for today, not dispatched", "port vs in transit", "no dock date", "1,400 failed inspection"). Hovering it shows the sources, what is at stake and the decide-by; clicking opens the decision. After a chase is approved the `?` turns into an envelope (waiting for the reply). Every `?` comes from a real conflict in the data, never from an invented what-if.
+- **Needed-by tick** on each open delivery row: the day its part runs short or drops below safety. No arrows between rows, and no scenario toggle: stock counts only what nobody disputes, and days that are short only if a `?` goes wrong are hatched ("at risk"), not solid red.
 - **Raj's steps are folded** under a chevron (departed → port → pick-up → dock, each with its source); everyone else sees one bar.
 - **Avatars say who decides**; the "Needs a decision" strip at the top lists them by decide-by. The person filter (Maren, Felix, Raj, Clara) shows only their rows.
-- **Clicking a bar opens the same panel** from the right: sources side by side, the highlight in the original page, the effect on the projection, approve / edit / reject. Approving changes the bars, arrows and stock cells.
+- **Clicking a bar opens the same panel** from the right: sources side by side, the highlight in the original page, the effect on the projection, approve / edit / reject. Approving changes the bars, markers and stock cells.
 
 The four earlier directions are kept in [`directions.html`](directions.html) for comparison; the analysis below is about them.
 
