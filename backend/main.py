@@ -400,6 +400,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     mail_watch.start(settings)  # live mode: new supplier emails and replies every minute (MAIL_WATCH=0 to stop)
 
+    from . import portal_watch
+
+    portal_watch.start(settings, refresh_lock)  # live mode: refresh from the portal every hour (PORTAL_REFRESH_MINUTES)
+
     if FRONTEND_DIST.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
 

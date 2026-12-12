@@ -54,7 +54,7 @@ A database is pinned to its mode and planning settings on first use. Opening it 
 
 ### Scheduled portal refresh
 
-With the live API running on `127.0.0.1:8000`, `.venv/bin/python scripts/refresh_live.py` requests one portal refresh. Schedule this command once per installation at five-minute intervals. It skips non-live servers and overlapping imports. The local OpenCode automation is named **2KO live portal refresh**; pause it there to stop scheduled imports. The server and scheduler must be running, but the browser can be closed.
+In live mode the server refreshes from the Acme portal by itself every hour (`backend/portal_watch.py`), exactly like the **Refresh from portal** button, which stays available for an immediate refresh. Set `PORTAL_REFRESH_MINUTES` to change the interval, or `0` to switch it off. Scheduled and manual refreshes share one lock, so they never overlap. Live mode refreshes from the portal only; demo and replay keep their local reload. `.venv/bin/python scripts/refresh_live.py` still requests one portal refresh from the command line; an external scheduler is no longer needed.
 
 Visible live tabs check for new snapshots every 20 seconds and when reopened. A failed sync keeps the last working forecast. Supplier sends and reply decisions still require approval.
 
