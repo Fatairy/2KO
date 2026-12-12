@@ -60,7 +60,7 @@
 
 ## Data check (ours)
 
-Confirms: 297 OC PDFs in four languages; 5 OCs confirm prices above the PO; 14 OC lines confirm a later date than the ERP promised date (2 to 14 days; 11 of them Felix's Boise and Hwaseong POs; our own parse, DATA_ANALYSIS.md says 3); Boise OCs say freight is added to the invoice while SAP says DDP; no confirmed-date field in the exports.
+Confirms: 297 OC PDFs in four languages; 5 OCs confirm prices above the PO; 3 OC lines confirm a later date than the ERP promised date, by 7 to 14 days: 4500318980/1 Hwaseong (open), 4500318726/1 Boise and 4500318822/1 Karton Nowak (both delivered) (corrected 12 Dec from 14, which came from a parsing bug; `contracts/core/fixtures/oc-later-than-sap.json`); Boise OCs say freight is added to the invoice while SAP says DDP; no confirmed-date field in the exports.
 
 ## Open questions
 
@@ -106,7 +106,7 @@ Reply in the existing thread. Skips the broad-pain question: Felix already answe
 > Thanks,
 > Karim, Team 2KO
 
-Note for Karim: PO 4500318980 is Felix's own (Hwaseong MCB-48) and still open. Parsing all OC PDFs against `promised_date` gives 14 lines with a later confirmed date (Boise 7, Hwaseong 4, Dongguan 2, Karton Nowak 1).
+Note for Karim: PO 4500318980 is Felix's own (Hwaseong MCB-48) and still open. Parsing all OC PDFs against `promised_date` gives 3 lines with a later confirmed date: 4500318980/1 Hwaseong (open), 4500318726/1 Boise and 4500318822/1 Karton Nowak (both delivered) (corrected 12 Dec from 14; `contracts/core/fixtures/oc-later-than-sap.json`).
 
 #### Reply 2026-12-11 22:58 (word for word)
 
@@ -119,5 +119,32 @@ Note for Karim: PO 4500318980 is Felix's own (Hwaseong MCB-48) and still open. P
 > For Korean or Chinese documents I usually ask the supplier contact or use enough translation to find dates and quantities. Polish is Paul’s world with Karton Nowak, so ask him about that shutdown notice. A translated alert with the original attached would be useful, though I would want to see what it actually says before escalating a plant shutdown.
 >
 > Let software read documents, compare them with the PO, flag a changed date or quantity, and prepare a chase mail. It can remind people all day long. I want to approve anything sent in my name at first. Seo-yeon would call me within a minute if a robot suddenly started writing like Felix.
+>
+> Felix
+
+### 3. Sent 2026-12-12 11:11 from 2koteamlio@gmail.com (Karim's yes): round two, completeness test set
+
+**Subject:** Which facts do you need from a confirmation? (5 min, today)
+
+> Hi Felix,
+>
+> Thanks again for last night. We now read your confirmations and contracts automatically, and want to test that we catch what you need, not just what we guessed. Partial answers are fine; today would help most.
+>
+> 1. When you open an order confirmation or a supplier contract, which facts do you look for or act on? A list of 5-10 is perfect. (For example: confirmed date, price, Incoterm, payment terms, a footnote like Boise's "EXW Boise ... DDP is not agreed", ProRotor's "moulded to drawing rev. B", or in a contract the price validity and the late-delivery damages.)
+> 2. Optional: pick one recent confirmation and tell us where each fact sits (header, item line, footnote, stamp) and its value.
+> 3. What is often wrong, hidden or easy to miss on these documents?
+>
+> Thanks,
+> Karim, Team 2KO
+
+#### Reply 2026-12-12 11:14 (word for word)
+
+> Hi Karim,
+>
+> For a confirmation I need the PO number, part number, quantity, confirmed delivery date, unit price and currency, Incoterm, payment terms, any split deliveries, and every little qualification they have tucked into the small print. The date and quantity decide my day, then price and delivery terms decide whether I need to call somebody. On paper, yes. In real life, the dangerous bit is often a footer saying “subject to capacity” or “EXW”, while the order itself says something else.
+>
+> I filed Boise’s acknowledgement this morning. The PO reference and line details are normally in the header and item table, while their EXW wording tends to sit in the acknowledgement text or footer. EXW on their papers and DDP on our orders, ever since the vendor was created. The freight invoices go to Finance, so I never see the full damage.
+>
+> What gets missed are changed dates in a line item, a revised price hidden in a note, and confirmations that look routine enough that nobody compares them to the order. A tool should show me the differences, with the original order value beside the supplier value, otherwise it is just another PDF reader wearing a nice shirt. Anyway, I still have an SAP ticket from 2021 for a “confirmed by supplier” field, because otherwise you wait for IT.
 >
 > Felix

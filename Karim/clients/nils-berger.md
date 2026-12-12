@@ -92,3 +92,32 @@ From before the first round:
 > A tool may read the existing exports, flag evidence for a likely shortage or bad master data, and keep an audit log. I would review anything that changes SAP, sends supplier communication in Acme’s name, or overwrites a date. For production I would also ask about SSO, EU hosting, DPA, and whether Acme data trains anyone’s model. Every vendor this year had an agent, none of them had a DPA.
 >
 > Nils
+
+### 2. Sent 2026-12-12 11:12 from 2koteamlio@gmail.com (Karim's yes): round two, completeness test set
+
+**Subject:** Codes that don't map: which ones matter? (5 min, today)
+
+> Hi Nils,
+>
+> A precise one, as you prefer. Supplier documents carry their own codes: ProRotor's confirmations list PR-IM-0312 where SAP has CMP-ECP-003, for example. We want to check we catch the identifiers you need.
+>
+> 1. Which codes and identifiers on supplier documents do you need to map or check (part numbers, PO and item, GR number, batch, supplier number, units)? A list of 5-10 is perfect.
+> 2. Optional: pick one document and tell us where each code sits and its value.
+> 3. Which mappings are most often wrong or missing in master data?
+>
+> Thanks,
+> Karim, Team 2KO
+
+#### Reply 2026-12-12 11:14 (word for word)
+
+> Hi Karim,
+>
+> For confirmations, match supplier number, supplier part number, Acme material number, PO number, PO item, ordered quantity, unit, confirmed delivery date and revision where they show one. Batch and GR number come later at receiving, so they are useful for traceability but do not belong on most confirmations.
+>
+> The Acme PO and item are the practical anchors. Supplier part numbers need a maintained cross-reference somewhere outside standard ECC material master logic, otherwise you will build Felix another spreadsheet with a nicer logo. Sudo, my cat, has better tolerance for unmapped identifiers than I do.
+>
+> Missing or stale supplier-to-Acme material mappings are the usual problem, especially after engineering changes. The material master is procurement's responsibility. If you identify a bad mapping, show the evidence and give us a list. Ticket, please.
+>
+> Supplier documents are on the supplier folders you received. SAP PO material and item data comes from EKPO, confirmations would be EKES if we actually used confirmation control. We do not, so buyers type dates into EKET in ME22N.
+>
+> Nils

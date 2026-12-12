@@ -5,8 +5,8 @@ For the pitch slides: how we went from a first email to Acme's real pains and re
 ## The flow at a glance
 
 ```
-Read brief + data  →  First contact (Felix)  →  Interview structure  →  Five interviews  →  Shared requirement  →  One core, tailored last step
-   11 Dec, 18:11         11 Dec, 19:35            11 Dec, evening        11 Dec, 22:53–22:58     all five agree            11 Dec, side chat
+Read brief + data  →  First contact (Felix)  →  Interview structure  →  Five interviews  →  Shared requirement  →  One core, tailored last step  →  Round two: what to extract
+   11 Dec, 18:11         11 Dec, 19:35            11 Dec, evening        11 Dec, 22:53–22:58     all five agree            11 Dec, side chat              12 Dec, 11:11–11:16
 ```
 
 ## 1. Read the brief and the data first
@@ -17,7 +17,7 @@ The brief warns that Acme's people "answer what you ask" and "do not volunteer",
 
 | Person | Case we cited | Where it comes from |
 |---|---|---|
-| Felix | PO 4500318980: Hwaseong confirms 1 Feb, SAP still says 25 Jan | OC PDF vs `purchase_orders_2025H2-2026.csv` (our parse found 14 such lines) |
+| Felix | PO 4500318980: Hwaseong confirms 1 Feb, SAP still says 25 Jan | OC PDF vs `purchase_orders_2025H2-2026.csv` (3 such lines in all: 4500318980/1 Hwaseong (open), 4500318726/1 Boise and 4500318822/1 Karton Nowak (both delivered); `contracts/core/fixtures/oc-later-than-sap.json`) |
 | Raj | SHP-2026-04234: the tracker says in transit, SAP says discharged in Hamburg on 10 Dec | `open_shipments_tracker_v37…xlsx` vs `open_shipments.csv` |
 | Nils | GR 5000413588: SAP has 80,000 HV labels, the scan says 8,000 by hand | `goods_receipts.csv` vs a delivery-note scan |
 | Clara | GR 5000413585: the Pune lot failed inspection (9 of 125 leaking) but is still unrestricted | inspection report PDF vs `stock_snapshot.csv` |
@@ -95,11 +95,45 @@ Three of them also asked, unprompted, to see where an answer comes from: Felix (
 | Clara | **Rule check / audit matching** | Rules extracted from documents become expected claims; data supplies actual claims; anything without a match shows as open, with buttons (assign, request a document, approve an exception). Closed items become audit evidence. | "A tool may collect evidence, flag expiry dates, compare a supplier confirmation's drawing revision with the released revision, and prepare the decision." |
 
 Clara's view runs three checks on real data, each matching her own words:
-1. **Drawing revision:** Dongguan moulds impeller CMP-ECP-003 to rev C; the released revision in master data is rev B (ProRotor still moulds to rev B).
+1. **Drawing revision:** Dongguan moulds impeller CMP-ECP-003 to rev C; the released revision in master data is rev B (ProRotor still moulds to rev B). *Reframed in round two (step 7): ECN-2026-118 makes rev C the released revision from 14 Dec, so the check becomes each supplier's written confirmation of rev C.*
 2. **Expiry:** Pune's 90-day conditional release (from 1 Aug) has expired and 3 POs are on hold; the Hwaseong agreement ends 31 Dec 2026 and the Dongguan agreement on 28 Feb 2027.
 3. **Failed lot:** Pune GR 5000413585 failed inspection, is still unrestricted, and has no concession.
 
 **Honest limits:** there is no audit file in the data; the audit is known only from Clara's reply. Her release and concession spreadsheet is not in the data either.
+
+## 7. Round two: they told us which facts to extract
+
+**When:** sent 12 Dec 11:11–11:12, all five answered 11:14–11:16. **Why:** our extractor turned only a fixed set of fields into claims (about 41% of the numbers on an OC page, 25% on a contract, 12% on a scan). We asked each person which facts they look for in their documents, so recall is measured against their list, not our guess. **Sources:** round two in each person note; fact lists in the shared notes (`completeness-asks.md`).
+
+| Person | Document | Facts they named | The fact we were missing |
+|---|---|---|---|
+| Felix | Order confirmation | 9 + "every little qualification they have tucked into the small print" | Qualifications: "the dangerous bit is often a footer saying 'subject to capacity' or 'EXW', while the order itself says something else." |
+| Nils | Identifiers on confirmations | 9 | "The Acme PO and item are the practical anchors." Supplier part numbers need a maintained cross-reference. |
+| Raj | Delivery note | 10 | The receiving stamp, not the printed date: "a printed note date tells me very little about when the truck actually reached us." |
+| Clara | Quality documents | 9 | The original next to every fact: "A summary drops exactly the sentence an auditor asks about." |
+| Maren | Contract | 8 terms | The next move: "the real test is linking a clause to the buyer's next move, not another contract dashboard." |
+
+### What it verified (no change)
+
+- **Sources beside every claim.** Clara asked for it again ("show the original sentence or image area beside any extracted fact"), and Felix wants "the original order value beside the supplier value". The core already does this.
+- **Felix's conflicts view.** Exactly what he described: "A tool should show me the differences … otherwise it is just another PDF reader wearing a nice shirt."
+- **Raj's timeline built from events.** He asked for "one clean received event linked to the shipment".
+- **Maren's Monday page with action buttons.** Her "next move" is the button.
+- **PO + item as the key.** Nils's "practical anchors". This is the same lesson as our own parsing bug on 12 Dec: matching on PO + material counted 14 late confirmations instead of 3.
+- **Read SAP, don't write to it.** Nils: Acme doesn't use confirmation control, so buyers type dates into SAP by hand ("EKET in ME22N"). A proposed change still goes through a person.
+
+### What it changed (proposed; the plan owner decides)
+
+1. **Qualifications are claims.** Footnotes and small print ("subject to capacity", "EXW … DDP is not agreed", "moulded to drawing rev. B") become claims of their own and are compared with the order, not dropped because they aren't a fixed field. (Felix, Clara)
+2. **"Received" comes from the stamp.** The received step in Raj's timeline takes the date from the receiving stamp or handwriting on the scan, with the printed note date shown only for reference. A short quantity on a delivery becomes a conflict ("partial deliveries can look complete"). This pulls the receiving scans, deferred so far, into the timeline. (Raj)
+3. **Clara's first rule check is reframed.** ECN-2026-118 (released 11 Dec, effective 14 Dec) makes rev C the released revision of impeller CMP-ECP-003. Parts to rev B and rev C are interchangeable, and old stock and POs may be used up. So Dongguan moulding to rev C stops being a deviation; the open items are now (a) every supplier's **written confirmation of rev C**, "the step that got lost in August", and (b) new POs after 14 Dec still confirmed to rev B (ProRotor). ECN-2026-119 (HV label set, rev A → B) is a second case of the same rule. (Clara)
+4. **Cross-document checks for quality.** An expiry date on a separate certificate page, or a drawing attachment whose revision differs from the confirmation, has to be linked to the same order or part. (Clara)
+5. **Nils's output is a mapping list.** Supplier part number ↔ Acme material number, with evidence for each bad or missing mapping, in the form he asked for: "show the evidence and give us a list. Ticket, please." (Nils)
+6. **Contract clauses lead to an action.** Price adjustment, lead time, liability, delay damages, termination, volume commitments, change control and expiry dates each map to the buyer's next step. For example, a late confirmation on Hwaseong triggers its delay-damages clause, and a Boise price change is checked against the 60-day notice. (Maren)
+
+### For the benchmark
+
+Their lists are the answer key for **completeness**: for each document type, the share of their facts that we extract. Nobody gave values on a specific document, so **accuracy** labels come from us reading two documents they pointed to and having them confirm: Boise's latest acknowledgement (Felix: EXW in the footer, DDP on the order) and the ECN-2026-118/119 notice (Clara).
 
 ## Scope
 

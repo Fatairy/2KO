@@ -32,6 +32,11 @@ Each person note has: role, what they told us, verbatim quotes, open questions, 
 | 2026-12-11 22:53 | Raj | Pain, hand-overs, SHP-2026-04234, languages, limits | answered 22:58 |
 | 2026-12-11 22:54 | Nils | Pain, hand-overs, GR 5000413588, change history, limits | answered 22:57 |
 | 2026-12-11 22:54 | Clara | Pain, hand-overs, Pune lot GR 5000413585, proving a number, limits | answered 22:58 |
+| 2026-12-12 11:11 | Felix | Round 2: facts needed from OCs and contracts | answered 11:14 |
+| 2026-12-12 11:11 | Raj | Round 2: facts needed from delivery notes | answered 11:15 |
+| 2026-12-12 11:11 | Clara | Round 2: facts needed from quality documents | answered 11:14 |
+| 2026-12-12 11:11 | Maren | Round 2: contract terms that matter | answered 11:16 |
+| 2026-12-12 11:12 | Nils | Round 2: codes that don't map | answered 11:14 |
 
 ## Relation to `brain/`
 
