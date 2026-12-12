@@ -25,3 +25,5 @@ frontend/dist/
 # macOS
 .DS_Store
 /promo
+# demo video renders (large, rebuilt by demo/*.py)
+demo/out/

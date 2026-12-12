@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import './timelineMain.css';
 import {
   ApiError,
@@ -267,7 +267,7 @@ const LiveMode = createContext(false);
 export function TimelinePage({ view, list, materialId }: {
   view: 'parts' | 'pumps'; list: CaseList | null; materialId?: string;
 }) {
-  const [allParts, setAllParts] = useState(false);
+  const [allParts, setAllParts] = useState(() => /[?&]all=1/.test(window.location.hash));
   const [board, setBoard] = useState<Board | null>(boardCache);
   const [error, setError] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
@@ -425,8 +425,9 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev, l
   const sorted = [...(d?.parts ?? [])].sort((a, b) => (a.daysOfCover ?? Infinity) - (b.daysOfCover ?? Infinity));
   const hot = sorted.filter(p => firstGap(p) >= 0).sort((a, b) => firstGap(a) - firstGap(b));
   const cool = sorted.filter(p => firstGap(p) < 0);
-  const shown = [...hot, ...cool.slice(0, Math.max(0, 3 - hot.length))];
-  const rest = cool.slice(Math.max(0, 3 - hot.length));
+  // Every part of the pump is listed: the limiting ones first, the covered ones green behind them.
+  const shown = [...hot, ...cool];
+  const rest: typeof cool = [];
 
   useLayoutEffect(() => {
     const w = wrap.current;
@@ -554,14 +555,12 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev, l
                   {its.filter(x => isHot || x.decision).map((x) => <Pin key={x.id} issue={x} board={board} onOpen={onIssue} inline />)}
                 </div>
                 <div className="tlm-rt" style={{ gridTemplateColumns: `repeat(${d.days.length},1fr)` }}>
-                  {isHot ? (
+                  {(
                     bar(
                       p.days.map((x) => x.state),
                       (i) => sources?.show(p.deliveries.filter((x) => x.day && x.day <= p.days[i].day).flatMap((x) => x.evidenceIds).concat(p.stockEvidenceIds), `${partLabel(p.name)} on ${dayLabel(p.days[i].day)}`),
                       (i) => `${dayLabel(p.days[i].day)}: ${fmt(p.days[i].certain)} of ${fmt(p.days[i].demand)} certain`,
                     )
-                  ) : (
-                    <button type="button" className="tlm-rb gr past" style={{ gridColumn: '1 / -1' }} title={`${p.name}: covered through ${dayLabel(d.days[d.days.length - 1].day)}`} onClick={() => sources?.show(p.stockEvidenceIds, `${p.name}: stock`)} />
                   )}
                 </div>
               </div>
@@ -636,7 +635,8 @@ function Pin({ issue, board, onOpen, inline, style }: { issue: Issue; board: Boa
 function Grid({ board, selected, allParts, issues, isExpanded, toggle, onIssue }: { board: Board; selected?: PartSupply; allParts: boolean; issues: Issue[]; isExpanded: (m: string) => boolean; toggle: (m: string) => void; onIssue: (id: string) => void }) {
   const horizon = board.supply[0]?.days.map((d) => d.day) ?? [];
   const todayIso = board.asOf ? board.asOf.slice(0, 10) : horizon[0];
-  const ax0 = addDays(todayIso, -((at(todayIso).getUTCDay() + 6) % 7));
+  let ax0 = todayIso;
+  for (let back = 0; back < 2; ) { ax0 = addDays(ax0, -1); if (!isWeekend(ax0)) back++; }
   const end = addDays(horizon[horizon.length - 1] ?? todayIso, 1);
   const nd = diffDays(ax0, end) + 1;
   const days = Array.from({ length: nd }, (_, i) => addDays(ax0, i));
@@ -700,6 +700,7 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
   const pegged = useMemo(() => peg(s, srcs), [s, srcs]);
   const wrap = useRef<HTMLDivElement>(null);
   const [ribbons, setRibbons] = useState<ReactNode>(null);
+  const gid = useId().replace(/:/g, '');
   const [hi, setHi] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
@@ -747,12 +748,15 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
           const P = pc.getBoundingClientRect();
           const B = sb.getBoundingClientRect();
           const bw = src.kind === 'stock' ? B.width - 8 : Math.min(B.width, 60);
-          const w0 = Math.max(1.5, (c.qty / src.qty) * bw);
+          // An unconfirmed band leaves from the whole amber chip, so the risk reads at a glance.
+          const w0 = c.sure ? Math.max(1.5, (c.qty / src.qty) * bw) : B.width - 8;
           const x0 = B.left - W.left + 4 + (cum[c.src] ?? 0);
           cum[c.src] = (cum[c.src] ?? 0) + w0;
           const y0 = B.top - W.top;
-          const x1 = P.left - W.left;
-          const w1 = P.width;
+          // ...and lands on the whole at-risk day, not only its thin amber sliver.
+          const D = (c.sure ? pc : pc.closest<HTMLElement>('.tlm-rq') ?? pc).getBoundingClientRect();
+          const x1 = D.left - W.left;
+          const w1 = D.width;
           const y1 = P.bottom - W.top;
           const m = (y0 + y1) / 2;
           paths.push(
@@ -760,12 +764,27 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
               key={`${i}|${c.src}`}
               data-s={c.src}
               className={`tlm-rib ${c.sure ? (src.kind === 'stock' ? 'stock' : 'ok') : 'amb'}`}
+              fill={c.sure ? `url(#${gid}-${src.kind === 'stock' ? 'stock' : 'ship'})` : undefined}
               d={`M${x0} ${y0} C${x0} ${m},${x1} ${m},${x1} ${y1} L${x1 + w1} ${y1} C${x1 + w1} ${m},${x0 + w0} ${m},${x0 + w0} ${y0} Z`}
             />,
           );
         }),
       );
-      setRibbons(<svg className="tlm-deps" width={W.width} height={W.height} aria-hidden="true">{paths}</svg>);
+      // Each band fades from its source (bottom) into the day it covers (top):
+      // stock fades in as a light green, a shipment starts strong and ends in the cell green.
+      const defs = (
+        <defs>
+          <linearGradient id={`${gid}-stock`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" style={{ stopColor: 'var(--ok)', stopOpacity: 0.04 }} />
+            <stop offset="1" style={{ stopColor: 'var(--ok)', stopOpacity: 0.32 }} />
+          </linearGradient>
+          <linearGradient id={`${gid}-ship`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" style={{ stopColor: 'var(--ok)', stopOpacity: 0.7 }} />
+            <stop offset="1" style={{ stopColor: 'var(--ok)', stopOpacity: 0.3 }} />
+          </linearGradient>
+        </defs>
+      );
+      setRibbons(<svg className="tlm-deps" width={W.width} height={W.height} aria-hidden="true">{defs}{paths}</svg>);
     };
     draw();
     const ro = new ResizeObserver(draw);
@@ -813,14 +832,15 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
             if (i < 0 || i >= nd) return null;
             const pcs = pegged[j];
             const amb = pcs.some((c) => !c.sure);
-            const txt = dy.short > 0 ? k(-dy.short) : amb ? '?' : '✓';
+            // No numbers in the cell: a red day speaks for itself, an unsure day shows ?. The tooltip has the amounts.
+            const txt = dy.short > 0 ? '' : amb ? '?' : '✓';
             const tip = `${dayLabel(dy.day)}: needs ${fmt(dy.demand)} · ${fmt(dy.certain)} certain${dy.covered > dy.certain ? ` · ${fmt(dy.covered - dy.certain)} unconfirmed` : ''}${dy.short ? ` · short ${fmt(dy.short)}` : ''}`;
             const pins = dayIssues(dy.day);
             return (
               <div key={dy.day} className="tlm-cellwrap" style={{ left: left(i), width }}>
                 <button
                   type="button"
-                  className={`tlm-rq ${dy.state}`}
+                  className={`tlm-rq ${dy.state}${amb && !dy.short ? ' risk' : ''}`}
                   title={tip}
                   onClick={() => sources?.show(pcs.flatMap((c) => (c.src.startsWith('stock:') ? s.stockEvidenceIds : srcs.find((x) => x.id === c.src)?.delivery?.evidenceIds ?? [])), `${partLabel(s.name)} on ${dayLabel(dy.day)}`)}
                 >
@@ -1016,7 +1036,7 @@ function Bell({ issues, board, tone, onIssue }: { issues: Issue[]; board: Board;
   return (
     <div className="tlm-bellwrap" onMouseEnter={show} onMouseLeave={hide}>
       <button type="button" className={`tlm-bell ${tone}`} onClick={() => (openNow[0] ? onIssue(openNow[0].id) : undefined)} aria-label={`${openNow.length} to look at`}>
-        <G n="bell" size={17} />
+        <G n="bell" size={22} />
         <i>{openNow.length}</i>
       </button>
       {pop && (

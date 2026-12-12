@@ -111,7 +111,7 @@
   min-width: 1000px;
   box-shadow: var(--shadow);
 }
-.tlm-row { display: grid; grid-template-columns: 270px minmax(0, 1fr) 170px; border-bottom: 1px solid var(--rule); min-height: 38px; position: relative; }
+.tlm-row { display: grid; grid-template-columns: 270px calc(var(--nd, 15) * 48px) minmax(170px, 1fr); border-bottom: 1px solid var(--rule); min-height: 38px; position: relative; }
 .tlm-lab { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-right: 1px solid var(--rule); min-width: 0; }
 .tlm-track { position: relative; }
 .tlm-later { border-left: 1px dashed var(--rule-2); position: relative; padding: 6px 8px; font-size: 11.5px; background: var(--hover); min-width: 0; }
@@ -155,11 +155,15 @@
 .tlm-rq .tlm-rt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 11px var(--mono); color: var(--ok); pointer-events: none; height: auto; }
 .tlm-rq .tlm-rt.a { color: var(--tl-amb-ink); font-size: 12.5px; }
 .tlm-rq .tlm-rt.r { color: #fff; }
+/* An at-risk day: the whole cell is marked, with the amount at risk in bold. */
+.tlm-rq.risk { outline: 2.5px solid var(--tl-amb-line); outline-offset: -1px; z-index: 3; background: repeating-linear-gradient(135deg, var(--tl-amb) 0 5px, var(--tl-amb-2) 5px 10px); }
+.tlm-rq.risk .tlm-pc.ok { opacity: 0.35; }
+.tlm-rq.risk .tlm-rt.a { font-size: 13px; font-weight: 800; color: var(--tl-amb-ink); }
 
 /* the pin: ? open, envelope once chased, ✓ settled */
 .tlm-qm {
-  position: absolute; top: -2px; left: 50%; margin-left: -10px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--panel); border: 2px solid var(--short); color: var(--short); font: 700 11.5px/16px var(--font); text-align: center;
+  position: absolute; top: -7px; left: 50%; margin-left: -13px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--short); color: var(--short); font: 800 14px/20px var(--font); text-align: center;
   z-index: 6; cursor: pointer; padding: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); transition: transform 0.12s, background 0.12s, color 0.12s;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -168,7 +172,7 @@
 .tlm-qm.amb:hover, .tlm-qm.amb:focus-visible { background: var(--warn); color: #fff; }
 .tlm-qm.res { border-color: var(--ok); color: var(--ok); }
 .tlm-qm.res:hover { background: var(--ok); color: #fff; }
-.tlm-qm.mail { width: 24px; height: 24px; margin-left: -12px; top: -5px; border-color: var(--blue); color: var(--blue); }
+.tlm-qm.mail { width: 28px; height: 28px; margin-left: -14px; top: -8px; border-color: var(--blue); color: var(--blue); }
 .tlm-qm.mail:hover { background: var(--blue-tint); color: var(--blue-ink); }
 .tlm-qm.mail-replied { border-color: var(--ok); color: var(--ok); }
 .tlm-qm.mail-reminder_due { border-color: var(--warn); color: var(--warn); }
@@ -179,7 +183,7 @@
 .tlm-covered { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
 .tlm-covered .tlm-i { color: var(--ok); }
 .tlm-bellwrap { position: relative; }
-.tlm-bell { position: relative; display: inline-flex; width: 32px; height: 32px; border: 0; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.12s, filter 0.12s; }
+.tlm-bell { position: relative; display: inline-flex; width: 40px; height: 40px; border: 0; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.12s, filter 0.12s; }
 .tlm-bell.red { background: var(--short-tint); color: var(--short); }
 .tlm-bell.amb { background: var(--warn-tint); color: var(--warn); }
 .tlm-bell:hover { transform: scale(1.06); filter: brightness(0.96); }
@@ -211,9 +215,9 @@
 .tlm-hold { border: 0; background: var(--short-tint); color: var(--short); border-radius: 5px; padding: 2px; display: inline-flex; cursor: pointer; }
 .tlm-deps { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tlm-rib { transition: opacity 0.15s; }
-.tlm-rib.ok { fill: var(--ok); opacity: 0.2; }
-.tlm-rib.stock { fill: var(--muted); opacity: 0.16; }
-.tlm-rib.amb { fill: #c98a1b; opacity: 0.3; }
+.tlm-rib.ok { opacity: 1; }
+.tlm-rib.stock { opacity: 1; }
+.tlm-rib.amb { fill: #c98a1b; opacity: 0.5; }
 .tlm-part-wrap.hi .tlm-rib { opacity: 0.04; }
 .tlm-laterlist { padding-top: 46px; }
 .tlm-latersum { position: relative; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
