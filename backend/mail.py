@@ -14,6 +14,8 @@ import os
 from dataclasses import dataclass
 from email.message import EmailMessage
 from pathlib import Path
+
+from backend import gmail_grant
 from typing import Any
 
 SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
@@ -57,9 +59,11 @@ class GmailAdapter:
         if not path.exists():
             raise MailNotConfigured("Gmail grant file is missing; complete the OAuth authorization first")
         try:
-            grant = json.loads(path.read_text(encoding="utf-8"))
+            grant = gmail_grant.load_fresh_grant(path, Path(__file__).resolve().parent.parent / ".env")
         except (OSError, ValueError) as exc:
             raise MailNotConfigured("Gmail grant file cannot be read; complete the OAuth authorization again") from exc
+        except gmail_grant.GrantError as exc:
+            raise MailNotConfigured(f"Gmail grant could not be refreshed: {exc}") from exc
         if not isinstance(grant, dict) or grant.get("account_id") != self.account_id or not grant.get("access_token"):
             raise MailNotConfigured("Gmail grant does not match the registered account")
         return grant
@@ -109,6 +113,59 @@ class GmailAdapter:
             return None  # zero or several matches keep the outcome unknown
         return SentMatch(message_id=matches[0]["id"], thread_id=matches[0].get("threadId", ""))
 
+    def thread_messages(self, thread_id: str) -> list["InboundMessage"]:
+        """Every message in a Gmail thread, oldest first (gmail.readonly)."""
+        grant = self._grant()
+        with self._client() as client:
+            resp = client.get(f"{LIST_URL.rsplit('/', 1)[0]}/threads/{thread_id}",
+                              headers={"Authorization": f"Bearer {grant['access_token']}"}, params={"format": "full"})
+        if resp.status_code != 200:
+            raise MailNotConfigured(f"thread lookup failed (HTTP {resp.status_code})")
+        return [parse_message(m) for m in resp.json().get("messages", [])]
+
+
+    def replies(self, thread_id: str, sent_message_id: str) -> list["InboundMessage"]:
+        """Messages in the thread other than ours: the supplier's replies."""
+        mailbox = (self._grant().get("email") or "").lower()
+        return [m for m in self.thread_messages(thread_id)
+                if m.message_id != sent_message_id and mailbox not in m.sender.lower()]
+
 
 def gmail() -> GmailAdapter:
     return GmailAdapter.from_env()
+
+
+@dataclass
+class InboundMessage:
+    message_id: str
+    thread_id: str
+    sender: str
+    to: str
+    subject: str
+    received_at: str  # ISO 8601 UTC, from Gmail's internalDate
+    body: str  # text/plain part, CRLF normalised to LF; char spans index into this string
+
+
+def _plain_text(payload: dict[str, Any]) -> str:
+    """The first text/plain part of a Gmail message payload."""
+    if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
+        data = payload["body"]["data"]
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode("utf-8", errors="replace").replace("\r\n", "\n")
+    for part in payload.get("parts", []) or []:
+        text = _plain_text(part)
+        if text:
+            return text
+    return ""
+
+
+def parse_message(data: dict[str, Any]) -> InboundMessage:
+    from datetime import datetime, timezone
+
+    headers = {h["name"].lower(): h["value"] for h in data.get("payload", {}).get("headers", [])}
+    at = datetime.fromtimestamp(int(data.get("internalDate", "0")) / 1000, tz=timezone.utc)
+    return InboundMessage(
+        message_id=str(data["id"]), thread_id=str(data.get("threadId", "")), sender=headers.get("from", ""),
+        to=headers.get("to", ""), subject=headers.get("subject", ""),
+        received_at=at.strftime("%Y-%m-%dT%H:%M:%SZ"), body=_plain_text(data.get("payload", {})),
+    )
+
