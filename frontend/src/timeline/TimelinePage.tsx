@@ -972,7 +972,7 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   }, [issue?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!issue) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose(); // a larger source view closes first
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [issue, onClose]);

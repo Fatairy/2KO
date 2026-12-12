@@ -4,7 +4,8 @@ import { UiIcon } from '../icons';
 import { fileName, Loading, Problem, quoteMissing, Warn } from '../parts';
 import type { AdapterProps } from '../registry';
 
-const N = 7;
+const SMALL = 7;
+const N_LARGE = 25; // rows shown in the larger view
 
 /** Excel column letters: 0 → A, 25 → Z, 26 → AA. */
 export function columnLetter(i: number): string {
@@ -41,7 +42,8 @@ function claimColumn(header: string[], focus: AdapterProps['focus'], columns: Re
   return hits.length ? hits[0][1] : -1;
 }
 
-export function SheetView({ record, focus }: AdapterProps) {
+export function SheetView({ record, focus, large = false }: AdapterProps) {
+  const N = large ? N_LARGE : SMALL;
   const e = record.evidence;
   const loc = e.locator?.kind === 'table_row' ? e.locator : null;
   const missing = quoteMissing(e);
@@ -49,7 +51,7 @@ export function SheetView({ record, focus }: AdapterProps) {
   const target = loc?.row ?? 2;
   const [around, setAround] = useState(target);
   const data = useLoad(
-    docId ? `${docId}|${loc?.sheet ?? ''}|${around}` : null,
+    docId ? `${docId}|${loc?.sheet ?? ''}|${around}|${N}` : null,
     () => evidenceApi.rows(docId!, loc?.sheet, around, N),
     () => (docId ? evidenceApi.peekRows(docId, loc?.sheet, around, N) : undefined),
   );

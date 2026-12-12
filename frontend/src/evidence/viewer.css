@@ -586,8 +586,9 @@
 .ev-large {
   position: fixed;
   z-index: 60;
-  inset: 24px max(24px, calc((100vw - 1100px) / 2));
-  padding: 16px;
+  inset: 20px max(20px, calc((100vw - 1680px) / 2)) auto;
+  max-height: calc(100dvh - 40px);
+  padding: 18px 20px;
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--rule);
@@ -597,7 +598,23 @@
 }
 
 .ev-large .ev-scroll-page {
-  max-height: calc(100vh - 220px);
+  max-height: calc(100dvh - 220px);
+}
+
+/* The source itself grows with the frame: long cells are not cut, an email uses the height. */
+.ev-large .ev-grid th,
+.ev-large .ev-grid td {
+  max-width: 420px;
+  padding: 5px 10px;
+}
+
+.ev-large .ev-grid {
+  font-size: 13px;
+}
+
+.ev-large .ev-mail-body {
+  max-height: calc(100dvh - 300px);
+  font-size: 14px;
 }
 
 .ev-backdrop {
@@ -609,7 +626,8 @@
 
 @media (max-width: 640px) {
   .ev-large {
-    inset: 8px;
+    inset: 8px 8px auto;
+    max-height: calc(100dvh - 16px);
     padding: 12px;
   }
 }

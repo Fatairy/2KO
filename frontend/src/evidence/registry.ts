@@ -10,6 +10,8 @@ export interface AdapterProps {
   record: EvidenceRecord;
   /** The claim the person opened the source for, when known (a row can hold many claims). */
   focus: SourceClaim | null;
+  /** Shown in the larger view: the source itself grows (more rows, taller page), not only its frame. */
+  large?: boolean;
 }
 
 export type HowIcon = 'text' | 'ocr' | 'row' | 'mail';

@@ -118,7 +118,7 @@ function Frame({ record, claimId, large, setLarge }: { record: EvidenceRecord; c
         )}
       </div>
       {changed && <Warn detail="The file changed since this value was read. The mark may point at the wrong place.">File changed</Warn>}
-      <div className="ev-body">{View ? <View record={record} focus={focus} /> : <PersonNote record={record} />}</div>
+      <div className="ev-body">{View ? <View record={record} focus={focus} large={large} /> : <PersonNote record={record} />}</div>
       <figcaption className="ev-how">
         <span className="ev-how-line">
           {how && (
@@ -196,7 +196,9 @@ export function EvidenceViewer({ id, claimId, fallback }: { id: string; claimId?
     if (!large) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        event.stopPropagation();
+        // Close only the larger view: the pop-up or drawer behind it stays open.
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setLarge(false);
       }
     };

@@ -244,6 +244,7 @@
 /* Two columns: the problem and its action on the left, the cited source on the right. */
 .tlm-dp { display: grid; grid-template-columns: minmax(400px, 5fr) minmax(0, 7fr); flex: 1 1 auto; min-height: 0; }
 .tlm-card { overflow: auto; min-height: 0; padding: 22px 24px 24px; border-right: 1px solid var(--rule); }
+.tlm-dp:has(.tlm-draft) { grid-template-columns: minmax(460px, 1fr) minmax(0, 1fr); }
 .tlm-ev { overflow: auto; min-height: 0; padding: 60px 22px 22px; background: var(--bg); }
 .tlm-who { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); padding-right: 30px; }
 .tlm-kind { font-weight: 650; padding: 1px 8px; border-radius: 10px; background: var(--warn-tint); color: var(--warn-ink); }
@@ -269,7 +270,7 @@
 .tlm-sw.amb { background: repeating-linear-gradient(135deg, var(--tl-amb) 0 4px, var(--tl-amb-2) 4px 8px); }
 .tlm-sw.red { background: var(--short); }
 
-.tlm-act { background: var(--sunken); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tlm-act { background: var(--sunken); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .tlm-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 16px;
   border: 0; border-radius: 9px; background: var(--blue); color: var(--on-blue); font-size: 15px; font-weight: 650; cursor: pointer;
@@ -279,20 +280,20 @@
 .tlm-cta:active:not(:disabled) { transform: scale(0.99); }
 .tlm-cta:disabled { opacity: 0.55; cursor: progress; }
 .tlm-cta .mail-icon { color: inherit; display: inline-flex; }
-.tlm-btns { display: flex; gap: 8px; align-items: center; }
+.tlm-btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .tlm-btns .tlm-cta { flex: 1; }
 .tlm-ghost { border: 1px solid var(--rule-2); background: var(--panel); border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
 .tlm-ghost:disabled { opacity: 0.5; cursor: default; }
 .tlm-demo { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--demo-tint); color: var(--demo-ink); white-space: nowrap; }
-.tlm-draft { background: var(--panel); border: 1px solid var(--rule-2); border-radius: 8px; font-size: 12.5px; overflow: hidden; animation: tlm-in 0.15s ease; }
-.tlm-draft .h { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--rule); color: var(--muted); }
-.tlm-draft .h b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.tlm-draft { background: var(--panel); border: 1px solid var(--rule-2); border-radius: 10px; font-size: 13.5px; overflow: hidden; animation: tlm-in 0.15s ease; }
+.tlm-draft .h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 10px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); }
+.tlm-draft .h b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .tlm-draft .h .tlm-link { margin-left: auto; }
-.tlm-mailsub { margin: 0; padding: 8px 10px 0; font-weight: 650; }
-.tlm-draft pre, .tlm-mail pre { margin: 0; padding: 8px 10px 10px; white-space: pre-wrap; font: 12.5px/1.5 var(--font); }
-.tlm-draft pre { max-height: 240px; overflow: auto; }
-.tlm-subj { width: 100%; border: 0; border-bottom: 1px solid var(--rule); padding: 8px 10px; font: 600 12.5px var(--font); background: var(--panel); color: var(--ink); }
-.tlm-draft textarea, .tlm-more textarea { width: 100%; min-height: 200px; border: 0; padding: 8px 10px; font: 12.5px/1.5 var(--font); resize: vertical; background: var(--panel); color: var(--ink); }
+.tlm-mailsub { margin: 0; padding: 12px 14px 0; font-weight: 650; line-height: 1.4; }
+.tlm-draft pre, .tlm-mail pre { margin: 0; padding: 10px 14px 14px; white-space: pre-wrap; font: 13.5px/1.6 var(--font); }
+.tlm-draft pre { max-height: min(46dvh, 420px); overflow: auto; }
+.tlm-subj { width: 100%; border: 0; border-bottom: 1px solid var(--rule); padding: 12px 14px; font: 600 13.5px var(--font); background: var(--panel); color: var(--ink); }
+.tlm-draft textarea, .tlm-more textarea { width: 100%; min-height: 280px; border: 0; padding: 10px 14px 14px; font: 13.5px/1.6 var(--font); resize: vertical; background: var(--panel); color: var(--ink); }
 .tlm-more textarea { min-height: 90px; border: 1px solid var(--rule-2); border-radius: 6px; margin: 6px 0; }
 .tlm-more summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .tlm-mailrow { display: flex; align-items: center; gap: 8px; border: 1px solid var(--rule-2); background: var(--panel); border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
