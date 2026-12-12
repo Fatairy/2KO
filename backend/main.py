@@ -69,7 +69,7 @@ def settings_from_env() -> Settings:
         operator_name=operator,
         origins=origins,
         openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
-        openai_model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+        openai_model=os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
     )
 
 
@@ -184,7 +184,7 @@ class ConflictDecisionBody(Strict):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or settings_from_env()
-    app = FastAPI(title="2KO Shortage Radar", version="0.1.0")
+    app = FastAPI(title="Keel (team 2KO)", version="0.1.0")
     refresh_lock = threading.Lock()  # one refresh at a time across every request
 
     if settings.mode != "fixture":

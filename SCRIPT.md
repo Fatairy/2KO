@@ -156,7 +156,7 @@ Every number traced to its source. Every move approved by you. **Keel**—keep e
 - **The waiting cursor = a person decides.** It hovers without clicking at 0:53. It clicks for real three times: **Ask the supplier**, **Approve & send** and **Accept update**. Hold a beat before each click.
 
 **Recording the live flow**
-- **Before each take**, run `scripts/demo_reset.sh` and restart the backend. Conflicts are open again and the supplier loop is empty (DEMO.md §9).
+- **Before each take**, run `scripts/demo_reset.sh` and restart the backend. Conflicts are open again and the supplier loop is empty (README, "The demo in five clicks").
 - **Real emails.** *Approve & send* sends a real email from the team mailbox. On 12 Dec the reply came back in **3–4 minutes**. Speed-ramp the wait and keep the real timestamps on screen.
 - **Use the live wording.** Take the reply text from the take you record. The narration paraphrases the 12 Dec reply; adjust a word if the new reply differs.
 - **Reminder insert (3:28).** It is a graphic, because a real reminder needs 24 hours of silence. The feature is real: reminders are drafted after 24 h and sent only on approval.

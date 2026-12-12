@@ -1065,6 +1065,7 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
       if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t?.isContentEditable) return;
       const k2 = e.key.toLowerCase();
       if (!['a', 'e', 'r'].includes(k2)) return;
+      if (k2 === 'a' && !e.shiftKey) return; // approve sends a real mail in live mode: Shift+A, never a stray A
       const btn = document.querySelector<HTMLButtonElement>(`.tlm-drawer.on [data-key="${k2}"]:not(:disabled)`);
       if (btn) { e.preventDefault(); btn.click(); }
     };
@@ -1480,8 +1481,8 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = fal
               <G n="send" /> {isReminder ? 'Approve & send reminder' : 'Approve & send'}
             </button>
             <button type="button" className="tlm-ghost" disabled={busy} data-key="e" onClick={() => setEdit(edit ? null : { subject: draft.subject, body: draft.body })}>{edit ? 'Done' : 'Edit'}</button>
-            <button type="button" className="tlm-ghost" disabled={busy} data-key="r" onClick={() => { setRejected(draft.id); setEdit(null); }} title="Nothing is sent; the draft stays in the loop's history">Reject</button>
-            <span className="tlm-keys" title="Keyboard: A approve, E edit, R reject">A · E · R</span>
+            <button type="button" className="tlm-ghost" disabled={busy} data-key="r" onClick={() => { setRejected(draft.id); setEdit(null); void run(() => loopApi.rejectDraft(draft.id, draft.revision)); }} title="Nothing is sent; the draft stays in the case history as rejected">Reject</button>
+            <span className="tlm-keys" title="Keyboard: Shift+A approve and send, E edit, R reject">⇧A · E · R</span>
           </div>
           {!live && <span className="tlm-demo" title="Demo and replay mode record the send without delivering it">demo: simulated</span>}
         </div>

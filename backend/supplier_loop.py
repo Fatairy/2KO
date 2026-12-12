@@ -38,7 +38,12 @@ FIXTURES = ROOT / "contracts" / "core" / "fixtures"
 PO_FILE = "acme/erp/purchase_orders_2025H2-2026.csv"
 GR_FILE = "acme/erp/goods_receipts.csv"
 SHP_FILE = "acme/erp/open_shipments.csv"
-MODEL = os.environ.get("LOOP_MODEL", "gpt-5.6-luna")  # experiments/extraction/RESULTS.md winner
+DEFAULT_MODEL = "gpt-5.6-luna"  # experiments/extraction/RESULTS.md winner; one setting for the whole app
+
+
+def model_name() -> str:
+    """OPENAI_MODEL, read at call time so .env (loaded by main) applies."""
+    return os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
 PROMPT_VERSION = "loop-v1"
 REMINDER_HOURS = float(os.environ.get("LOOP_REMINDER_HOURS", "24"))  # silence before a reminder is drafted
 MAX_REMINDERS = int(os.environ.get("LOOP_MAX_REMINDERS", "2"))  # per case
@@ -275,16 +280,8 @@ ModelFn = Callable[[sqlite3.Connection, str, str, dict[str, Any], dict[str, Any]
 
 
 def openai_key() -> str | None:
-    if os.environ.get("OPENAI_API_KEY"):
-        return os.environ["OPENAI_API_KEY"]
-    env = ROOT / "Karim" / ".env"
-    for candidate in (env, Path("/Users/kiko/Desktop/2KO/Karim/.env")):
-        if candidate.exists():
-            for line in candidate.read_text(encoding="utf-8").splitlines():
-                m = re.match(r"\s*OPEN_?AI_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)
-                if m:
-                    return m.group(1)
-    return None
+    """The key comes only from the environment (the repo .env, loaded by main)."""
+    return os.environ.get("OPENAI_API_KEY") or None
 
 
 def openai_call(conn: sqlite3.Connection, purpose: str, instructions: str, payload: dict[str, Any],
@@ -297,6 +294,9 @@ def openai_call(conn: sqlite3.Connection, purpose: str, instructions: str, paylo
     key = openai_key()
     if not key:
         raise LoopError(409, "model_unavailable", "no OpenAI key configured")
+    if os.environ.get("OPENAI_REAL_FIELDS_PERMITTED") != "yes":  # the same gate as chaser.py and the extractor
+        raise LoopError(409, "openai_not_permitted", "set OPENAI_REAL_FIELDS_PERMITTED=yes in .env to send Acme fields to OpenAI")
+    MODEL = model_name()
     price = costlog.price_for(MODEL)
     pair = (price["input"], price["output"]) if price else (1.0, 5.0)
     try:
@@ -527,7 +527,7 @@ def reply_claims(case: dict[str, Any], message_id: str, body: str, out: dict[str
                        "subject": case["subject"], "field": field, "value": value, "valueType": vtype,
                        "unit": "pcs" if vtype == "number" else None, "milestone": milestone, "quote": fact["quote"],
                        "evidenceIds": ev_ids,
-                       "extractedBy": {"method": "llm" if cost is not None else "deterministic", "model": MODEL if cost is not None else None,
+                       "extractedBy": {"method": "llm" if cost is not None else "deterministic", "model": model_name() if cost is not None else None,
                                        "promptVersion": PROMPT_VERSION, "costUsd": per},
                        "verification": "verified" if span else "unverified",
                        "meaning": f"{fact['commitment']} commitment" + ("" if span else "; quote not found in the reply, a person checks it")})
@@ -841,6 +841,18 @@ class Loop:
             self.conn.execute("UPDATE loop_drafts SET subject = ?, body = ?, revision = revision + 1, updated_at = ? WHERE id = ?",
                               (subject if subject is not None else d["subject"], body if body is not None else d["body"], now_iso(), draft_id))
             self._event(d["case_id"], "draft_edited", {"draftId": draft_id, "revision": expected_revision + 1})
+        return self.case(d["case_id"])
+
+    def reject_draft(self, draft_id: str, expected_revision: int) -> dict[str, Any]:
+        """A person rejects a draft: nothing is sent, and the draft stays in the case history as rejected."""
+        with write_txn(self.conn):
+            d = self._draft(draft_id)
+            if d["state"] != "draft":
+                raise LoopError(409, "draft_terminal", f"draft is {d['state']}")
+            if d["revision"] != expected_revision:
+                raise LoopError(409, "stale_revision", "draft changed; reload")
+            self.conn.execute("UPDATE loop_drafts SET state = 'rejected', updated_at = ? WHERE id = ?", (now_iso(), draft_id))
+            self._event(d["case_id"], "draft_rejected", {"draftId": draft_id, "revision": expected_revision})
         return self.case(d["case_id"])
 
     def _draft(self, draft_id: str) -> sqlite3.Row:
@@ -1209,6 +1221,11 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
     def approve(draft_id: str, body: Approve, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         return loop(svc).approve_send(draft_id, body.expectedRevision)
+
+    @app.post("/api/loop/drafts/{draft_id}/reject")
+    def reject(draft_id: str, body: Approve, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
+        guard(request)
+        return loop(svc).reject_draft(draft_id, body.expectedRevision)
 
     @app.post("/api/loop/cases/{case_id:path}/replies/sync")
     def sync(case_id: str, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:

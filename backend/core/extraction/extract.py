@@ -47,13 +47,13 @@ def default_out():
 def api_key():
     if os.environ.get("OPENAI_API_KEY"):
         return os.environ["OPENAI_API_KEY"]
-    for env in (REPO / ".env", REPO / "Karim/.env"):
+    for env in (REPO / ".env",):
         if env.exists():
             for line in env.read_text().splitlines():
                 m = re.match(r"\s*OPEN_?AI_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)
                 if m:
                     return m.group(1)
-    raise SystemExit("no OpenAI key: set OPENAI_API_KEY or OPEN_AI_API_KEY in Karim/.env")
+    raise SystemExit("no OpenAI key: set OPENAI_API_KEY in the repo .env")
 
 
 # ---------- which documents ----------

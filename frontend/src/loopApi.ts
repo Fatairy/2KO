@@ -201,6 +201,8 @@ export const loopApi = {
     call<LoopCase>('PATCH', `/drafts/${draftId}`, { expectedRevision, subject, body }),
   approveSend: (draftId: string, expectedRevision: number) =>
     call<LoopCase>('POST', `/drafts/${draftId}/approve-send`, { expectedRevision }),
+  rejectDraft: (draftId: string, expectedRevision: number) =>
+    call<LoopCase>('POST', `/drafts/${draftId}/reject`, { expectedRevision }),
   sync: (id: string) => call<LoopCase>('POST', `${c(id)}/replies/sync`),
   paste: (id: string, sender: string, body: string) => call<LoopCase>('POST', `${c(id)}/replies`, { sender, body }),
   mailState: () => call<{ poLines: Record<string, MailStateInfo>; shipments: Record<string, MailStateInfo> }>('GET', '/mail-state'),

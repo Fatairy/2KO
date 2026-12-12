@@ -52,7 +52,13 @@ def default_data_dir() -> Path | None:
 
 
 def default_extraction() -> Path:
-    return Path(os.environ.get("CLAIMS_EXTRACTION", ROOT / "Karim/data/derived/claims_extraction.json"))
+    """CLAIMS_EXTRACTION, else where the extractor writes (.local/derived), else the team's earlier copy."""
+    if os.environ.get("CLAIMS_EXTRACTION"):
+        return Path(os.environ["CLAIMS_EXTRACTION"])
+    for cand in (ROOT / ".local/derived/claims_extraction.json", ROOT / "Karim/data/derived/claims_extraction.json"):
+        if cand.exists():
+            return cand
+    return ROOT / ".local/derived/claims_extraction.json"
 
 
 # ---------------------------------------------------------------- documents

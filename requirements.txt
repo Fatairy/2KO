@@ -10,3 +10,5 @@ pymupdf==2.2
 jsonschema==4.26.0
 langfuse==5.3.0
 pypdf==7.3.1
+pillow>=10
+ocrmac>=1.0; sys_platform == "darwin"  # scan text recognition for the extraction (macOS only)

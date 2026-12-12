@@ -25,3 +25,6 @@ frontend/dist/
 # macOS
 .DS_Store
 /promo
+# Local tool config and agent worktrees
+.claude/launch.json
+.claude/worktrees/
