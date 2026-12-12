@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortage Radar: UI shape options</title>
+<style>
+  :root {
+    --page: #f5f6f7;
+    --sheet: #ffffff;
+    --panel: #eef0f2;
+    --ink: #1f2328;
+    --muted: #57606a;
+    --rule: #d0d7de;
+    --rule-strong: #8c959f;
+    --act: #0b5cad;
+    --act-ink: #ffffff;
+    --short: #b42318;
+    --short-tint: #fbe9e7;
+    --wait: #8a5a00;
+    --wait-tint: #fdf3dc;
+    --ok: #116329;
+    --ok-tint: #e6f4ea;
+    --hl: #f2b705;
+    --chosen: #0b5cad;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    padding-bottom: 96px;
+  }
+  ::selection { background: #cfe2f7; }
+  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  a { color: var(--act); text-underline-offset: 2px; }
+
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 32px 24px; }
+  header.top h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header.top p { margin: 0 0 6px; max-width: 72ch; color: var(--muted); }
+  header.top p strong { color: var(--ink); }
+  nav.toc { margin: 20px 0 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; }
+  nav.toc a { white-space: nowrap; }
+
+  h2.part { font-size: 1.35rem; margin: 48px 0 4px; }
+  p.part-note { margin: 0 0 8px; color: var(--muted); max-width: 72ch; }
+
+  fieldset.group { border: 0; padding: 0; margin: 28px 0 0; min-width: 0; }
+  fieldset.group legend { padding: 0; font-size: 1.1rem; font-weight: 650; margin-bottom: 2px; }
+  .group-note { margin: 0 0 12px; color: var(--muted); max-width: 80ch; font-size: 0.93rem; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 1100px) { .opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .opts { grid-template-columns: 1fr; } .wrap { padding: 20px 14px; }
+    .sk { overflow-x: auto; }
+    .chosen .list { display: none; }
+  }
+
+  label.opt {
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px;
+    padding: 14px; cursor: pointer; min-width: 0;
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  label.opt:hover { border-color: var(--rule-strong); }
+  label.opt:has(input:checked) { border-color: var(--chosen); box-shadow: 0 0 0 2px var(--chosen); }
+  label.opt:has(input:focus-visible) { outline: 2px solid var(--act); outline-offset: 3px; }
+  .opt-head { display: flex; align-items: baseline; gap: 8px; }
+  .opt-head input { margin: 0; flex: none; width: 16px; height: 16px; accent-color: var(--chosen); transform: translateY(2px); }
+  .opt-title { font-weight: 650; }
+  .opt-why { margin: 0; font-size: 0.88rem; color: var(--muted); }
+  .opt-why b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- sketch vocabulary (neutral on purpose) ---------- */
+  .sk { border: 1px solid var(--rule); border-radius: 4px; background: #fff; font-size: 12px; line-height: 1.4; overflow: hidden; min-width: 0; }
+  .sk * { min-width: 0; }
+  .sk .bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--rule); background: var(--panel); font-weight: 600; }
+  .sk .bar .grow { flex: 1; }
+  .sk .pad { padding: 8px; }
+  .sk .muted, .muted { color: var(--muted); }
+  .sk .small { font-size: 11px; }
+  .sk .big { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .sk .num { font-variant-numeric: tabular-nums; }
+  .sk .h4 { margin: 0 0 4px; font-size: 13px; line-height: 1.3; font-weight: 700; }
+  .sk p { margin: 0 0 6px; }
+  .sk .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sk .delta, .sk .field.num, .sk .btn { white-space: nowrap; }
+  .sk .ring { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--rule-strong); vertical-align: -1px; margin-right: 3px; }
+  .sk .ring.on { border: 3.5px solid var(--act); }
+  .sk .between { justify-content: space-between; }
+  .sk .stack > * + * { margin-top: 6px; }
+  .sk .rule-t { border-top: 1px solid var(--rule); }
+  .sk .rule-b { border-bottom: 1px solid var(--rule); }
+  .sk .tag { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; font-weight: 600; border: 1px solid var(--rule); background: #fff; white-space: nowrap; }
+  .sk .tag.short { color: var(--short); background: var(--short-tint); border-color: #f1b8b0; }
+  .sk .tag.wait { color: var(--wait); background: var(--wait-tint); border-color: #ecd08f; }
+  .sk .tag.ok { color: var(--ok); background: var(--ok-tint); border-color: #a9d8b6; }
+  .sk .tag.act { color: var(--act); background: #e7f0fa; border-color: #a8c6e8; }
+  .sk .btn { display: inline-block; padding: 3px 9px; border: 1px solid var(--rule-strong); border-radius: 4px; background: #fff; font-weight: 600; white-space: nowrap; }
+  .sk .btn.primary { background: var(--act); border-color: var(--act); color: var(--act-ink); }
+  .sk .btn.ghost { border-color: transparent; color: var(--act); padding-left: 2px; padding-right: 2px; }
+  .sk .btn.off { opacity: 0.45; }
+  .sk .field { border: 1px solid var(--rule); border-radius: 3px; padding: 3px 6px; background: #fff; color: var(--muted); }
+  .sk .sel { background: #e7f0fa; }
+  .sk .shortc { color: var(--short); font-weight: 700; }
+  .sk .okc { color: var(--ok); font-weight: 600; }
+  .sk .waitc { color: var(--wait); font-weight: 600; }
+  .sk table { width: 100%; border-collapse: collapse; }
+  .sk th, .sk td { text-align: left; padding: 3px 5px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .sk th { font-weight: 600; color: var(--muted); font-size: 11px; }
+  .sk td.r, .sk th.r { text-align: right; }
+  .sk .doc { background: #fbfbf9; border: 1px solid var(--rule); padding: 8px; font-size: 11px; line-height: 1.5; color: #3d4248; }
+  .sk .hl { outline: 2px solid var(--hl); outline-offset: 1px; background: rgba(242, 183, 5, 0.18); border-radius: 1px; }
+  .sk .pin { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 9px; font-weight: 700; vertical-align: 1px; }
+  .sk .delta { display: inline-grid; place-items: center; padding: 2px 6px; border: 1.5px solid var(--ink); border-radius: 3px; font-weight: 800; font-size: 12px; background: #fff; }
+  .sk .ln { height: 6px; border-radius: 2px; background: #e3e6e9; }
+  .sk .gap6 { gap: 6px; } .sk .gap12 { gap: 12px; }
+  .sk .w40 { width: 40%; } .sk .w60 { width: 60%; } .sk .w80 { width: 80%; }
+  .sk svg { display: block; max-width: 100%; }
+  .sk .grid { display: grid; gap: 6px; }
+
+  /* mini-screens for role layouts */
+  .scr { display: grid; height: 250px; border-top: 1px solid var(--rule); }
+  .scr > div { overflow: hidden; }
+  .pane { border-right: 1px solid var(--rule); padding: 6px; }
+  .pane:last-child { border-right: 0; }
+  .qi { padding: 5px 6px; border-bottom: 1px solid var(--rule); }
+  .qi.on { background: #e7f0fa; }
+
+  /* week boards */
+  .wk { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .wk .day { border: 1px solid var(--rule); border-radius: 3px; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+  .wk .lvl { height: 56px; background: var(--panel); position: relative; border-radius: 2px; overflow: hidden; }
+  .wk .lvl i { position: absolute; left: 0; right: 0; bottom: 0; background: #9aa4ae; }
+  .wk .day.isshort { border-color: var(--short); background: var(--short-tint); }
+  .wk .day.isshort .lvl i { background: var(--short); }
+
+  /* milestone rail */
+  .rail { display: grid; grid-template-columns: repeat(6, 1fr); position: relative; padding-top: 4px; }
+  .rail::before { content: ""; position: absolute; left: 8%; right: 8%; top: 11px; height: 2px; background: var(--rule-strong); }
+  .rail .st { position: relative; text-align: center; font-size: 11px; }
+  .rail .dot { width: 12px; height: 12px; margin: 0 auto 4px; border-radius: 50%; background: #fff; border: 2px solid var(--rule-strong); position: relative; z-index: 1; }
+  .rail .done .dot { background: var(--ink); border-color: var(--ink); }
+  .rail .bad .dot { background: var(--short); border-color: var(--short); }
+  .rail .warn .dot { background: var(--hl); border-color: var(--wait); }
+
+  /* chosen bar */
+  .chosen {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: var(--ink); color: #fff; padding: 10px 16px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    box-shadow: 0 -6px 18px rgba(0,0,0,0.18);
+  }
+  .chosen .count { font-weight: 700; white-space: nowrap; }
+  .chosen .list { flex: 1; font-size: 0.85rem; color: #d6dbe0; min-width: 240px; }
+  .chosen button {
+    font: inherit; font-weight: 650; padding: 7px 14px; border-radius: 5px; border: 1px solid #fff;
+    background: #fff; color: var(--ink); cursor: pointer;
+  }
+  .chosen button:hover { background: #e9ecef; }
+  .chosen button:focus-visible { outline: 2px solid #8cc4ff; outline-offset: 2px; }
+  footer.src { margin-top: 40px; font-size: 0.85rem; color: var(--muted); max-width: 80ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Shortage Radar: UI shape options</h1>
+    <p><strong>Pick a shape for each role view and each component.</strong> Every sketch is deliberately neutral: grey lines, one blue for "a person acts here", red only next to the word "short". The look (colour, type, material) is chosen after the shapes, so judge layout, order and what each shape makes easy.</p>
+    <p>Click a sketch to choose it. The bar at the bottom collects your choices; press <strong>Copy choices</strong> and paste them back in chat.</p>
+    <nav class="toc" aria-label="Sections">
+      <a href="#felix">Felix's view</a><a href="#raj">Raj's view</a><a href="#clara">Clara's view</a>
+      <a href="#queue">Queue item</a><a href="#card">Decision card</a><a href="#compare">Source comparison</a>
+      <a href="#evidence">Evidence viewer</a><a href="#week">Week board</a><a href="#timeline">Shipment timeline</a>
+      <a href="#email">Email draft and approval</a><a href="#reply">Reply review</a><a href="#history">History</a>
+    </nav>
+  </header>
+
+  <h2 class="part">Role views</h2>
+  <p class="part-note">One screen per role, on the same core of claims, evidence and history. Each layout is shown with that person's real W51 work.</p>
+
+  <!-- ===================== FELIX ===================== -->
+  <fieldset class="group" id="felix" data-group="Felix's view">
+    <legend>Felix's view: order confirmations and conflicts</legend>
+    <p class="group-note">Felix spends two hours every morning finding out what suppliers actually confirmed, and about 30 minutes per changed confirmation.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="felix" value="A: Triage desk"><span class="opt-title">A · Triage desk</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Felix · 4 to decide</span><span class="small muted">Done today 2</span></div>
+          <div class="scr" style="grid-template-columns: 27% 46% 27%">
+            <div class="pane">
+              <div class="qi on"><b>PO …318980</b><br><span class="muted">OC 7 days later</span></div>
+              <div class="qi"><b>HV labels</b><br><span class="muted">Scan 8,000 · SAP 80,000</span></div>
+              <div class="qi"><b>PO …318726</b><br><span class="muted">Later OC date</span></div>
+              <div class="qi"><b>ProRotor</b><br><span class="muted">Price above contract</span></div>
+            </div>
+            <div class="pane stack">
+              <p class="h4">Hwaseong confirmed 7 days later than SAP</p>
+              <div class="row gap6"><span class="field num">SAP 25 Jan</span><span class="delta">+7 d</span><span class="field num">OC 1 Feb</span></div>
+              <p class="muted">Raj sees the new date; the SAP change goes to Nils.</p>
+              <div class="row gap6"><span class="btn primary">Take the OC date</span><span class="btn">Keep SAP</span></div>
+            </div>
+            <div class="pane"><div class="doc">Order confirmation OA25…<br>Item 00010 · CMP-ECP-001<br>Qty 19,000 · Confirmed <span class="hl">2027-02-01</span></div></div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Mail-client triage.</b> List, decision, source side by side; fastest for many small decisions. Needs a wide screen.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="felix" value="B: Compare sheet"><span class="opt-title">B · Compare sheet</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Order confirmations vs SAP</span><span class="small muted">297 read · 8 differ</span></div>
+          <div class="scr" style="grid-template-columns: 1fr; grid-template-rows: auto 1fr">
+            <table>
+              <thead><tr><th>PO line</th><th>Field</th><th>SAP</th><th>Supplier</th><th>Diff</th><th></th></tr></thead>
+              <tbody>
+                <tr class="sel"><td>4500318980/1</td><td>Date</td><td class="num">25 Jan</td><td class="num">1 Feb</td><td><b>+7 d</b></td><td><span class="btn primary">Decide</span></td></tr>
+                <tr class="sel"><td colspan="6"><div class="small muted">Hwaseong OC, page 1, PDF text</div><div class="row gap6" style="margin-top:3px"><span class="btn primary">Take the OC date</span><span class="btn">Keep SAP</span><span class="btn ghost">Ask supplier</span></div></td></tr>
+                <tr><td>4500318921/1</td><td>Price</td><td class="num">10.93</td><td class="num">11.26</td><td><b>+3%</b></td><td><span class="btn">Decide</span></td></tr>
+                <tr><td>4500318619/1</td><td>Terms</td><td>DDP</td><td>EXW</td><td><b>≠</b></td><td><span class="btn">Decide</span></td></tr>
+                <tr><td>4500318984/1</td><td>Drawing</td><td>rev B</td><td>rev C</td><td><b>≠</b></td><td><span class="btn">Decide</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="opt-why"><b>His Excel, but checked.</b> One row per difference, expands in place. Familiar to a buyer; evidence opens on demand rather than always in view.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="felix" value="C: Morning brief"><span class="opt-title">C · Morning brief</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Since yesterday 18:00</span><span class="small muted">4 changes · about 10 min</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <div class="pad stack">
+              <div class="rule-b" style="padding-bottom:6px">
+                <p><b>Hwaseong moved PO 4500318980 to 1 Feb</b>, 7 days after SAP. Motor boards for ECP-48; no line risk this week.</p>
+                <div class="row gap6"><span class="btn primary">Take the OC date</span><span class="btn">Keep SAP</span><span class="btn ghost">Show the OC</span></div>
+              </div>
+              <div class="rule-b" style="padding-bottom:6px">
+                <p><b>Receiving booked 80,000 HV labels; the delivery note says 8,000.</b></p>
+                <div class="row gap6"><span class="btn primary">Correct to 8,000</span><span class="btn">Keep 80,000</span><span class="btn ghost">Show the scan</span></div>
+              </div>
+              <p class="muted">2 more: a price above contract, a later OC date on a delivered order.</p>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Read it like a note from a colleague.</b> Each change is one sentence with its actions. Calmest; weaker for comparing many lines at once.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== RAJ ===================== -->
+  <fieldset class="group" id="raj" data-group="Raj's view">
+    <legend>Raj's view: shipments and line risk</legend>
+    <p class="group-note">Raj owns line risk. He chases ETAs across three carrier portals for about 90 minutes a day and wants the final button on any booking.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="raj" value="A: Shipment rails"><span class="opt-title">A · Shipment rails</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Shipments to Hamburg</span><span class="small muted">28 open · 3 need you</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <div class="pad stack">
+              <div><div class="row between"><b>SHP-2026-04287 · cartons</b><span class="tag short">line short Fri if late</span></div>
+                <div class="rail"><div class="st done"><div class="dot"></div>Booked</div><div class="st done"><div class="dot"></div>Picked up</div><div class="st warn"><div class="dot"></div>Dock 12 Dec?</div><div class="st"><div class="dot"></div>Received</div><div class="st"></div><div class="st"></div></div></div>
+              <div class="rule-t" style="padding-top:6px"><div class="row between"><b>SHP-2026-04234 · rotors</b><span class="tag wait">sources disagree</span></div>
+                <div class="rail"><div class="st done"><div class="dot"></div>Booked</div><div class="st done"><div class="dot"></div>Departed</div><div class="st bad"><div class="dot"></div>Port?</div><div class="st"><div class="dot"></div>Picked up</div><div class="st"><div class="dot"></div>Dock</div><div class="st"><div class="dot"></div>Received</div></div></div>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Replaces his tracker.</b> Each shipment a rail of steps with the problem step marked. Strong for logistics; the part's shortage is one tag, not a picture.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="raj" value="B: Line board"><span class="opt-title">B · Line board</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Hamburg · W51 · 14–18 Dec</span><span class="small muted">1 part at risk</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <div class="pad stack">
+              <div class="row between"><b>Shipping cartons</b><span class="small muted">if the 20,000 booked for 12 Dec are late</span></div>
+              <div class="wk">
+                <div class="day"><span class="small">Mon</span><div class="lvl"><i style="height:76%"></i></div><span class="num">23,680</span></div>
+                <div class="day"><span class="small">Tue</span><div class="lvl"><i style="height:53%"></i></div><span class="num">16,360</span></div>
+                <div class="day"><span class="small">Wed</span><div class="lvl"><i style="height:29%"></i></div><span class="num">9,040</span></div>
+                <div class="day"><span class="small">Thu</span><div class="lvl"><i style="height:6%"></i></div><span class="num">1,720</span></div>
+                <div class="day isshort"><span class="small">Fri</span><div class="lvl"><i style="height:100%"></i></div><span class="shortc">short 5,600</span></div>
+              </div>
+              <div class="row gap6"><span class="btn primary">Ask Karton Nowak</span><span class="small muted">10 other parts covered all week</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>The whiteboard by the line.</b> Parts first, days across, the short day unmissable. Best for "will the line run"; shipments sit one click deeper.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="raj" value="C: Dock schedule"><span class="opt-title">C · Dock schedule</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Arrivals at the Hamburg dock</span><span class="small muted">Sat 12 – Fri 18 Dec</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <table>
+              <thead><tr><th>Day</th><th>Arrives</th><th>Needed for</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr class="sel"><td>Sat 12</td><td>20,000 cartons · SHP-04287</td><td>Mon–Fri</td><td><span class="tag wait">not confirmed</span></td></tr>
+                <tr><td>Sat 12</td><td>Rotors · SHP-04234</td><td>Next week</td><td><span class="tag wait">at port?</span></td></tr>
+                <tr><td>Mon 14</td><td>—</td><td></td><td></td></tr>
+                <tr><td>Tue 15</td><td>Motor boards · SHP-04237</td><td>W52</td><td><span class="tag ok">on time</span></td></tr>
+                <tr><td>Fri 18</td><td class="shortc" colspan="3">Cartons short 5,600 if Sat 12 slips</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="opt-why"><b>What lands when.</b> A dock calendar he can plan trucks against. Clear for bookings; the stock level per day is implied, not drawn.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== CLARA ===================== -->
+  <fieldset class="group" id="clara" data-group="Clara's view">
+    <legend>Clara's view: releases, lots and rule checks</legend>
+    <p class="group-note">Clara chases releases, concessions and certificates across a spreadsheet, folders and email, with an audit in about 95 days. A person signs every release or concession.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="clara" value="A: Findings register"><span class="opt-title">A · Findings register</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Open findings</span><span class="small muted">3 rules read from the documents</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <table>
+              <thead><tr><th>Rule (from)</th><th>Fact in the data</th><th>Finding</th></tr></thead>
+              <tbody>
+                <tr class="sel"><td>A failed lot is blocked<br><span class="muted small">QA procedure</span></td><td>Pune lot GR 5000413585 failed, still unrestricted</td><td><span class="tag short">block needed</span></td></tr>
+                <tr><td>Conditional release ≤ 90 days<br><span class="muted small">Policy PP-07 §5</span></td><td>Pune release ended ~30 Oct; 3 POs on hold</td><td><span class="tag wait">expired</span></td></tr>
+                <tr><td>Supply to released drawing<br><span class="muted small">Master data rev B</span></td><td>Dongguan OC says rev C</td><td><span class="tag wait">ask Engineering</span></td></tr>
+              </tbody>
+            </table>
+            <div class="pad row gap6"><span class="btn primary">Request block</span><span class="btn">Escalate</span><span class="btn">Close with note</span></div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Audit-ready list.</b> Each finding pairs the rule's own source with the fact. Easy to hand to an auditor; less sense of urgency over time.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="clara" value="B: Expiry horizon"><span class="opt-title">B · Expiry horizon</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Releases and certificates</span><span class="small muted">today → audit 16 Mar</span></div>
+          <div class="scr" style="grid-template-columns: 1fr">
+            <div class="pad">
+              <svg viewBox="0 0 360 170" role="img" aria-label="Expiry horizon from October to March with today and audit lines">
+                <line x1="20" y1="20" x2="20" y2="150" stroke="#d0d7de"/>
+                <line x1="128" y1="14" x2="128" y2="152" stroke="#1f2328" stroke-width="1.5"/>
+                <text x="132" y="22" font-size="10" fill="#1f2328">today 12 Dec</text>
+                <line x1="340" y1="14" x2="340" y2="152" stroke="#57606a" stroke-dasharray="3 3"/>
+                <text x="290" y="22" font-size="10" fill="#57606a">audit</text>
+                <text x="20" y="166" font-size="9" fill="#57606a">Oct</text><text x="128" y="166" font-size="9" fill="#57606a">Dec</text><text x="230" y="166" font-size="9" fill="#57606a">Jan</text><text x="320" y="166" font-size="9" fill="#57606a">Mar</text>
+                <rect x="20" y="40" width="50" height="16" fill="#fbe9e7" stroke="#b42318"/><text x="76" y="52" font-size="10" fill="#b42318">Pune conditional release · ended 30 Oct</text>
+                <rect x="20" y="70" width="114" height="16" fill="#fdf3dc" stroke="#8a5a00"/><text x="140" y="82" font-size="10" fill="#8a5a00">Hwaseong LTA · renew by 15 Dec</text>
+                <rect x="20" y="100" width="300" height="16" fill="#eef0f2" stroke="#8c959f"/><text x="26" y="112" font-size="10" fill="#1f2328">Dongguan IATF certificate</text>
+                <rect x="20" y="130" width="330" height="16" fill="#eef0f2" stroke="#8c959f"/><text x="26" y="142" font-size="10" fill="#1f2328">Karton Nowak ISO 9001</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>"Nothing warns before it expires."</b> Every release on one horizon with today and the audit. Strong for foresight; individual findings need a second panel.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="clara" value="C: Case file"><span class="opt-title">C · Case file</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow">Pune lot GR 5000413585</span><span class="tag short">failed, unrestricted</span></div>
+          <div class="scr" style="grid-template-columns: 42% 58%">
+            <div class="pane stack">
+              <b>Documents</b>
+              <div class="qi on">Inspection result · failed</div>
+              <div class="qi">Goods receipt · free stock</div>
+              <div class="qi">Conditional release · ended 30 Oct</div>
+              <div class="qi">Supplier PPAP · submitted 14 Sep</div>
+            </div>
+            <div class="pane stack">
+              <p class="h4">Prepared for your signature</p>
+              <p>Block the lot before the HV cell uses it. A concession needs a 100% pressure test and two signatures; the second signer is not set.</p>
+              <div class="row gap6"><span class="btn primary">Request block</span><span class="btn">Draft concession</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>One lot, all its papers.</b> Mirrors how an audit reads a case. Deepest per case; she sees fewer cases at a glance.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <h2 class="part">Components</h2>
+  <p class="part-note">Shared parts used in every role view. Choose one shape each; a role view can still use a denser variant of the same shape.</p>
+
+  <!-- ===================== QUEUE ITEM ===================== -->
+  <fieldset class="group" id="queue" data-group="Queue item">
+    <legend>Queue item</legend>
+    <p class="group-note">One thing that needs a person. It must say what, when, how bad, and who acts, in one glance.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="queue" value="A: Sentence row"><span class="opt-title">A · Sentence row</span></div>
+        <div class="sk">
+          <div class="qi on"><div class="row between"><b>Shipping cartons</b><span class="tag short">short Fri</span></div><span class="muted">5,600 short on Fri 18 Dec if the 20,000 booked for 12 Dec are late</span></div>
+          <div class="qi"><div class="row between"><b>Rotor assembly</b><span class="tag wait">sources disagree</span></div><span class="muted">Tracker says in transit, ERP says at port</span></div>
+          <div class="qi"><div class="row between"><b>PO 4500318980</b><span class="tag act">decide</span></div><span class="muted">OC confirms 7 days later than SAP</span></div>
+        </div>
+        <p class="opt-why"><b>Dense and plain.</b> Fits 10+ items in a sidebar. Severity is a word, not a colour block.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="queue" value="B: Row with week strip"><span class="opt-title">B · Row with week strip</span></div>
+        <div class="sk">
+          <div class="qi on">
+            <div class="row between"><b>Shipping cartons</b><span class="shortc num">−5,600</span></div>
+            <div class="row gap6" style="margin-top:4px">
+              <span class="small muted">M</span><span class="ln" style="width:22px;background:#9aa4ae"></span>
+              <span class="small muted">T</span><span class="ln" style="width:22px;background:#9aa4ae"></span>
+              <span class="small muted">W</span><span class="ln" style="width:22px;background:#9aa4ae"></span>
+              <span class="small muted">T</span><span class="ln" style="width:22px;background:#9aa4ae"></span>
+              <span class="small muted">F</span><span class="ln" style="width:22px;background:var(--short)"></span>
+              <span class="small shortc">Fri short</span>
+            </div>
+          </div>
+          <div class="qi">
+            <div class="row between"><b>Rotor assembly</b><span class="small waitc">status?</span></div>
+            <div class="row gap6" style="margin-top:4px"><span class="small muted">M</span><span class="ln" style="width:22px;background:#9aa4ae"></span><span class="small muted">T</span><span class="ln" style="width:22px;background:#9aa4ae"></span><span class="small muted">W</span><span class="ln" style="width:22px;background:#9aa4ae"></span><span class="small muted">T</span><span class="ln" style="width:22px;background:#9aa4ae"></span><span class="small muted">F</span><span class="ln" style="width:22px;background:#9aa4ae"></span><span class="small muted">covered</span></div>
+          </div>
+        </div>
+        <p class="opt-why"><b>See the week in the list.</b> A five-day strip shows which day breaks. Needs a bit more width; best for Raj.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="queue" value="C: Decide-by ticket"><span class="opt-title">C · Decide-by ticket</span></div>
+        <div class="sk pad stack">
+          <div class="row between"><span class="tag act">Felix</span><span class="small"><b>decide by Mon 14 Dec 06:00</b></span></div>
+          <p class="h4">Ask Karton Nowak whether the 20,000 cartons reach the dock</p>
+          <p class="muted">Otherwise Friday's line runs 5,600 short. Prepared: chase email C-002.</p>
+          <div class="row gap6"><span class="btn primary">Open</span><span class="small muted">3 sources · 1 notice in Polish</span></div>
+        </div>
+        <p class="opt-why"><b>Owner and deadline first.</b> Reads as a job ticket, good for a shared queue and Maren. Fewer items fit on screen.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== DECISION CARD ===================== -->
+  <fieldset class="group" id="card" data-group="Decision card">
+    <legend>Decision card</legend>
+    <p class="group-note">The one place a person decides. Every agent action ends here: what the sources say, what we propose, approve or reject with a reason.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="card" value="A: Claims then action"><span class="opt-title">A · Claims, then action</span></div>
+        <div class="sk pad stack">
+          <p class="h4">Hwaseong confirmed this order 7 days later than SAP</p>
+          <div class="row gap6"><span class="field num">SAP promised · 25 Jan 2027</span><span class="delta">+7 d</span><span class="field num">OC confirmed · 1 Feb 2027</span></div>
+          <p><b>Proposed:</b> take the OC date. Raj's timeline updates; the SAP change goes to Nils.</p>
+          <div class="field">Reason: OC is the current promise</div>
+          <div class="row gap6"><span class="btn primary">Take the OC date</span><span class="btn">Edit</span><span class="btn">Reject</span></div>
+        </div>
+        <p class="opt-why"><b>The classic approval card.</b> Learn it once, use it everywhere. Neutral; the person reads both sides before the proposal.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="card" value="B: Question form"><span class="opt-title">B · Question form</span></div>
+        <div class="sk pad stack">
+          <p class="h4">Where is shipment SHP-2026-04234 now?</p>
+          <div class="field" style="color:var(--ink)"><span class="ring"></span> In transit <span class="muted small">· logistics tracker, no timestamp</span></div>
+          <div class="field sel" style="color:var(--ink)"><span class="ring on"></span> Arrived at port <span class="muted small">· ERP export, 11 Dec 15:00</span></div>
+          <div class="field">Why? Raj: "the carrier is right"</div>
+          <div class="row gap6"><span class="btn primary">Save my choice</span><span class="small muted">The forecast does not change</span></div>
+        </div>
+        <p class="opt-why"><b>Ask the question, offer the answers.</b> Plainest for "which source is right". Less natural for actions like sending a mail.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="card" value="C: Recommendation first"><span class="opt-title">C · Recommendation first</span></div>
+        <div class="sk pad stack">
+          <p class="h4">Recommended: book a partial truck for 6,000 cartons by Friday</p>
+          <p class="muted">Because Karton Nowak's lines stop 12–14 Dec and Friday runs 5,600 short without the delivery.</p>
+          <table><tbody>
+            <tr class="sel"><td><b>1</b> Partial truck, 6,000 Fri</td><td class="okc">Fri covered</td></tr>
+            <tr><td><b>2</b> Wait for the booked 20,000</td><td class="shortc">risk 5,600</td></tr>
+            <tr><td><b>3</b> Air freight</td><td class="muted">needs Maren</td></tr>
+          </tbody></table>
+          <div class="row gap6"><span class="btn primary">Draft option 1</span><span class="btn">Choose another</span></div>
+        </div>
+        <p class="opt-why"><b>Maren's "options and a recommendation".</b> Fastest to act; the evidence sits behind each option rather than up front.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== SOURCE COMPARISON ===================== -->
+  <fieldset class="group" id="compare" data-group="Source comparison">
+    <legend>Source comparison</legend>
+    <p class="group-note">Two or more sources disagree. Show each claim, where it comes from, how fresh it is, and the difference being decided.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="compare" value="A: Side by side with delta"><span class="opt-title">A · Side by side with delta</span></div>
+        <div class="sk pad">
+          <div class="grid" style="grid-template-columns: 1fr auto 1fr; align-items:center">
+            <div class="field" style="color:var(--ink)"><span class="small muted">Logistics tracker</span><br><span class="big">in transit</span><br><span class="small muted">tracker v37 · row 2 · no timestamp</span></div>
+            <span class="delta">≠</span>
+            <div class="field" style="color:var(--ink)"><span class="small muted">ERP shipment export</span><br><span class="big">at port</span><br><span class="small muted">open_shipments.csv · row 2 · 11 Dec 15:00</span></div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Two columns, one stamp.</b> Clearest for two sources. Gets cramped with three or more.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="compare" value="B: Observation log"><span class="opt-title">B · Observation log</span></div>
+        <div class="sk pad stack">
+          <div class="row gap6"><span class="tag">11 Dec 15:00</span><span><b>arrived at port</b> · ERP export</span></div>
+          <div class="row gap6"><span class="tag">10 Dec ?</span><span><b>in transit</b> · tracker, no time</span></div>
+          <div class="row gap6"><span class="tag">4 Nov</span><span>departed Yantian · carrier booking</span></div>
+          <p class="muted small">Newest first. The tracker row has no time, so it cannot be ordered with certainty.</p>
+        </div>
+        <p class="opt-why"><b>Claims in time order.</b> Shows whether a disagreement is just old news. Weaker as a direct "A or B" choice.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="compare" value="C: Field-by-source matrix"><span class="opt-title">C · Field-by-source matrix</span></div>
+        <div class="sk">
+          <table>
+            <thead><tr><th>Field</th><th>SAP PO</th><th>Supplier OC</th><th>Tracker</th></tr></thead>
+            <tbody>
+              <tr><td>Quantity</td><td class="num">19,000</td><td class="num">19,000</td><td>—</td></tr>
+              <tr class="sel"><td>Date</td><td class="num">25 Jan</td><td class="num"><b>1 Feb</b></td><td>—</td></tr>
+              <tr><td>Price</td><td class="num">9.80</td><td class="num">9.80</td><td>—</td></tr>
+              <tr><td>Terms</td><td>FOB Busan</td><td>FOB Busan</td><td>—</td></tr>
+            </tbody>
+          </table>
+          <p class="pad small muted" style="margin:0">Only the date differs: +7 days.</p>
+        </div>
+        <p class="opt-why"><b>Every field, every source.</b> Proves what agrees as well as what doesn't. Busiest; best for Felix's confirmations.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== EVIDENCE VIEWER ===================== -->
+  <fieldset class="group" id="evidence" data-group="Evidence viewer">
+    <legend>Evidence viewer</legend>
+    <p class="group-note">Clicking any number opens its source at the exact spot: a PDF page, a scan, a spreadsheet row or an email.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="evidence" value="A: Page with marker"><span class="opt-title">A · Page with marker</span></div>
+        <div class="sk">
+          <div class="bar"><span class="grow small">20261209_WZ-261208-286.jpg · scan</span><span class="small muted">OCR 1.00</span></div>
+          <div class="pad"><div class="doc" style="height:140px; position:relative">
+            Dowód dostawy WZ-261208-286<br>Odbiorca: Acme Corporation GmbH, Hamburg<br><br>
+            Poz. 1 · HV Warning Label Set<br>Ilość: <span class="hl" style="font-size:13px; font-weight:700">8 000</span> szt.<br><br><span class="muted">[stamp] received 9 Dec</span>
+            <span class="tag" style="position:absolute; right:8px; top:64px">8,000 · OCR 1.00</span>
+          </div></div>
+        </div>
+        <p class="opt-why"><b>The original, marked.</b> The strongest proof: the real page with the value boxed. Needs page images rendered.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="evidence" value="B: Quote strip"><span class="opt-title">B · Quote strip</span></div>
+        <div class="sk pad stack">
+          <div class="small muted">Hwaseong order confirmation · page 1 · PDF text</div>
+          <div class="doc">…Item 00010 · CMP-ECP-001 · Motor Control Board MCB-48<br>Qty 19,000 · Unit price 9.8 USD · Confirmed <span class="hl">2027-02-01</span><br>Item 00020 …</div>
+          <div class="row gap6"><span class="btn ghost">Open the original</span><span class="small muted">sha256 3f2a…</span></div>
+        </div>
+        <p class="opt-why"><b>The line in context.</b> Light and fast, works for PDFs, rows and mails alike. Less convincing for scans.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="evidence" value="C: Source and fields, pinned"><span class="opt-title">C · Source and fields, pinned</span></div>
+        <div class="sk">
+          <div class="grid" style="grid-template-columns: 1.2fr 1fr; gap:0">
+            <div class="pad" style="border-right:1px solid var(--rule)"><div class="doc">Order Acknowledgement<br>Your order <span class="hl">4500318980</span> <span class="pin">1</span><br>Qty <span class="hl">19,000</span> <span class="pin">2</span><br>Confirmed <span class="hl">2027-02-01</span> <span class="pin">3</span></div></div>
+            <div class="pad stack small">
+              <div><span class="pin">1</span> PO line 4500318980/1</div>
+              <div><span class="pin">2</span> Quantity 19,000 <span class="okc">matches SAP</span></div>
+              <div><span class="pin">3</span> Dock date 1 Feb <span class="shortc">SAP 25 Jan</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="opt-why"><b>Everything the agent read, numbered.</b> Shows all extracted facts and where each came from. Wider; best as a full panel.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== WEEK BOARD ===================== -->
+  <fieldset class="group" id="week" data-group="Week board">
+    <legend>Week board</legend>
+    <p class="group-note">One part's stock across the production week, with the day it runs short. Shown here for cartons if the booked 20,000 are late.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="week" value="A: Day columns with level"><span class="opt-title">A · Day columns with level</span></div>
+        <div class="sk pad">
+          <div class="wk">
+            <div class="day"><span class="small">Mon 14</span><div class="lvl"><i style="height:76%"></i></div><span class="num">23,680</span></div>
+            <div class="day"><span class="small">Tue 15</span><div class="lvl"><i style="height:53%"></i></div><span class="num">16,360</span></div>
+            <div class="day"><span class="small">Wed 16</span><div class="lvl"><i style="height:29%"></i></div><span class="num">9,040</span></div>
+            <div class="day"><span class="small">Thu 17</span><div class="lvl"><i style="height:6%"></i></div><span class="num">1,720</span></div>
+            <div class="day isshort"><span class="small">Fri 18</span><div class="lvl"><i style="height:100%"></i></div><span class="shortc">short 5,600</span></div>
+          </div>
+          <p class="small muted" style="margin:6px 0 0">Uses 7,320 a day · book stock 11 Dec</p>
+        </div>
+        <p class="opt-why"><b>The shift whiteboard.</b> Each day a column with its closing level. Reads instantly; exact numbers are secondary.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="week" value="B: Stock line"><span class="opt-title">B · Stock line</span></div>
+        <div class="sk pad">
+          <svg viewBox="0 0 340 160" role="img" aria-label="Stock falls from 31,000 to zero on Friday, 5,600 short; if the 20,000 arrive it stays above zero">
+            <line x1="30" y1="120" x2="330" y2="120" stroke="#8c959f"/>
+            <text x="2" y="124" font-size="9" fill="#57606a">0</text>
+            <text x="2" y="24" font-size="9" fill="#57606a">31k</text>
+            <rect x="268" y="121" width="62" height="16" fill="#fbe9e7" stroke="#b42318"/>
+            <text x="273" y="133" font-size="9.5" fill="#b42318" font-weight="700">short 5,600</text>
+            <polyline points="30,20 90,44 150,67 210,91 270,114 300,120" fill="none" stroke="#1f2328" stroke-width="2"/>
+            <polyline points="30,20 90,6 150,30 210,53 270,77 330,100" fill="none" stroke="#0b5cad" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="150" y="20" font-size="9" fill="#0b5cad">dashed: if the 20,000 arrive</text>
+            <text x="36" y="154" font-size="9" fill="#57606a">Mon</text><text x="96" y="154" font-size="9" fill="#57606a">Tue</text><text x="156" y="154" font-size="9" fill="#57606a">Wed</text><text x="216" y="154" font-size="9" fill="#57606a">Thu</text><text x="290" y="154" font-size="9" fill="#57606a">Fri</text>
+          </svg>
+        </div>
+        <p class="opt-why"><b>Both futures on one chart.</b> Late (solid) and on time (dashed) together. Shows the trend; harder to read exact day values.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="week" value="C: Number strip"><span class="opt-title">C · Number strip</span></div>
+        <div class="sk">
+          <table>
+            <thead><tr><th></th><th class="r">Mon</th><th class="r">Tue</th><th class="r">Wed</th><th class="r">Thu</th><th class="r">Fri</th></tr></thead>
+            <tbody>
+              <tr><td>Opening</td><td class="r">31,000</td><td class="r">23,680</td><td class="r">16,360</td><td class="r">9,040</td><td class="r">1,720</td></tr>
+              <tr><td>Arrives</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>
+              <tr><td>Uses</td><td class="r">7,320</td><td class="r">7,320</td><td class="r">7,320</td><td class="r">7,320</td><td class="r">7,320</td></tr>
+              <tr><td><b>Closing</b></td><td class="r">23,680</td><td class="r">16,360</td><td class="r">9,040</td><td class="r">1,720</td><td class="r" style="background:var(--short);color:#fff;font-weight:700">−5,600</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="opt-why"><b>The planner's table.</b> Every number visible and checkable. Least visual; the short day is one inverted cell.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== SHIPMENT TIMELINE ===================== -->
+  <fieldset class="group" id="timeline" data-group="Shipment timeline">
+    <legend>Shipment timeline</legend>
+    <p class="group-note">One shipment's steps from booking to receipt, each with its date and source; the step where sources disagree or a date is missing is marked.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="timeline" value="A: Milestone rail"><span class="opt-title">A · Milestone rail</span></div>
+        <div class="sk pad stack">
+          <b>SHP-2026-04234 · Guangzhou ProRotor → Hamburg</b>
+          <div class="rail"><div class="st done"><div class="dot"></div>Booked<br><span class="muted">4 Nov</span></div><div class="st done"><div class="dot"></div>Departed<br><span class="muted">4 Nov</span></div><div class="st bad"><div class="dot"></div>Port<br><span class="shortc">2 sources</span></div><div class="st"><div class="dot"></div>Picked up</div><div class="st"><div class="dot"></div>Dock</div><div class="st"><div class="dot"></div>Received</div></div>
+        </div>
+        <p class="opt-why"><b>Where is it, at a glance.</b> Compact enough for a list of shipments. Details per step need a hover or click.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="timeline" value="B: Event log"><span class="opt-title">B · Event log</span></div>
+        <div class="sk pad stack">
+          <div class="row gap6"><span class="tag ok">done</span><span>Booked · 4 Nov · <span class="muted">carrier booking</span></span></div>
+          <div class="row gap6"><span class="tag ok">done</span><span>Departed Yantian · 4 Nov · <span class="muted">ERP export</span></span></div>
+          <div class="row gap6"><span class="tag short">disagree</span><span>At port Hamburg? · <span class="muted">ERP 11 Dec 15:00 · tracker "in transit"</span></span></div>
+          <div class="row gap6"><span class="tag">next</span><span>Pick-up · <span class="muted">no date yet</span></span></div>
+          <div class="row gap6"><span class="tag">next</span><span>Dock and receipt · <span class="muted">no date yet</span></span></div>
+        </div>
+        <p class="opt-why"><b>Every step with its source in words.</b> Easiest to audit and read aloud. Takes more height per shipment.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="timeline" value="C: Planned vs actual bars"><span class="opt-title">C · Planned vs actual bars</span></div>
+        <div class="sk pad">
+          <svg viewBox="0 0 340 120" role="img" aria-label="Planned versus actual bars for each shipment step">
+            <text x="0" y="22" font-size="10" fill="#1f2328">Sea leg</text>
+            <rect x="70" y="12" width="200" height="8" fill="#d0d7de"/><rect x="70" y="22" width="206" height="8" fill="#1f2328"/>
+            <text x="0" y="52" font-size="10" fill="#1f2328">Port</text>
+            <rect x="270" y="42" width="14" height="8" fill="#d0d7de"/><rect x="276" y="52" width="14" height="8" fill="#b42318"/><text x="294" y="58" font-size="9" fill="#b42318">2 sources</text>
+            <text x="0" y="82" font-size="10" fill="#1f2328">Pick-up</text>
+            <rect x="284" y="72" width="12" height="8" fill="#d0d7de"/>
+            <text x="0" y="110" font-size="9" fill="#57606a">grey planned · dark actual · red disputed</text>
+          </svg>
+        </div>
+        <p class="opt-why"><b>Lateness made visible.</b> Shows drift against the plan per step. More abstract; needs a legend.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== EMAIL ===================== -->
+  <fieldset class="group" id="email" data-group="Email draft and approval">
+    <legend>Email draft and approval</legend>
+    <p class="group-note">The agent drafts; a person approves the exact text, and Approve and send dispatches it once. Every supplier email needs that yes.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="email" value="A: Letter with one gate"><span class="opt-title">A · Letter with one gate</span></div>
+        <div class="sk pad stack">
+          <div class="row gap6"><span class="muted small" style="width:48px">To</span><span>Agnieszka Nowak, Karton Nowak</span></div>
+          <div class="row gap6"><span class="muted small" style="width:48px">Subject</span><span>[Chase C-002] Dock ETA confirmation for PO 4500318981</span></div>
+          <div class="doc" style="font-size:11px">Hi Agnieszka, can you confirm how many of the 20,000 cartons on PO 4500318981, line 1, are dispatched on shipment PO 7K21M, and when they reach the Hamburg dock? …</div>
+          <div class="row gap6"><span class="btn primary">Approve and send</span><span class="btn">Edit</span><span class="btn">Reject</span><span class="small muted">sent from 2koteamlio@…</span></div>
+        </div>
+        <p class="opt-why"><b>What you see is what is sent.</b> Simple and honest. The person has to spot a wrong number themselves.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="email" value="B: Asks and expected answers"><span class="opt-title">B · Asks and expected answers</span></div>
+        <div class="sk pad stack">
+          <b>This email asks Karton Nowak</b>
+          <table><tbody>
+            <tr><td>How many of 20,000 are dispatched</td><td class="muted">quantity</td></tr>
+            <tr><td>Arrival at the Hamburg dock</td><td class="muted">date and time</td></tr>
+            <tr><td>A partial quantity before Fri 06:00</td><td class="muted">if late</td></tr>
+          </tbody></table>
+          <div class="row gap6"><span class="btn ghost">Show the full email</span><span class="btn primary">Approve and send</span></div>
+        </div>
+        <p class="opt-why"><b>Approve the questions, not the prose.</b> Makes the purpose checkable and the reply easier to read later. The full text is one click away.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="email" value="C: Checked before send"><span class="opt-title">C · Checked before send</span></div>
+        <div class="sk pad stack">
+          <div class="row gap6"><span class="tag ok">checked</span><span>Recipient is Karton Nowak's contact in the supplier file</span></div>
+          <div class="row gap6"><span class="tag ok">checked</span><span>PO 4500318981 line 1 and 20,000 match SAP</span></div>
+          <div class="row gap6"><span class="tag wait">note</span><span>Supplier lines stop 12 Dec 14:00 to 14 Dec 06:00 (Polish notice)</span></div>
+          <div class="doc" style="font-size:11px">Hi Agnieszka, can you confirm …</div>
+          <div class="row gap6"><span class="btn primary">Approve and send</span><span class="btn">Edit</span></div>
+        </div>
+        <p class="opt-why"><b>The agent shows its checks.</b> Recipient, PO and quantity verified against the data before the button. Most trustworthy; a little more to read.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== REPLY REVIEW ===================== -->
+  <fieldset class="group" id="reply" data-group="Reply review">
+    <legend>Reply review</legend>
+    <p class="group-note">A supplier reply proposes a change. The person sees what it says, what it would change, then accepts or rejects with a reason. Shown with the demo split reply: 6,000 on Friday before the shift, 14,000 on Monday 21 Dec.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="reply" value="A: Before and after boards"><span class="opt-title">A · Before and after boards</span></div>
+        <div class="sk pad stack">
+          <div class="small muted">Now (late)</div>
+          <div class="wk"><div class="day"><span class="num small">23,680</span></div><div class="day"><span class="num small">16,360</span></div><div class="day"><span class="num small">9,040</span></div><div class="day"><span class="num small">1,720</span></div><div class="day isshort"><span class="shortc small">−5,600</span></div></div>
+          <div class="small muted">After this reply</div>
+          <div class="wk"><div class="day"><span class="num small">23,680</span></div><div class="day"><span class="num small">16,360</span></div><div class="day"><span class="num small">9,040</span></div><div class="day"><span class="num small">1,720</span></div><div class="day" style="border-color:var(--ok)"><span class="okc small">400</span></div></div>
+          <div class="row gap6"><span class="btn primary">Accept</span><span class="btn">Reject</span><span class="small">Fri: short 5,600 → 400 left</span></div>
+        </div>
+        <p class="opt-why"><b>The effect, twice.</b> The change is obvious by comparison. The reply text itself sits behind a link.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="reply" value="B: Marked reply and changes"><span class="opt-title">B · Marked reply and changes</span></div>
+        <div class="sk pad stack">
+          <div class="doc">Dear Karim, we can send <span class="hl">6,000 cartons arriving Friday 18 December at 05:30</span>, and the remaining <span class="hl">14,000 on Monday 21 December</span>. Best regards, Agnieszka</div>
+          <div><b>What changes</b><br>· 20,000 on 12 Dec is replaced by 6,000 Fri 05:30 + 14,000 Mon 21<br>· Friday closes at 400 instead of short 5,600</div>
+          <div class="row gap6"><span class="btn primary">Accept</span><span class="btn">Reject</span><span class="small muted">demo reply · simulated</span></div>
+        </div>
+        <p class="opt-why"><b>Read the supplier's own words.</b> The extracted facts are marked in the reply. Clear proof; the forecast effect is text, not a picture.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="reply" value="C: One board with ghost"><span class="opt-title">C · One board with ghost</span></div>
+        <div class="sk pad stack">
+          <div class="wk">
+            <div class="day"><span class="small">Mon</span><div class="lvl"><i style="height:76%"></i></div></div>
+            <div class="day"><span class="small">Tue</span><div class="lvl"><i style="height:53%"></i></div></div>
+            <div class="day"><span class="small">Wed</span><div class="lvl"><i style="height:29%"></i></div></div>
+            <div class="day"><span class="small">Thu</span><div class="lvl"><i style="height:6%"></i></div></div>
+            <div class="day" style="border-color:var(--ok)"><span class="small">Fri</span><div class="lvl" style="outline:1.5px dashed var(--short); outline-offset:-2px"><i style="height:3%; background:var(--ok)"></i></div><span class="small"><s class="shortc">−5,600</s> <span class="okc">400</span></span></div>
+          </div>
+          <div class="row gap6"><span class="btn primary">Accept</span><span class="btn">Reject</span><span class="small muted">dashed: today's forecast</span></div>
+        </div>
+        <p class="opt-why"><b>Change in place.</b> One board, the old state as a ghost. Most compact; the difference can be subtle on small changes.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <!-- ===================== HISTORY ===================== -->
+  <fieldset class="group" id="history" data-group="History">
+    <legend>History</legend>
+    <p class="group-note">Who decided what, when and why, kept for Nils's audit log and Clara's audit evidence.</p>
+    <div class="opts">
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="history" value="A: Sentence log"><span class="opt-title">A · Sentence log</span></div>
+        <div class="sk pad stack">
+          <p><b>Karim E · 12 Dec 11:06</b> sent chase C-002 to Karton Nowak.</p>
+          <p><b>Agent · 12 Dec 11:27</b> read Agnieszka's reply; needs review: dock time not confirmed.</p>
+          <p><b>Raj · 12 Dec 12:10</b> chose "arrived at port" for SHP-04234: "the carrier is right".</p>
+        </div>
+        <p class="opt-why"><b>Reads like minutes.</b> Plain and human. Harder to filter or export.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="history" value="B: Decisions with before and after"><span class="opt-title">B · Decisions with before and after</span></div>
+        <div class="sk pad stack">
+          <div class="rule-b" style="padding-bottom:6px"><div class="row between"><b>Accepted reply</b><span class="small muted">Karim E · 12 Dec 13:02</span></div><span>Fri closing <span class="shortc">−5,600</span> → <span class="okc">400</span></span><br><span class="small muted">"Agnieszka confirmed 6,000 before the shift"</span></div>
+          <div><div class="row between"><b>Status chosen</b><span class="small muted">Raj · 12 Dec 12:10</span></div><span>in transit → at port · forecast unchanged</span></div>
+        </div>
+        <p class="opt-why"><b>Each decision shows its effect.</b> Best for "why did the forecast change". Leaves out minor events.</p>
+      </label>
+
+      <label class="opt">
+        <div class="opt-head"><input type="radio" name="history" value="C: Audit table"><span class="opt-title">C · Audit table</span></div>
+        <div class="sk">
+          <table>
+            <thead><tr><th>When</th><th>Who</th><th>What</th><th>Why</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr><td>12 Dec 13:02</td><td>Karim E</td><td>Accepted reply</td><td>6,000 before shift</td><td>Gmail</td></tr>
+              <tr><td>12 Dec 12:10</td><td>Raj</td><td>Chose status</td><td>carrier is right</td><td>ERP row 2</td></tr>
+              <tr><td>12 Dec 11:06</td><td>Karim E</td><td>Sent C-002</td><td>Fri at risk</td><td>Gmail</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="opt-why"><b>Export-ready.</b> Sortable, filterable, what an auditor expects. Least readable as a story.</p>
+      </label>
+    </div>
+  </fieldset>
+
+  <footer class="src">
+    Case facts come from the W51 snapshot as already quoted in <code>HACKATHON_PLAN.md</code>, <code>brain/PRODUCT.md</code> and <code>Karim/clients/INSIGHTS.md</code>. The supplier reply in "Reply review" is the synthetic demo split, not a real email. Some names and times in "History" are illustrative.
+  </footer>
+</div>
+
+<div class="chosen" role="region" aria-label="Your choices">
+  <span class="count" id="count">0 of 12 chosen</span>
+  <span class="list" id="list" aria-live="polite">Click a sketch in each section to choose it.</span>
+  <button type="button" id="copy">Copy choices</button>
+</div>
+
+<script>
+  const groups = [...document.querySelectorAll('fieldset.group')];
+  const count = document.getElementById('count');
+  const list = document.getElementById('list');
+  const copy = document.getElementById('copy');
+
+  function choices() {
+    return groups.map((g) => {
+      const picked = g.querySelector('.opt-head input[type="radio"]:checked');
+      return { group: g.dataset.group, value: picked ? picked.value : null };
+    });
+  }
+  function render() {
+    const all = choices();
+    const done = all.filter((c) => c.value);
+    count.textContent = `${done.length} of ${all.length} chosen`;
+    list.textContent = done.length ? done.map((c) => `${c.group}: ${c.value.split(':')[0]}`).join(' · ') : 'Click a sketch in each section to choose it.';
+  }
+  document.addEventListener('change', render);
+  copy.addEventListener('click', async () => {
+    const text = choices().map((c) => `${c.group}: ${c.value ?? 'not chosen'}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+    } catch {
+      window.prompt('Copy your choices:', text.replace(/\n/g, ' | '));
+    }
+    setTimeout(() => (copy.textContent = 'Copy choices'), 1600);
+  });
+  render();
+</script>
+</body>
+</html>

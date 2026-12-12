@@ -15,6 +15,7 @@ import {
   weekOfCaseId,
 } from './format';
 import { useWriter } from './operatorToken';
+import { ShipmentRails } from './rails';
 import { nextStepLine, Stepper } from './steps';
 import { riskSentence } from './story';
 import { boardMax, WeekBoard } from './weekboard';
@@ -22,12 +23,14 @@ import { boardMax, WeekBoard } from './weekboard';
 interface CasePageProps {
   caseId: string;
   mode: Mode | null;
+  /** Called after a write succeeds, so the parts queue can show the new state. */
+  onChanged?: () => void;
 }
 
 type Scenario = 'working' | 'late';
 type ScopedNotice = NoticeState & { scope: 'steps' | 'conflict' };
 
-export function CasePage({ caseId, mode }: CasePageProps) {
+export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
   const write = useWriter();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export function CasePage({ caseId, mode }: CasePageProps) {
         setNotice({ tone: 'ok', scope, silent, text: typeof successText === 'function' ? successText(result) : successText });
       }
       focusAfterUpdate.current = !key.startsWith('conflict-');
+      onChanged?.();
       return result;
     } catch (err) {
       if (err instanceof WriteCancelled) {
@@ -97,6 +101,20 @@ export function CasePage({ caseId, mode }: CasePageProps) {
   };
 
   const evidenceById = useMemo(() => new Map((detail?.evidence ?? []).map((e) => [e.id, e])), [detail]);
+
+  // The docked source panel shows the evidence behind the risk until the person opens another source.
+  const defaultSource = useMemo(() => {
+    if (!detail) return null;
+    const conflict = detail.conflicts.find((c) => c.status === 'open');
+    const booked = detail.allocations.find((a) => (a.status === 'credited' || a.status === 'unconfirmed') && a.evidenceIds.length > 0);
+    if (booked && detail.risk !== 'clear') return { ids: booked.evidenceIds, title: `Booked delivery: ${booked.shipmentId ?? booked.poLineId}` };
+    if (conflict) {
+      const ids = conflict.claims.flatMap((c) => c.evidenceIds);
+      if (ids.length > 0) return { ids, title: `Shipment ${conflict.shipmentId ?? ''}: the two sources`.trim() };
+    }
+    const stock = detail.working?.stockEvidenceIds ?? detail.comparison?.stockEvidenceIds ?? [];
+    return stock.length > 0 ? { ids: stock, title: 'Starting stock' } : null;
+  }, [detail]);
 
   if (!detail) {
     return loadError ? (
@@ -137,11 +155,7 @@ export function CasePage({ caseId, mode }: CasePageProps) {
   const lateLabel = 'If unconfirmed deliveries are late';
 
   return (
-    <SourcesProvider evidence={evidenceById}>
-      <nav aria-label="Breadcrumb" className="crumbs">
-        <a href="#/">All parts</a>
-      </nav>
-
+    <SourcesProvider evidence={evidenceById} defaultSource={defaultSource}>
       <header className="case-header">
         <div className="case-title-row">
           <h1>
@@ -240,6 +254,8 @@ export function CasePage({ caseId, mode }: CasePageProps) {
           <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
         </section>
       )}
+
+      <ShipmentRails detail={detail} />
 
       <Details detail={detail} evidenceById={evidenceById} />
     </SourcesProvider>

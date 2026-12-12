@@ -30,6 +30,7 @@ Folder: `experiments/extraction/`, then the code moves to `backend/core/extracti
 | Pick a winner; write the decision with its numbers | ✅ | extraction-experiments | `main` (merged 12 Dec) | **gpt-5.6-luna, effort none, value+quote → local locator v2 (script-first OCR) + quote–value check.** 99.9% on all 297 OCs, 100% on 60 scans and contracts, 100% boxes. All documents ≈ $0.19. Output validates as contracts/core Claims. |
 | Extractor: OCs → claims with quote | ✅ | extraction-experiments | `main` (merged 12 Dec) | `backend/core/extraction/` (`python -I backend/core/extraction/cli.py --all`). 297 OCs → 1,569 po_line claims (quantity, unit_price, confirmed date), all values right; check finds exactly the 3 later-date lines. Bundle: `Karim/data/derived/claims_extraction.json` (local). |
 | Extractor: contracts + scans → claims with quote | ✅ | extraction-experiments | `main` (merged 12 Dec) | 60 scans (68/68 quantities, WZ 8,000 verified + 80,000 superseded, same ids/boxes as the fixtures) + 6 contracts (validity, Incoterm, payment, Annex A prices). 2 unverified are real catches. Full run $0.14, then cached. Locator is interim for stream 2. |
+| Completeness test: every fact Acme's people need (not only the asked fields) | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` (7e4f465, not merged yet) | Fact lists from Felix/Nils/Raj/Clara/Maren. 29 hand-labelled docs: 29% → **99.1%** found, 0 invented; answer-key accuracy unchanged. New: OC header terms + footnotes (Boise EXW 56/56, drawing rev 69/69), scan dates/stamp/carrier/packages/signer, contract clauses/MOQ/lead time, notices, ECN, inspection report, packing lists. `cli.py completeness`; check.py gates on it. Full run $0.22 |
 
 ## 2. Tracing index
 
@@ -62,11 +63,13 @@ Folder: `frontend/`.
 |---|---|---|---|---|
 | Design: look, UX rules, components + clickable prototype | ✅ | Karim L (design session) | `experiment` | `design/DESIGN.md` + `design/prototype/index.html` (real W51 cases; render pages locally first). Build the screens below from it |
 | Design: colour palette + visual language for change / conflict / stale / decide / decided | ✅ | design-palette | `claude/design-palette-395d6a` | 4 options in `design/palettes/index.html` (CVD sim, live WCAG); tokens + recommendation (A · Slate & Cobalt) in `design/palettes/PALETTES.md`. Not merged |
-| Design: timeline UX for shortage matching (3–4 directions, research, recommendation) | ✅ | design-ux | `claude/design-ux-57e310` | `design/ux/index.html` (A grid · B projection · C swimlanes · D inbox), `RESEARCH.md`, `OPTIONS.md`. Recommends D (inbox) with B's projection in each card and C's lane for shipments. Not merged |
+| Design: 5 UI directions (colour, type, shape, motion) on the v8 timeline | ✅ | design-palette | `claude/design-palette-395d6a` | `design/ui/index.html` (switch 1–5 bottom left; approve a card to see the change flash), built from `design/ux/` by `design/ui/build.py`; see `design/ui/README.md`. Pick pending. Not merged |
+| Design: timeline UX for shortage matching | ✅ | design-ux | `claude/design-ux-57e310` | Current design v8 (agreed 12 Dec): `design/ux/index.html`, see `design/ux/README.md`. Required bar per part coloured per day, supply bar with ribbons, bell for what to look at, slim decision panel. Earlier versions in `design/ux/versions/`. Visual style still open. Not merged |
+| Design: per-pump throughput screen | ✅ | design-ux | `claude/design-ux-57e310` | Pumps view in `design/ux/index.html` (toggle Parts/Pumps, commit beceb33): pump cards, throughput per pump = worst part per day, parts screen with BOM qty, usable stock, shared stock, deliveries, days on stock; housing 005 allocation decision (ECP-12 vs ECP-48, Wed 23). Not merged |
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |
-| Raj: shipment timeline | ⬜ | | | |
+| Raj: shipment timeline | ✅ | shipments-ui | `ui/shipments-view` | Searchable shipment list, responsive milestones and side-by-side disputes using the case API. Build, browser fixture checks, and 145 tests passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
@@ -88,6 +91,19 @@ Owner: A's import area. **Check with Omar before building.**
 | New documents → extractor → new claims | ⬜ | | | Needs stream 1's extractor |
 | "Since last sync" feed: events with what they affect and a source link; actions as approval cards | ⬜ | | | Examples in plan section 12 |
 | Demo replay: 11 Dec snapshot → 12 Dec | ⬜ | | | Keeps the carton story, now resolved on live data |
+
+## 7. Supplier loop: options → send → reply → update (plan section 13)
+
+Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merging.
+
+| Task | Status | Who | Branch | Notes |
+|---|---|---|---|---|
+| Gmail send grant script (send + readonly + openid email, refresh) | ✅ | supplier-loop | `supplier-loop` | Granted for 2koteamlio@gmail.com; probe sent and read back (msg 1a269cd7c1bf6dec) |
+| AI suggests 2–4 options with a recommendation; a person picks | ✅ | supplier-loop | `supplier-loop` | `backend/supplier_loop.py` + `#/loop` page; live on PO 4500318980/1, $0.001 per run |
+| Chosen option → draft → Approve & send (team-owned address first) | ✅ | supplier-loop | `supplier-loop` | Live: Karim approved; sent to Hwaseong 10:46 UTC (msg 1a269dc909ecc689) |
+| Reply read → extracted claims with `message_span` evidence | ✅ | supplier-loop | `supplier-loop` | Live: reply in 4 min; 1 Feb / 19,000 pcs verified at chars 14–127; bundle passes validate.py |
+| Typed update function → preview → accept → state + UI change | ✅ | supplier-loop | `supplier-loop` | Live proposal `update_po_line` 25 Jan → 1 Feb, left pending on purpose for the demo; accept tested |
+| Reminders on silence; background Reply Reader | ✅ | supplier-loop | `supplier-loop` | Reader live every 60 s; reminders drafted after 24 h, sent only on approval (stub-tested) |
 
 ## Running alongside
 
