@@ -161,6 +161,7 @@ function Shell() {
       break;
     case 'pumps':
       body = <PumpsPage list={list} />;
+      break;
     case 'conflicts':
       body = <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />;
       break;
