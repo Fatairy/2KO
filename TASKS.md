@@ -81,6 +81,7 @@ Folder: `frontend/`.
 | Harbour blue app rollout | ✅ | parts-ui | `ui/parts-view` | All screens, responsive records and illustrated headers. Build, 145 tests, 10 views at 4 widths and mobile conflict checks passed. |
 | Parts stock graph | ✅ | parts-ui | `ui/parts-view` | Interactive area graph with scenario comparison and evidence. Build, source links and Friday 14,400 left vs 5,600 short checked at 320, 390 and 1440 px. |
 | Sources readability | ✅ | parts-ui | `ui/parts-view` | Evidence list, match highlighting, filters, expandable locations and shared part links. Build and desktop/mobile browser checks passed. |
+| Action workflow refinement | 🔧 | parts-ui | `ui/parts-view` | Research and refine all six supplier stages and conflict review. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
