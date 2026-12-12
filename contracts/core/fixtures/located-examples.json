@@ -1,0 +1,189 @@
+{
+  "evidence": [
+    {
+      "id": "ev:17bfc673d2a8:p1:0.5678,0.1933",
+      "sourceType": "pdf_text",
+      "file": "suppliers/SUP-0019_Dongguan_Precision_Housings/order_confirmations/OA26999440_4500318960.pdf",
+      "fileHash": "sha256:17bfc673d2a87957d94f562ec635bc27b9b5b124d832c158ae9a60c7de924bd2",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.5678,
+          0.1933,
+          0.5956,
+          0.2034
+        ],
+        "method": "pdf-text-layer"
+      },
+      "excerpt": "6.46",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:263fd8c037ca:p1:0.6118,0.2876",
+      "sourceType": "scan_image",
+      "file": "acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg",
+      "fileHash": "sha256:263fd8c037cab333b81042f5cf76f6b03f19faa6199113d5eed4e702dfadd01e",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.6118,
+          0.2876,
+          0.7229,
+          0.3113
+        ],
+        "method": "apple-vision-ocr",
+        "ocrConf": 1.0
+      },
+      "excerpt": "8 000",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:263fd8c037ca:p1:0.6016,0.2587",
+      "sourceType": "scan_image",
+      "file": "acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg",
+      "fileHash": "sha256:263fd8c037cab333b81042f5cf76f6b03f19faa6199113d5eed4e702dfadd01e",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.6016,
+          0.2587,
+          0.6674,
+          0.2747
+        ],
+        "method": "apple-vision-ocr",
+        "ocrConf": 1.0
+      },
+      "excerpt": "80:000",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:d931fd7bf132:p1:0.6077,0.2615",
+      "sourceType": "scan_image",
+      "file": "acme/receiving/PLT-HAM/20261208_SN-261102-355.jpg",
+      "fileHash": "sha256:d931fd7bf1322dfca8be5b55ee151fc395499b39eafe7ecf2876bf061862ee59",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.6077,
+          0.2615,
+          0.6674,
+          0.2763
+        ],
+        "method": "apple-vision-ocr",
+        "ocrConf": 1.0
+      },
+      "excerpt": "24,000",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    }
+  ],
+  "claims": [
+    {
+      "id": "clm:po_line:4500318960/2:unit_price:oc",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318960/2"
+      },
+      "field": "unit_price",
+      "value": 6.46,
+      "valueType": "number",
+      "unit": "CNY",
+      "milestone": null,
+      "quote": "6.46",
+      "evidenceIds": [
+        "ev:17bfc673d2a8:p1:0.5678,0.1933"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "verified",
+      "meaning": "OC item 00020; the same price appears on item 00010, so locate inside the row of anchor 00020"
+    },
+    {
+      "id": "clm:delivery_note:WZ-261208-286:quantity:handwritten",
+      "subject": {
+        "type": "delivery_note",
+        "id": "WZ-261208-286"
+      },
+      "field": "quantity",
+      "value": 8000,
+      "valueType": "number",
+      "unit": "pcs",
+      "milestone": null,
+      "quote": "8 000",
+      "evidenceIds": [
+        "ev:263fd8c037ca:p1:0.6118,0.2876"
+      ],
+      "extractedBy": {
+        "method": "llm",
+        "model": "gpt-4.1-mini",
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "verified",
+      "meaning": "handwritten correction; PO 4500318976/1 CMP-ECP-011 HV Warning Label Set; matches SAP 8,000"
+    },
+    {
+      "id": "clm:delivery_note:WZ-261208-286:quantity:printed",
+      "subject": {
+        "type": "delivery_note",
+        "id": "WZ-261208-286"
+      },
+      "field": "quantity",
+      "value": 80000,
+      "valueType": "number",
+      "unit": "pcs",
+      "milestone": null,
+      "quote": "80:000",
+      "evidenceIds": [
+        "ev:263fd8c037ca:p1:0.6016,0.2587"
+      ],
+      "extractedBy": {
+        "method": "llm",
+        "model": "gpt-4.1-mini",
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "superseded",
+      "meaning": "printed value, crossed out on the note; OCR reads it as '80:000'"
+    },
+    {
+      "id": "clm:delivery_note:SN-261102-355:quantity",
+      "subject": {
+        "type": "delivery_note",
+        "id": "SN-261102-355"
+      },
+      "field": "quantity",
+      "value": 24000,
+      "valueType": "number",
+      "unit": "pcs",
+      "milestone": null,
+      "quote": "24,000",
+      "evidenceIds": [
+        "ev:d931fd7bf132:p1:0.6077,0.2615"
+      ],
+      "extractedBy": {
+        "method": "ocr",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "verified",
+      "meaning": "under a red stamp; PO 4500318950/1 CMP-ECP-003 Guangzhou ProRotor"
+    }
+  ]
+}

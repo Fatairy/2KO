@@ -1,0 +1,213 @@
+{
+  "evidence": [
+    {
+      "id": "ev:754a8a558a01:r2",
+      "sourceType": "csv",
+      "file": "acme/erp/open_shipments.csv",
+      "fileHash": "sha256:754a8a558a012592165c7f6600e52d2a2f43715ffc1cc5200b9b1e34ff72d277",
+      "locator": {
+        "kind": "table_row",
+        "sheet": null,
+        "row": 2,
+        "column": "status"
+      },
+      "excerpt": "shipment_id=SHP-2026-04234; status=arrived_port; eta=2026-12-10; updated_at=2026-12-11T15:00:00+01:00; note=discharged at CTA Hamburg, available for pick-up",
+      "observedAt": "2026-12-11T15:00:00+01:00",
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:0fed12b60352:r2@Tracker",
+      "sourceType": "xlsx",
+      "file": "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx",
+      "fileHash": "sha256:0fed12b60352baf6bb91eb9008367323fc9f5b5d80acecb680c65aabaed10bda",
+      "locator": {
+        "kind": "table_row",
+        "sheet": "Tracker",
+        "row": 2,
+        "column": "Status"
+      },
+      "excerpt": "Shipment=SHP-2026-04234; ETA=2026-12-10; Status=in transit; Comment=RP: call terminal",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:7d9df32266bc:r557",
+      "sourceType": "csv",
+      "file": "acme/erp/purchase_orders_2025H2-2026.csv",
+      "fileHash": "sha256:7d9df32266bc22ba4b0222609d1e8d0b341aad340fa442a631f5ba5fd281f1dc",
+      "locator": {
+        "kind": "table_row",
+        "sheet": null,
+        "row": 557,
+        "column": "promised_date"
+      },
+      "excerpt": "po_number=4500318980; po_line=1; promised_date=2027-01-25; status=open; buyer=Felix Brunner",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:361f58237bab:p1:0.7988,0.1613",
+      "sourceType": "pdf_text",
+      "file": "suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf",
+      "fileHash": "sha256:361f58237bab6f43cd8adb592d4a7eb3cc36aeaa74d15a30b462388e6f188e15",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.7988,
+          0.1613,
+          0.8718,
+          0.1714
+        ],
+        "method": "pdf-text-layer"
+      },
+      "excerpt": "2027-02-01",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    }
+  ],
+  "claims": [
+    {
+      "id": "clm:shipment:SHP-2026-04234:status:erp",
+      "subject": {
+        "type": "shipment",
+        "id": "SHP-2026-04234"
+      },
+      "field": "status",
+      "value": "arrived_port",
+      "valueType": "string",
+      "unit": null,
+      "milestone": "port_eta",
+      "quote": "arrived_port",
+      "evidenceIds": [
+        "ev:754a8a558a01:r2"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "ERP shipment export, carrier-fed, timestamped 2026-12-11 15:00"
+    },
+    {
+      "id": "clm:shipment:SHP-2026-04234:status:tracker",
+      "subject": {
+        "type": "shipment",
+        "id": "SHP-2026-04234"
+      },
+      "field": "status",
+      "value": "in_transit",
+      "valueType": "string",
+      "unit": null,
+      "milestone": "port_eta",
+      "quote": "in transit",
+      "evidenceIds": [
+        "ev:0fed12b60352:r2@Tracker"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "Raj's manual tracker v37; no observation timestamp"
+    },
+    {
+      "id": "clm:po_line:4500318980/1:date:sap",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "value": "2027-01-25",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "promised",
+      "quote": "2027-01-25",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r557"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "SAP promised date"
+    },
+    {
+      "id": "clm:po_line:4500318980/1:date:oc",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "value": "2027-02-01",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "confirmed",
+      "quote": "2027-02-01",
+      "evidenceIds": [
+        "ev:361f58237bab:p1:0.7988,0.1613"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "Hwaseong order confirmation OA26312573"
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "cnf:shipment:SHP-2026-04234:status",
+      "kind": "status",
+      "subject": {
+        "type": "shipment",
+        "id": "SHP-2026-04234"
+      },
+      "field": "status",
+      "claimIds": [
+        "clm:shipment:SHP-2026-04234:status:erp",
+        "clm:shipment:SHP-2026-04234:status:tracker"
+      ],
+      "status": "open",
+      "selectedClaimId": null,
+      "reason": "ERP export says arrived_port (2026-12-11 15:00); tracker v37 says in transit (no timestamp)",
+      "evidenceIds": [
+        "ev:754a8a558a01:r2",
+        "ev:0fed12b60352:r2@Tracker"
+      ]
+    },
+    {
+      "id": "cnf:po_line:4500318980/1:date",
+      "kind": "date",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "claimIds": [
+        "clm:po_line:4500318980/1:date:sap",
+        "clm:po_line:4500318980/1:date:oc"
+      ],
+      "status": "open",
+      "selectedClaimId": null,
+      "reason": "SAP promised 2027-01-25; supplier OC confirms 2027-02-01 (+7 days)",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r557",
+        "ev:361f58237bab:p1:0.7988,0.1613"
+      ]
+    }
+  ]
+}
