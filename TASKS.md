@@ -78,6 +78,7 @@ Folder: `frontend/`.
 | Simplify Parts decisions | ✅ | parts-ui | `ui/parts-view` | Select source cards directly; confirmation still requires a reason. Verified simulated acceptance, manual correction, and rejection. |
 | Dedicated next-action screen | ✅ | parts-ui | `ui/parts-view` | `#/actions/{caseId}` with six horizontal stages. Build, 145 tests, browser navigation, and mobile layout checks passed. |
 | Harbour blue Home preview | ✅ | parts-ui | `ui/parts-view` | Home only, custom Hamburg illustration and daily quantities. Build and desktop/mobile role previews checked. |
+| Harbour blue app rollout | 🔧 | parts-ui | `ui/parts-view` | Extend approved Home direction to all screens. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
