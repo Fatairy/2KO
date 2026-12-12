@@ -60,11 +60,15 @@ export interface EvidenceRecord {
   document: SourceDocument | null;
   claims?: SourceClaim[];
   siblings?: Sibling[];
+  /** Table claims: claim id → the header of the cell it was read from. */
+  claimColumns?: Record<string, string>;
 }
 
 export interface SheetRows {
   sheet: string | null;
   sheets?: string[];
+  /** The Excel row of the header (1 unless the sheet has a title above it). */
+  headerRow?: number;
   header: string[];
   rows: { row: number; cells: string[] }[];
   total?: number;

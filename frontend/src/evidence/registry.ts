@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
-import { ImageView } from './adapters/image';
+import { evidenceApi } from './api';
+import { imageUrl, ImageView } from './adapters/image';
 import { MessageView } from './adapters/message';
-import { PdfView } from './adapters/pdf';
+import { openPdf, PdfView } from './adapters/pdf';
 import { SheetView } from './adapters/sheet';
 import type { EvidenceRecord, Locator, SourceClaim, SourceEvidence } from './types';
 
@@ -19,18 +20,20 @@ export interface ViewerAdapter {
   View: ComponentType<AdapterProps>;
   /** How the value was read, in a few words, with its icon. */
   how(e: SourceEvidence): { icon: HowIcon; text: string };
-  /** Where in the file, for the one-line caption ("page 1", "row 557 · promised_date"). */
+  /** Where in the file, for the one-line caption ("p. 1", "row 557"). */
   where(e: SourceEvidence): string;
+  /** Fetches what the view needs ahead of a click (hover or focus on a source link). */
+  preload(r: EvidenceRecord): void;
 }
 
 const METHOD: Record<string, string> = {
-  'pdf-text-layer': 'PDF text layer',
+  'pdf-text-layer': 'Text layer',
   'apple-vision-ocr': 'OCR',
   tesseract: 'OCR',
   manual: 'Placed by a person',
 };
 
-const pageWhere = (e: SourceEvidence) => (e.locator?.kind === 'page_box' ? `page ${e.locator.page}` : '');
+const pageWhere = (e: SourceEvidence) => (e.locator?.kind === 'page_box' ? `p. ${e.locator.page}` : '');
 
 export const pdfAdapter: ViewerAdapter = {
   id: 'pdf',
@@ -38,10 +41,12 @@ export const pdfAdapter: ViewerAdapter = {
   how: (e) => {
     const loc = e.locator?.kind === 'page_box' ? e.locator : null;
     const ocr = e.sourceType === 'pdf_image' || (loc && loc.method !== 'pdf-text-layer');
-    const base = loc ? METHOD[loc.method] ?? loc.method : ocr ? 'OCR' : 'PDF text layer';
-    return { icon: ocr ? 'ocr' : 'text', text: loc?.ocrConf != null ? `${base} ${loc.ocrConf.toFixed(2)}` : base };
+    return { icon: ocr ? 'ocr' : 'text', text: loc ? METHOD[loc.method] ?? loc.method : ocr ? 'OCR' : 'Text layer' };
   },
   where: pageWhere,
+  preload: (r) => {
+    if (r.document) void openPdf(r.document.id).catch(() => undefined);
+  },
 };
 
 export const imageAdapter: ViewerAdapter = {
@@ -49,10 +54,12 @@ export const imageAdapter: ViewerAdapter = {
   View: ImageView,
   how: (e) => {
     const loc = e.locator?.kind === 'page_box' ? e.locator : null;
-    const base = loc ? METHOD[loc.method] ?? loc.method : 'OCR';
-    return { icon: 'ocr', text: loc?.ocrConf != null ? `${base} confidence ${loc.ocrConf.toFixed(2)}` : base };
+    return { icon: 'ocr', text: loc ? METHOD[loc.method] ?? loc.method : 'OCR' };
   },
-  where: () => 'scan',
+  where: () => '',
+  preload: (r) => {
+    if (r.document) void imageUrl(r.document.id).catch(() => undefined);
+  },
 };
 
 export const sheetAdapter: ViewerAdapter = {
@@ -62,7 +69,11 @@ export const sheetAdapter: ViewerAdapter = {
   where: (e) => {
     const loc = e.locator?.kind === 'table_row' ? e.locator : null;
     if (!loc) return '';
-    return [loc.sheet && `sheet ${loc.sheet}`, `row ${loc.row}`, loc.column].filter(Boolean).join(' · ');
+    return `row ${loc.row}`;
+  },
+  preload: (r) => {
+    const loc = r.evidence.locator?.kind === 'table_row' ? r.evidence.locator : null;
+    if (r.document && loc) void evidenceApi.rows(r.document.id, loc.sheet, loc.row).catch(() => undefined);
   },
 };
 
@@ -70,7 +81,11 @@ export const messageAdapter: ViewerAdapter = {
   id: 'message',
   View: MessageView,
   how: (e) => ({ icon: 'mail', text: e.origin === 'replay_fixture' ? 'Demo reply' : e.origin === 'user_attested' ? 'Pasted reply' : 'Gmail' }),
-  where: (e) => (e.locator?.kind === 'message_span' ? `chars ${e.locator.charStart}–${e.locator.charEnd}` : ''),
+  where: () => '',
+  preload: (r) => {
+    const loc = r.evidence.locator?.kind === 'message_span' ? r.evidence.locator : null;
+    if (loc) void evidenceApi.message(loc.messageId).catch(() => undefined);
+  },
 };
 
 /** locator.kind × sourceType → adapter. */
@@ -95,4 +110,12 @@ const BY_KIND: Record<Locator['kind'], ViewerAdapter> = { page_box: pdfAdapter, 
 export function adapterFor(e: SourceEvidence): ViewerAdapter | null {
   if (!e.locator) return BY_SOURCE[e.sourceType] ?? null;
   return TABLE[e.locator.kind]?.[e.sourceType] ?? BY_SOURCE[e.sourceType] ?? BY_KIND[e.locator.kind] ?? null;
+}
+
+/** Warms the record and its file for a source link the person is about to click. Errors stay silent here. */
+export function prefetchSource(id: string): void {
+  evidenceApi.evidence(id).then(
+    (r) => adapterFor(r.evidence)?.preload(r),
+    () => undefined,
+  );
 }

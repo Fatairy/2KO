@@ -25,7 +25,7 @@ export function MessageView({ record }: AdapterProps) {
   const e = record.evidence;
   const loc = e.locator?.kind === 'message_span' ? e.locator : null;
   const messageId = loc?.messageId ?? (e.file.startsWith('gmail:') ? e.file.slice('gmail:'.length) : null);
-  const data = useLoad<Message>(messageId, () => evidenceApi.message(messageId!));
+  const data = useLoad<Message>(messageId, () => evidenceApi.message(messageId!), () => (messageId ? evidenceApi.peekMessage(messageId) : undefined));
   const bodyRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLElement>(null);
 
@@ -37,13 +37,13 @@ export function MessageView({ record }: AdapterProps) {
 
   if (!messageId) return <Problem failure={{ kind: 'not_found' }} record={record} />;
   if (data.state === 'failed') return <Problem failure={data.failure} record={record} />;
-  if (data.state === 'loading') return <Loading label="Loading the message…" />;
+  if (data.state === 'loading') return <Loading />;
   const msg = data.value;
   const span = findSpan(msg.body, e);
 
   return (
     <div className="ev-mail">
-      {!span && <Warn>Quote not found in this message: nothing is marked. The claim needs review.</Warn>}
+      {!span && <Warn detail="The quote was not found in this message, so nothing is marked. Check the claim.">Not found · review</Warn>}
       <dl className="ev-mail-head">
         <div>
           <dt>From</dt>

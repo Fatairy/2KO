@@ -1,24 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Disclosure } from '../components';
 import { formatStampShort } from '../format';
 import { evidenceApi, useLoad } from './api';
+import { preloadPdfJs } from './adapters/pdf';
+import { SourceIcon, sourceKindOf, UiIcon } from './icons';
 import { claimText, fileName, Loading, quoteMissing, Warn } from './parts';
-import { adapterFor, type HowIcon } from './registry';
+import { adapterFor } from './registry';
 import type { EvidenceRecord, SourceClaim } from './types';
 import './viewer.css';
 
-function Icon({ name }: { name: HowIcon }) {
-  const p = { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
-  switch (name) {
-    case 'text':
-      return <svg {...p}><path d="M4 1.8h5.5L12.5 5v9.2h-8.5Z" /><path d="M6 7.5h4.5M8.2 7.5V12" /></svg>;
-    case 'ocr':
-      return <svg {...p}><path d="M1.8 5V2.5h2.5M11.7 2.5h2.5V5M14.2 11v2.5h-2.5M4.3 13.5H1.8V11" /><circle cx="8" cy="8" r="2.4" /></svg>;
-    case 'row':
-      return <svg {...p}><rect x="1.8" y="2.5" width="12.4" height="11" rx="1" /><path d="M1.8 6h12.4M1.8 9.5h12.4M6 2.5v11" /></svg>;
-    default:
-      return <svg {...p}><rect x="1.8" y="3.5" width="12.4" height="9" rx="1.2" /><path d="m2.3 4.3 5.7 4.2 5.7-4.2" /></svg>;
-  }
+// Karim: opening a source must feel instant. pdf.js and its worker load while the app is idle.
+if (typeof window !== 'undefined') {
+  const idle = (window as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
+  idle(preloadPdfJs);
 }
 
 const SUBJECT: Record<string, string> = { po_line: 'PO', shipment: 'Shipment', delivery_note: 'Delivery note', material: 'Material' };
@@ -27,24 +22,28 @@ function subjectLabel(c: SourceClaim): string {
   return c.subject.id === '*' ? '' : `${SUBJECT[c.subject.type] ?? c.subject.type.replace(/_/g, ' ')} ${c.subject.id}`;
 }
 
-const STATE_TONE: Record<string, string> = { superseded: 'badge-warn', disputed: 'badge-warn', unverified: 'badge-replay' };
+/** The claim's state as an icon: a lock when verified, a warning when disputed or unverified. Superseded is a strike on the value. */
+function StateIcon({ c }: { c: SourceClaim }) {
+  if (c.verification === 'verified') return <span className="ev-state ev-state-ok"><UiIcon name="lock" label="Verified" size={12} /></span>;
+  if (c.verification === 'superseded') return null;
+  return (
+    <span className="ev-state ev-state-warn">
+      <UiIcon name="alert" label={c.verification === 'disputed' ? 'Disputed: another source says otherwise' : 'Not verified'} size={12} />
+    </span>
+  );
+}
 
-/** What the claim says, in one line. With no claim attached, the quote stands in for it. */
+/** What the claim says, in one line: whose it is, the value, its state. */
 function ClaimLine({ record, focus }: { record: EvidenceRecord; focus: SourceClaim | null }) {
   const c = focus;
   const all = record.claims ?? [];
   if (!c && all.length > 1) {
     // A whole row (or page) backs several claims and none was named: say whose they are, not one of them.
-    return (
-      <p className="ev-claim">
-        {subjectLabel(all[0]) && <span className="ev-claim-subject">{subjectLabel(all[0])}</span>}
-        <span className="muted">{all.length} values from this source</span>
-      </p>
-    );
+    return <p className="ev-claim">{subjectLabel(all[0]) && <span className="ev-claim-value">{subjectLabel(all[0])}</span>}</p>;
   }
   if (!c) {
     return (
-      <p className="ev-claim">
+      <p className="ev-claim ev-claim-quote" title={record.evidence.excerpt}>
         <span className="ev-claim-value">“{record.evidence.excerpt}”</span>
       </p>
     );
@@ -52,11 +51,11 @@ function ClaimLine({ record, focus }: { record: EvidenceRecord; focus: SourceCla
   const label = claimText(c);
   const cut = label.lastIndexOf(': ');
   return (
-    <p className="ev-claim" title={c.meaning ?? undefined}>
+    <p className="ev-claim" title={[c.meaning, c.verification].filter(Boolean).join(' · ')}>
       {subjectLabel(c) && <span className="ev-claim-subject">{subjectLabel(c)}</span>}
-      <span>{label.slice(0, cut)}</span>{' '}
+      <span className="ev-claim-subject">{label.slice(0, cut)}</span>
       <b className={`ev-claim-value${c.verification === 'superseded' ? ' is-struck' : ''}`}>{label.slice(cut + 2)}</b>
-      {STATE_TONE[c.verification] && <span className={`badge ${STATE_TONE[c.verification]}`}>{c.verification}</span>}
+      <StateIcon c={c} />
     </p>
   );
 }
@@ -92,23 +91,39 @@ function Frame({ record, claimId, large, setLarge }: { record: EvidenceRecord; c
   const View = adapter?.View;
   const extracted = (focus ?? record.claims?.[0])?.extractedBy;
 
+  const loc = e.locator;
+  const ocr = loc?.kind === 'page_box' && loc.ocrConf != null ? loc.ocrConf.toFixed(2) : null;
+  const span = loc?.kind === 'message_span' ? `${loc.charStart}–${loc.charEnd}` : null;
+  const column = loc?.kind === 'table_row' ? loc.column ?? (focus ? record.claimColumns?.[focus.id] : undefined) : undefined;
+
   return (
     <figure className={`ev${large ? ' ev-large' : ''}`} aria-label={`Source: ${fileName(path)}`}>
       <div className="ev-head">
+        <span className="ev-kind">
+          <SourceIcon kind={sourceKindOf(e.sourceType, e.origin)} size={16} />
+        </span>
         <ClaimLine record={record} focus={focus} />
         {View && (
-          <button type="button" className="ev-tool ev-tool-text ev-enlarge" onClick={() => setLarge(!large)} aria-pressed={large} autoFocus={large}>
-            {large ? 'Smaller' : 'Larger'}
+          <button
+            type="button"
+            className="ev-tool ev-enlarge"
+            onClick={() => setLarge(!large)}
+            aria-pressed={large}
+            autoFocus={large}
+            aria-label={large ? 'Smaller' : 'Larger'}
+            title={large ? 'Smaller' : 'Larger'}
+          >
+            <UiIcon name={large ? 'collapse' : 'expand'} />
           </button>
         )}
       </div>
-      {changed && <Warn>The file changed since this value was read. The mark may point at the wrong place.</Warn>}
+      {changed && <Warn detail="The file changed since this value was read. The mark may point at the wrong place.">File changed</Warn>}
       <div className="ev-body">{View ? <View record={record} focus={focus} /> : <PersonNote record={record} />}</div>
       <figcaption className="ev-how">
         <span className="ev-how-line">
           {how && (
-            <span className="ev-how-method" title={how.text}>
-              <Icon name={how.icon} />
+            <span className="ev-how-method">
+              {(how.icon === 'ocr' || how.icon === 'text') && <UiIcon name={how.icon} />}
               {how.text}
             </span>
           )}
@@ -117,30 +132,53 @@ function Frame({ record, claimId, large, setLarge }: { record: EvidenceRecord; c
           </span>
           {where && !quoteMissing(e) && <span>{where}</span>}
         </span>
-        <details className="ev-details">
-          <summary>Details</summary>
-          <dl>
-            <dt>File</dt>
-            <dd>{path}</dd>
-            <dt>Hash</dt>
-            <dd className="ev-mono">{e.fileHash || '—'}</dd>
-            <dt>Evidence</dt>
-            <dd className="ev-mono">{e.id}</dd>
-            {extracted && (
-              <>
-                <dt>Read by</dt>
-                <dd>{[extracted.method, extracted.model].filter(Boolean).join(' · ')}</dd>
-              </>
-            )}
-            {e.capturedAt && (
-              <>
-                <dt>Captured</dt>
-                <dd>{formatStampShort(e.capturedAt)}</dd>
-              </>
-            )}
-          </dl>
-        </details>
       </figcaption>
+      <Disclosure title="Details">
+        <dl className="ev-details">
+          <dt>File</dt>
+          <dd>{path}</dd>
+          {ocr && (
+            <>
+              <dt>OCR confidence</dt>
+              <dd>{ocr}</dd>
+            </>
+          )}
+          {column && (
+            <>
+              <dt>Column</dt>
+              <dd>{column}</dd>
+            </>
+          )}
+          {span && (
+            <>
+              <dt>Characters</dt>
+              <dd>{span}</dd>
+            </>
+          )}
+          {focus?.meaning && (
+            <>
+              <dt>Meaning</dt>
+              <dd>{focus.meaning}</dd>
+            </>
+          )}
+          {extracted && (
+            <>
+              <dt>Read by</dt>
+              <dd>{[extracted.method, extracted.model].filter(Boolean).join(' · ')}</dd>
+            </>
+          )}
+          {e.capturedAt && (
+            <>
+              <dt>Captured</dt>
+              <dd>{formatStampShort(e.capturedAt)}</dd>
+            </>
+          )}
+          <dt>Hash</dt>
+          <dd className="ev-mono">{e.fileHash || '—'}</dd>
+          <dt>Evidence</dt>
+          <dd className="ev-mono">{e.id}</dd>
+        </dl>
+      </Disclosure>
     </figure>
   );
 }
@@ -151,7 +189,7 @@ function Frame({ record, claimId, large, setLarge }: { record: EvidenceRecord; c
  * has no record for the id (older evidence), `fallback` is shown instead.
  */
 export function EvidenceViewer({ id, claimId, fallback }: { id: string; claimId?: string; fallback?: ReactNode }) {
-  const data = useLoad(id, () => evidenceApi.evidence(id));
+  const data = useLoad(id, () => evidenceApi.evidence(id), () => evidenceApi.peekEvidence(id));
   const [large, setLarge] = useState(false);
 
   useEffect(() => {
@@ -169,14 +207,13 @@ export function EvidenceViewer({ id, claimId, fallback }: { id: string; claimId?
   if (data.state === 'loading') return <Loading />;
   if (data.state === 'failed') {
     if (fallback) return <>{fallback}</>;
-    return <p className="muted">Source {id} is not stored.</p>;
+    return <Warn tone="short" detail={`Source ${id} is not stored.`}>Not stored</Warn>;
   }
   const frame = <Frame record={data.value} claimId={claimId} large={large} setLarge={setLarge} />;
   if (!large) return frame;
   // The docked panel is sticky, which traps z-index, so the larger view goes to the end of the body.
   return (
     <>
-      <p className="muted small">Shown larger.</p>
       {createPortal(
         <>
           <div className="ev-backdrop" onClick={() => setLarge(false)} aria-hidden="true" />

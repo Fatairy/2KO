@@ -38,24 +38,49 @@ async function get(path: string): Promise<Response> {
 }
 
 const enc = encodeURIComponent;
-const records = new Map<string, Promise<EvidenceRecord>>();
+
+/**
+ * A promise cache that also remembers settled values, so a source opened a second time renders in the
+ * same frame with no spinner (Karim: opening a source must feel instant). Failures are not kept.
+ */
+function cached<T>() {
+  const pending = new Map<string, Promise<T>>();
+  const done = new Map<string, T>();
+  return {
+    get(key: string, load: () => Promise<T>): Promise<T> {
+      let p = pending.get(key);
+      if (!p) {
+        p = load();
+        p.then(
+          (v) => done.set(key, v),
+          () => pending.delete(key),
+        );
+        pending.set(key, p);
+      }
+      return p;
+    },
+    peek: (key: string): T | undefined => done.get(key),
+  };
+}
+
+const records = cached<EvidenceRecord>();
+const sheets = cached<SheetRows>();
+const messages = cached<Message>();
+const rowsKey = (docId: string, sheet: string | null | undefined, around: number, n: number) => `${docId}|${sheet ?? ''}|${around}|${n}`;
 
 export const evidenceApi = {
-  evidence(id: string): Promise<EvidenceRecord> {
-    let p = records.get(id);
-    if (!p) {
-      p = get(`/evidence/${enc(id)}`).then((r) => r.json() as Promise<EvidenceRecord>);
-      p.catch(() => records.delete(id));
-      records.set(id, p);
-    }
-    return p;
-  },
+  evidence: (id: string) => records.get(id, () => get(`/evidence/${enc(id)}`).then((r) => r.json() as Promise<EvidenceRecord>)),
+  peekEvidence: (id: string) => records.peek(id),
   file: (docId: string) => get(`/documents/${enc(docId)}/file`).then((r) => r.arrayBuffer()),
   rows: (docId: string, sheet: string | null | undefined, around: number, n = 7) =>
-    get(`/documents/${enc(docId)}/rows?${new URLSearchParams({ sheet: sheet ?? '', around: String(around), n: String(n) })}`).then(
-      (r) => r.json() as Promise<SheetRows>,
+    sheets.get(rowsKey(docId, sheet, around, n), () =>
+      get(`/documents/${enc(docId)}/rows?${new URLSearchParams({ sheet: sheet ?? '', around: String(around), n: String(n) })}`).then(
+        (r) => r.json() as Promise<SheetRows>,
+      ),
     ),
-  message: (id: string) => get(`/messages/${enc(id)}`).then((r) => r.json() as Promise<Message>),
+  peekRows: (docId: string, sheet: string | null | undefined, around: number, n = 7) => sheets.peek(rowsKey(docId, sheet, around, n)),
+  message: (id: string) => messages.get(id, () => get(`/messages/${enc(id)}`).then((r) => r.json() as Promise<Message>)),
+  peekMessage: (id: string) => messages.peek(id),
 };
 
 export type Loaded<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'failed'; failure: SourceFailure };
@@ -65,10 +90,11 @@ export function failureOf(err: unknown): SourceFailure {
 }
 
 /** Runs a loader when its key changes; drops results that arrive after the key moved on. */
-export function useLoad<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
+export function useLoad<T>(key: string | null, load: () => Promise<T>, peek?: () => T | undefined): Loaded<T> {
   const [result, setResult] = useState<Loaded<T> & { key?: string | null }>({ state: 'loading' });
+  const hit = key !== null ? peek?.() : undefined;
   useEffect(() => {
-    if (key === null) return;
+    if (key === null || hit !== undefined) return;
     let live = true;
     setResult({ state: 'loading', key });
     load().then(
@@ -79,6 +105,7 @@ export function useLoad<T>(key: string | null, load: () => Promise<T>): Loaded<T
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, hit !== undefined]);
+  if (hit !== undefined) return { state: 'ok', value: hit };
   return result.key === key ? result : { state: 'loading' };
 }

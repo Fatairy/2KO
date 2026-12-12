@@ -1,13 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { evidenceApi, failureOf, type SourceFailure } from '../api';
-import { Boxes, centreIn, Loading, Problem, quoteMissing, useWidth, Warn, ZoomControls } from '../parts';
+import { UiIcon } from '../icons';
+import { Boxes, centreIn, hasOthers, Loading, OthersToggle, Problem, quoteMissing, useWidth, Warn, ZoomControls } from '../parts';
 import type { AdapterProps } from '../registry';
 
 const urls = new Map<string, Promise<string>>();
-function imageUrl(docId: string): Promise<string> {
+const ready = new Map<string, string>();
+export function imageUrl(docId: string): Promise<string> {
   let p = urls.get(docId);
   if (!p) {
-    p = evidenceApi.file(docId).then((buf) => URL.createObjectURL(new Blob([buf])));
+    p = evidenceApi.file(docId).then((buf) => {
+      const u = URL.createObjectURL(new Blob([buf]));
+      ready.set(docId, u);
+      // Decode ahead, so a cached scan paints at once.
+      const img = new Image();
+      img.src = u;
+      return u;
+    });
     p.catch(() => urls.delete(docId));
     urls.set(docId, p);
   }
@@ -27,7 +36,8 @@ export function ImageView({ record }: AdapterProps) {
   const loc = e.locator?.kind === 'page_box' ? e.locator : null;
   const missing = quoteMissing(e);
   const docId = record.document?.id ?? null;
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(() => (docId ? ready.get(docId) ?? null : null));
+  const [others, setOthers] = useState(false);
   const [failure, setFailure] = useState<SourceFailure | null>(null);
   const initial = missing ? 1 : boxZoom(loc?.bbox ?? null);
   const [zoom, setZoom] = useState(initial);
@@ -54,11 +64,10 @@ export function ImageView({ record }: AdapterProps) {
 
   if (!docId) return <Problem failure={{ kind: 'not_found' }} record={record} />;
   if (failure) return <Problem failure={failure} record={record} />;
-  const tag = loc?.ocrConf != null ? `OCR ${loc.ocrConf.toFixed(2)}` : undefined;
 
   return (
     <div className="ev-image">
-      {missing && <Warn>Quote not found on the scan: nothing is marked. The claim needs review.</Warn>}
+      {missing && <Warn detail="The quote was not found on the scan, so nothing is marked. Check the claim.">Not found · review</Warn>}
       <div className="ev-tools">
         <ZoomControls
           zoom={zoom}
@@ -67,14 +76,15 @@ export function ImageView({ record }: AdapterProps) {
           max={6}
           extra={
             <>
-              <button type="button" className="ev-tool ev-tool-text" onClick={() => setZoom(1)} aria-pressed={zoom === 1}>
-                Whole scan
+              <button type="button" className="ev-tool" onClick={() => setZoom(1)} aria-pressed={zoom === 1} aria-label="Whole scan" title="Whole scan">
+                <UiIcon name="fit" />
               </button>
               {!missing && loc && (
-                <button type="button" className="ev-tool ev-tool-text" onClick={() => setZoom(initial)} aria-pressed={zoom === initial}>
-                  The value
+                <button type="button" className="ev-tool" onClick={() => setZoom(initial)} aria-pressed={zoom === initial} aria-label="Zoom to the value" title="Zoom to the value">
+                  <UiIcon name="target" />
                 </button>
               )}
+              {hasOthers(record, loc?.page ?? 1) && <OthersToggle on={others} set={setOthers} />}
             </>
           }
         />
@@ -82,9 +92,9 @@ export function ImageView({ record }: AdapterProps) {
       <div className="ev-scroll ev-scroll-page" ref={scrollerRef}>
         <div className="ev-page" style={{ width: width ? Math.max(0, width - 2) * zoom : undefined }}>
           {url && <img src={url} alt={`Scan ${e.file.split('/').pop()}`} className="ev-img" onLoad={() => setLoaded(true)} />}
-          {loaded && <Boxes record={record} page={loc?.page ?? 1} tag={tag} mainRef={boxRef} />}
+          {loaded && <Boxes record={record} page={loc?.page ?? 1} others={others} mainRef={boxRef} />}
         </div>
-        {!loaded && <Loading label="Loading the scan…" />}
+        {!loaded && <Loading />}
       </div>
     </div>
   );
