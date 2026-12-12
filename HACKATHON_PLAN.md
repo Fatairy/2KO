@@ -302,7 +302,7 @@ Their own numbers:
 |---|---|---|
 | Felix, Senior Buyer | **Conflicts** | Two sources side by side; he picks one. Starts with `SHP-2026-04234`, PO `4500318980` and the 3 later-date OC lines. |
 | Raj, Logistics Planner | **Shipment timeline** | Booked → departed → stopover → arrived → unloaded → picked up → dock → received, each with a date and a source. Orange when stale or overdue, red when sources disagree. Built from `open_shipments.csv` plus each stored portal sync, not from the carrier portals. No new portal and no long daily email for him. |
-| Clara, Quality & Compliance | **Rule check** | 3 rules that the agent **extracts from the PDFs**, not hardcoded: (1) Dongguan confirms drawing rev C, but rev B is released; (2) Pune's 90-day release has expired, and the Hwaseong (31 Dec 2026) and Dongguan (28 Feb 2027) contracts are ending; (3) the failed Pune lot GR `5000413585` is still unrestricted with no concession. Unmatched findings stay open until a person closes them. |
+| Clara, Quality & Compliance | **Rule check** | 3 rules that the agent **extracts from the PDFs**, not hardcoded: (1) **reframed 12 Dec (section 14):** ECN-2026-118 makes rev C the released revision of CMP-ECP-003, so check that each supplier confirms rev C in writing and flag new POs still confirmed to rev B (ProRotor); ECN-2026-119 (CMP-ECP-011, rev A → B) is a second case; (2) Pune's 90-day release has expired, and the Hwaseong (31 Dec 2026) and Dongguan (28 Feb 2027) contracts are ending; (3) the failed Pune lot GR `5000413585` is still unrestricted with no concession. Unmatched findings stay open until a person closes them. |
 
 **Later, not this weekend:**
 - Maren's Monday page: parts at risk with options, a recommendation and buttons, which is "exceptions w/ options and a recommendation".
@@ -427,3 +427,29 @@ The approve-and-send and Reply Reader flow in sections 1, 2 and 4 stays as writt
 Keep tokens out of the repo.
 
 **Safety.** Every email to a supplier still needs a person's explicit approval of the exact text. Test sending to a team-owned address first. Owner: B's area (Chaser and Reply Reader); agree with Omar and Karim E before merging.
+
+## 14. Round two with Acme: verified, and six changes (12 Dec)
+
+All five contacts replied between 11:14 and 11:16. The full write-up is `Karim/clients/HISTORY.md`, step 7.
+
+**Verified by Acme:**
+- A source beside every claim.
+- Felix's conflicts view: the order value next to the supplier value.
+- Raj's timeline built from events.
+- Maren's action buttons.
+- **PO + item as the key** (Nils's "practical anchors"; the same lesson as the 14 → 3 bug).
+- Read SAP, don't write to it.
+
+Acme has no control on confirmations today: buyers type dates into EKET by hand through ME22N. That's the gap we fill.
+
+**Six changes:**
+
+| # | Change | Affects |
+|---|---|---|
+| 1 | Footnotes and small-print qualifications ("subject to capacity", "EXW … DDP not agreed", "rev. B") become claims and are compared with the order. | Stream 1 (extractor), stream 3 (conflicts) |
+| 2 | The **received** date in Raj's timeline comes from the receiving stamp or the handwriting on the scan, not the printed note date. A short quantity becomes a conflict. This brings the receiving scans into scope now. | Streams 1, 3, Raj's view |
+| 3 | Clara's rule 1 is reframed (section 8 table): ECN-2026-118 releases rev C (released 11 Dec, effective 14 Dec; B and C interchangeable; use-up allowed). Dongguan on rev C is no longer a deviation. The check is now each supplier's written confirmation of rev C, plus new POs still confirmed to rev B (ProRotor). ECN-2026-119 (CMP-ECP-011, A → B) is a second case. | Stream 5 |
+| 4 | Quality checks **across documents**: a certificate expiry on a separate page, or a drawing attachment whose revision differs from the confirmation. | Streams 1, 5 |
+| 5 | Nils's output is a **supplier-part ↔ Acme-material mapping list with evidence**, in a form he can act on ("Ticket, please"). | Stream 3; a later view for Nils |
+| 6 | Each contract clause maps to the buyer's **next action**, e.g. the Dongguan Chinese New Year clause 3.2 (shutdown schedule due 30 Nov) → "ask for the schedule". Maren: "not another contract dashboard". | Streams 1, 5; section 13 options |
+
