@@ -920,15 +920,56 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
               {srcs.filter((x) => x.delivery).map((x) => {
                 const d = x.delivery!;
                 const iss = srcIssue(x);
+                const raw = d.steps ?? [];
+                // Air: the airport and the dock are the same day, so keep the dock.
+                const steps = raw.filter((st, i) => !(st.key === 'port' && raw[i + 1] && (raw[i + 1].date ?? raw[i + 1].estimate) === st.date));
+                const pos = (iso: string) => {
+                  const c = col(iso.slice(0, 10));
+                  return { pct: (Math.max(0, Math.min(nd - 0.5, c + 0.5)) / nd) * 100, before: c < 0, after: c >= nd };
+                };
+                // A missing step sits between its neighbours, so the gap shows where the chain breaks.
+                const placed = steps.map((st, i) => {
+                  const when = st.date ?? st.estimate ?? null;
+                  if (when) return { st, ...pos(when), when };
+                  const prev = steps.slice(0, i).reverse().find((x2) => x2.date)?.date;
+                  const next = steps.slice(i + 1).find((x2) => x2.date ?? x2.estimate);
+                  const p1 = prev ? pos(prev).pct : 0;
+                  const p2 = next ? pos((next.date ?? next.estimate)!).pct : p1 + 6;
+                  return { st, pct: (p1 + p2) / 2, before: false, after: false, when: null as string | null };
+                });
+                const shown = placed.filter((p) => !p.after);
+                const offAfter = placed.filter((p) => p.after);
+                const xs = [...shown.map((p) => p.pct), ...(offAfter.length ? [100] : [])];
                 return (
-                  <div key={x.id} className="tlm-step">
-                    <SourceIcon kind={x.kind} />
-                    <button type="button" className="tlm-link tlm-mono" onClick={() => sources?.show(d.evidenceIds, x.label)}>{x.label}</button>
-                    <span className="tlm-mono">+{fmt(d.qty)}</span>
-                    <span className={d.certain ? 'tlm-okw' : 'tlm-ambw'}>{how(d.how)}</span>
-                    <span className="tlm-faint">{d.day ? `usable ${dayLabel(d.day)}` : `arrives ${dateLabel(d.arrives)}`}</span>
-                    {d.poLines.length > 0 && <span className="tlm-faint tlm-mono">PO {d.poLines.join(', ')}</span>}
-                    {iss && <Pin issue={iss} board={board} onOpen={onIssue} inline />}
+                  <div key={x.id} className="tlm-row tlm-shiprow">
+                    <div className="tlm-lab">
+                      <span className="tlm-sp16" />
+                      <SourceIcon kind={x.kind} />
+                      <button type="button" className="tlm-link tlm-mono" title={`${how(d.how)}${d.poLines.length ? ` · PO ${d.poLines.join(', ')}` : ''}`}
+                        onClick={() => sources?.show(d.evidenceIds, x.label)}>{x.label}</button>
+                      <span className="tlm-mono tlm-faint">+{fmt(d.qty)}</span>
+                    </div>
+                    <div className="tlm-track tlm-shiptrack">
+                      {xs.length > 1 && (
+                        <span className={`tlm-shipline${d.certain ? ' firm' : ''}`} style={{ left: `${Math.min(...xs)}%`, width: `${Math.max(...xs) - Math.min(...xs)}%` }} />
+                      )}
+                      {offAfter.length > 0 && <span className="tlm-msmore" aria-hidden="true">▸</span>}
+                      {shown.map(({ st, pct, before, after, when }, i) => (
+                        <button key={st.key} type="button" className={`tlm-ms ${st.state}${i % 2 ? ' lo' : ''}`} style={{ left: `${pct}%` }}
+                          disabled={!st.evidenceIds.length} onClick={() => sources?.show(st.evidenceIds, `${x.label}: ${st.label}`)}
+                          title={`${st.label}: ${when ? dateLabel(when) : 'no date'}${st.state === 'estimate' ? ' (estimate)' : ''}${st.source ? ` · ${st.source}` : ''}`}>
+                          <i />
+                          <span className="tlm-mslab">
+                            <b>{st.label}</b> {st.state === 'missing' && !when ? <em>no date</em> : <>{before ? '◂ ' : ''}{st.state === 'missing' ? '~' : ''}{when ? dateLabel(when) : ''}{after ? ' ▸' : ''}</>}
+                            {st.source && <span className="tlm-faint"> · {st.source.replace(' shipment', '')}</span>}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="tlm-later tlm-shiplater">
+                      {offAfter.length > 0 && <span className="tlm-faint tlm-small">{offAfter.map((p) => `${p.st.label} ${p.st.state === 'missing' ? '~' : ''}${p.when ? dateLabel(p.when) : 'no date'}`).join(' · ')}</span>}
+                      {iss && <Pin issue={iss} board={board} onOpen={onIssue} inline />}
+                    </div>
                   </div>
                 );
               })}

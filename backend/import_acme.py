@@ -440,6 +440,7 @@ def load_inputs(
             "destination": row["destination"].strip(),
             "dest_site": row["dest_site"].strip(),
             "eta": _instant(row["eta"]),
+            "etd": _str(row.get("etd")),  # optional; the timeline draws the dispatch step from it
             "status": row["status"].strip(),
             "updated_at": _instant(row["updated_at"]),
             "note": _str(row.get("note")),  # optional; the Pumps page reads a truck slot from it

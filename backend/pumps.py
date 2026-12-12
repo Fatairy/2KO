@@ -279,6 +279,7 @@ def compute(
                 "how": how,
                 "poLines": lines,
                 "supplierId": ship["supplier_id"],
+                "steps": _steps(ship, plant, arrival, certain, how, ship_ev),
                 "evidenceIds": [ship_ev, *po_ev, *((confirmed or {}).get(ship["shipment_id"]) or {}).get("evidenceIds", [])],
             })
 
@@ -382,6 +383,33 @@ def compute(
         "decisions": decisions,
         "evidence": ev.records,
     }
+
+
+PAST_DISPATCH = {"in_transit", "arrived", "customs", "in_delivery", "at_port", "delayed"}
+AT_PORT = {"arrived", "customs", "in_delivery", "at_port"}
+
+
+def _steps(ship: dict[str, Any], plant: str, arrival: date, certain: bool, how: str, ship_ev: str) -> list[dict[str, Any]]:
+    """The delivery's steps for the timeline: dispatch, port or airport, dock. Each has a date or none,
+    a state (done, firm, estimate, missing) and the source it comes from."""
+    status = ship["status"].lower()
+    mode = ship["mode"].lower()
+    eta = ship["eta"]["value"][:10]
+    etd = (ship.get("etd") or "")[:10] or None
+    src = "SAP shipment"
+    steps = [{"key": "dispatch", "label": "dispatch", "date": etd,
+              "state": "done" if status in PAST_DISPATCH else ("estimate" if etd else "missing"),
+              "source": src, "evidenceIds": [ship_ev]}]
+    if ship["destination"] != plant:
+        where = "airport" if mode == "air" else "port"
+        steps.append({"key": "port", "label": f"{where} {ship['destination']}", "date": eta,
+                      "state": "done" if status in AT_PORT else "estimate", "source": src, "evidenceIds": [ship_ev]})
+    known_dock = certain or ship["destination"] == plant or "slot" in how or "confirmed" in how
+    steps.append({"key": "dock", "label": "dock", "date": arrival.isoformat() if known_dock else None,
+                  "estimate": None if known_dock else arrival.isoformat(),
+                  "state": ("firm" if certain else "estimate") if known_dock else "missing",
+                  "source": src if known_dock else None, "evidenceIds": [ship_ev] if known_dock else []})
+    return steps
 
 
 def _arrival(ship: dict[str, Any], plant: str) -> tuple[date | None, bool, str]:

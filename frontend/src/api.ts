@@ -445,7 +445,18 @@ export interface PartNote {
   evidenceIds: string[];
 }
 
+export interface DeliveryStep {
+  key: 'dispatch' | 'port' | 'dock' | string;
+  label: string;
+  date: string | null;
+  estimate?: string | null;
+  state: 'done' | 'firm' | 'estimate' | 'missing';
+  source: string | null;
+  evidenceIds: string[];
+}
+
 export interface Delivery {
+  steps?: DeliveryStep[];
   shipmentId: string;
   mode: string;
   status?: string;
