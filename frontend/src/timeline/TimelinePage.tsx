@@ -204,7 +204,7 @@ function buildIssues(b: Board, conflicts: ClaimConflict[]): Issue[] {
     for (const m of mats.filter((x) => b.supply.some((s) => s.materialId === x))) {
       if (ship && seen.has(`${m}|${ship}`)) continue;
       const d = ship ? inAxis(m, ship) : undefined;
-      const listed = ship ? b.loopCases.find((x) => x.id === `shipment_eta:${ship}`) : undefined;
+      const listed = b.loopCases.find((x) => x.id === (ship ? `shipment_eta:${ship}` : c.subject.type === 'po_line' ? `po_date:${c.subject.id}` : ''));
       out.push({ id: `cnf:${m}:${c.id}`, kind: 'conflict', tone: 'red', materialId: m, day: d?.day ?? null, when: d?.arrives ?? null,
         label: `${ship ? shp(ship) : c.subject.id} · ${c.sides.map((x) => `${x.label} ${String(x.value).replace('_', ' ')}`).join(' ≠ ')}`,
         caseId: listed?.id ?? null, shipmentId: ship ?? undefined, delivery: d, conflict: c, evidenceIds: c.evidenceIds });
