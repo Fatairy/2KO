@@ -1,15 +1,26 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CaseDetail, Evidence, Mode } from './api';
 import { AskStep, SendStep } from './chase';
-import type { Perform } from './components';
-import { dayStateWords, formatDayLong, formatStampShort, isSimulatedSend, poLabel } from './format';
-import { demoPickers, ForecastStep, ReplyStep } from './proposals';
+import { Disclosure, type Perform } from './components';
+import { dayStateWords, formatDayLong, formatStampShort, poLabel } from './format';
+import { demoPickers, ForecastStep, isReviewableProposal, ReplyStep, ReviewedReplies, type ReviewPhase } from './proposals';
 
 type StepNumber = 1 | 2 | 3 | 4;
+type WorkflowStep = StepNumber | 5 | 6;
+const WORKFLOW_STEPS = [
+  { number: 1, label: 'Draft email', title: 'Ask the supplier' },
+  { number: 2, label: 'Approve email', title: 'Approve and send' },
+  { number: 3, label: 'Supplier reply', title: 'Collect the supplier’s reply' },
+  { number: 4, label: 'Review reply', title: 'Review the reply' },
+  { number: 5, label: 'Preview forecast', title: 'Preview the forecast' },
+  { number: 6, label: 'Decision', title: 'Decide on the forecast' },
+] as const;
+
+const PHASE_STEP: Record<ReviewPhase, WorkflowStep> = { reply: 4, correction: 5, preview: 5, decision: 6, reject: 6 };
 
 /** Where the case really is. The stepper follows this; it never keeps its own copy of progress. */
 export function currentStep(detail: CaseDetail): { step: StepNumber; allDone: boolean } {
-  const pendingReply = detail.proposals.some((p) => p.state === 'ready' || p.state === 'needs_review');
+  const pendingReply = detail.proposals.some(isReviewableProposal);
   if (pendingReply) return { step: 4, allDone: false };
   if (detail.drafts.some((d) => d.state === 'draft')) return { step: 2, allDone: false };
   // A send is still waiting when no reply is attached to it, or every reply attached to it was rejected.
@@ -22,33 +33,28 @@ export function currentStep(detail: CaseDetail): { step: StepNumber; allDone: bo
   return { step: 1, allDone: false };
 }
 
-/** The one line that says what to do now, from the real state of the case. */
+/** The current supplier follow-up, from the saved state of the case. */
 export function nextStepLine(detail: CaseDetail, mode: Mode | null): { text: string; action: boolean } {
   const state = currentStep(detail);
-  if (state.allDone) return { text: 'Done: forecast updated', action: true };
-  const open = detail.conflicts.find((c) => c.status === 'open');
+  if (state.allDone) return { text: 'Forecast updated from the supplier’s reply.', action: true };
   switch (state.step) {
     case 2: {
       const d = detail.drafts.find((x) => x.state === 'draft');
-      return { text: `Next: read the email about ${poLabel(d?.poLineId)} and approve it`, action: true };
+      return { text: `Review the draft email for ${poLabel(d?.poLineId)}.`, action: true };
     }
     case 3:
       if (mode === 'replay') {
         const pickers = demoPickers(detail);
-        if (pickers.length > 0 && pickers.every((x) => x.scenarios.length === 0)) return { text: 'Next: ask the supplier again', action: true };
-        return { text: 'Next: choose the supplier’s demo reply', action: true };
+        if (pickers.length > 0 && pickers.every((x) => x.scenarios.length === 0)) return { text: 'Ask the supplier again.', action: true };
+        return { text: 'Choose the supplier’s demo reply.', action: true };
       }
-      return { text: 'Next: record the supplier’s reply', action: true };
+      return { text: 'Check for or record the supplier’s reply.', action: true };
     case 4:
-      if (detail.proposals.some((p) => p.state === 'needs_review'))
-        return { text: 'Next: enter what the supplier’s estimate confirms, then preview and decide', action: true };
-      return { text: 'Next: preview the supplier’s reply and decide', action: true };
+      return { text: 'Review the supplier’s reply.', action: true };
     default: {
-      const taken = new Set(detail.drafts.filter((d) => d.state === 'draft').map((d) => d.allocationId));
-      const a = detail.allocations.find((x) => (x.status === 'credited' || x.status === 'unconfirmed') && !taken.has(x.id));
-      if (a) return { text: `Next: ask the supplier about ${poLabel(a.poLineId)}`, action: true };
-      if (open) return { text: `Next: choose the right status for shipment ${open.shipmentId ?? ''}`.trim(), action: true };
-      return { text: 'Nothing to do now', action: false };
+      const a = detail.allocations.find((x) => x.status === 'credited' || x.status === 'unconfirmed');
+      if (a) return { text: `Ask the supplier about ${poLabel(a.poLineId)}.`, action: true };
+      return { text: 'Nothing to do now.', action: false };
     }
   }
 }
@@ -61,131 +67,135 @@ interface StepperProps {
   reload: () => Promise<void>;
   applyCase: (next: CaseDetail) => void;
   evidenceById: Map<string, Evidence>;
+  visible: boolean;
 }
 
 export function Stepper(props: StepperProps) {
   const { detail } = props;
   const state = currentStep(detail);
-  const [chaseAgain, setChaseAgain] = useState(false);
+  const [review, setReview] = useState<{ proposalId: string; phase: ReviewPhase } | null>(null);
+  const [navigation, setNavigation] = useState<{ step: WorkflowStep; progress: string } | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const focusOnNavigate = useRef(false);
 
-  // A new state of the case ends "chase again": the stepper then follows the case once more.
-  const signature = `${detail.drafts.length}:${detail.recordedSends.length}:${detail.proposals.length}:${detail.drafts.map((d) => d.state).join('')}`;
-  useEffect(() => {
-    setChaseAgain(false);
-  }, [signature]);
-
-  // Back to step 1, with focus on its main control so the keyboard does not fall to the page.
-  const askAgainFocus = () => {
-    setChaseAgain(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-step-focus]')?.focus()));
+  const pending = detail.proposals.filter(isReviewableProposal).reverse();
+  const proposal = pending.find((p) => p.id === review?.proposalId) ?? pending[0];
+  const savedPhase = review && review.proposalId === proposal?.id ? review.phase : 'reply';
+  // Browsing another stage stays local. A new draft, send or reply moves the workflow forward.
+  const progress = `${state.step}:${state.allDone}:${detail.drafts.map((d) => d.state).join(',')}:${detail.recordedSends.map((s) => s.status).join(',')}:${detail.proposals.map((p) => p.state).join(',')}`;
+  const suggestedStep = state.allDone ? 6 : state.step === 4 ? PHASE_STEP[savedPhase] : state.step;
+  const step = navigation?.progress === progress ? navigation.step : suggestedStep;
+  const phase: ReviewPhase = step === 5
+    ? savedPhase === 'correction' ? 'correction' : 'preview'
+    : step === 6 ? savedPhase === 'reject' ? 'reject' : 'decision' : 'reply';
+  const title = phase === 'correction' ? 'Confirm delivery details' : phase === 'reject' ? 'Reject the reply' : WORKFLOW_STEPS[step - 1].title;
+  const completedThrough = state.allDone ? 6 : proposal?.previewId ? 5 : state.step - 1;
+  const changeStep = (next: WorkflowStep) => {
+    focusOnNavigate.current = true;
+    setNavigation({ step: next, progress });
   };
-
-  const showDone = state.allDone && !chaseAgain;
-  const active: StepNumber = chaseAgain ? 1 : state.step;
-
-  const latestDraft = detail.drafts[detail.drafts.length - 1];
-  const latestFrozen = [...detail.drafts].reverse().find((d) => d.state === 'frozen');
-  const latestSend = detail.recordedSends[detail.recordedSends.length - 1];
-  const latestReply = detail.proposals[detail.proposals.length - 1];
-  const accepted = [...detail.proposals].reverse().find((p) => p.state === 'accepted');
-  const lastDay = detail.working?.days[detail.working.days.length - 1];
-
-  const summaries: Record<StepNumber, { done: string; todo: string }> = {
-    1: {
-      done: latestDraft ? `Drafted email ${latestDraft.chaseReference} to ${latestDraft.recipient} about ${poLabel(latestDraft.poLineId)}.` : 'Drafted.',
-      todo: 'Draft an email to the supplier about a delivery on order.',
-    },
-    2: {
-      done: latestSend
-        ? `Approved by ${latestSend.actor}, ${formatStampShort(latestSend.approvedAt)}.${isSimulatedSend(latestSend) ? ' Demo mode: simulated send, no email left the app.' : ''}`
-        : latestFrozen
-          ? 'Approved.'
-          : 'Not sent.',
-      todo: 'You read the exact email and approve it. Nothing is sent before that.',
-    },
-    3: {
-      done: latestReply ? `Reply from ${latestReply.sender}, ${formatStampShort(latestReply.receivedAt)}.` : 'Reply received.',
-      todo: 'The supplier answers. In demo mode you choose the answer.',
-    },
-    4: {
-      done: accepted && lastDay ? `Forecast updated: ${formatDayLong(lastDay.date)} is ${dayStateWords(lastDay)}.` : 'Reviewed.',
-      todo: 'Compare the forecast before and after the reply, then decide.',
-    },
-  };
-
-  const titles: Record<StepNumber, string> = { 1: 'Ask the supplier', 2: 'Approve and send', 3: 'Supplier reply', 4: 'Update the forecast' };
-
-  const body = (n: StepNumber, current: boolean): ReactNode => {
-    const common = { ...props, current, onAskAgain: askAgainFocus };
-    switch (n) {
-      case 1:
-        return <AskStep {...common} />;
-      case 2:
-        return <SendStep {...common} />;
-      case 3:
-        return <ReplyStep {...common} />;
-      default:
-        return <ForecastStep {...common} />;
+  const selectStep = (next: WorkflowStep) => {
+    if (next === step) return;
+    if (proposal && next >= 4) {
+      setReview({ proposalId: proposal.id, phase: next === 4 ? 'reply' : next === 5 ? 'preview' : 'decision' });
     }
+    changeStep(next);
   };
+  const showReview = (proposalId: string, nextPhase: ReviewPhase) => {
+    setReview({ proposalId, phase: nextPhase });
+    changeStep(PHASE_STEP[nextPhase]);
+  };
+  const days = detail.working?.days ?? [];
+  const lastDay = days[days.length - 1];
+  const reviewed = detail.proposals.some((p) => !isReviewableProposal(p));
 
-  return (
-    <div className="stepper">
-      {showDone && (
-        <div className="step-result" role="group" aria-labelledby="step-result-title">
-          <h3 id="step-result-title" tabIndex={-1} data-step-focus="">
-            {accepted && lastDay ? `Forecast updated: ${formatDayLong(lastDay.date)} is ${dayStateWords(lastDay)}.` : 'All four steps are done.'}
-          </h3>
-          <p className="muted">The steps below keep the full record. Ask again if the supplier changes the plan.</p>
-          <button type="button" className="btn" onClick={askAgainFocus}>
-            Chase again
-          </button>
-        </div>
-      )}
-      <ol className="steps">
-        {([1, 2, 3, 4] as StepNumber[]).map((n) => {
-          const isCurrent = !showDone && n === active;
-          const isDone = showDone || n < active;
-          return (
-            <StepItem key={n} n={n} title={titles[n]} current={isCurrent} done={isDone} summary={isDone ? summaries[n].done : summaries[n].todo}>
-              {(open) => (open ? body(n, isCurrent) : null)}
-            </StepItem>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
+  useLayoutEffect(() => {
+    if (!focusOnNavigate.current) return;
+    focusOnNavigate.current = false;
+    if (props.visible) titleRef.current?.focus();
+  }, [navigation, props.visible]);
 
-function StepItem({ n, title, current, done, summary, children }: { n: StepNumber; title: string; current: boolean; done: boolean; summary: string; children: (open: boolean) => ReactNode }) {
-  const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  // When the case moves on, the step shows its own default again.
   useEffect(() => {
-    setUserOpen(null);
-  }, [current, done]);
-  const open = userOpen ?? current;
-  const canToggle = done && !current;
-  const id = `step-${n}`;
+    const nav = navRef.current;
+    const button = nav?.querySelector('[aria-current="step"]');
+    if (!props.visible || !nav || !button) return;
+    const bounds = nav.getBoundingClientRect();
+    const active = button.getBoundingClientRect();
+    if (active.left < bounds.left) nav.scrollLeft += active.left - bounds.left;
+    else if (active.right > bounds.right) nav.scrollLeft += active.right - bounds.right;
+  }, [props.visible, step]);
+
   return (
-    <li className={`step ${current ? 'is-current' : done ? 'is-done' : 'is-todo'}`} aria-current={current ? 'step' : undefined}>
-      <div className="step-head">
-        <span className="step-num" aria-hidden="true">{n}</span>
-        <div className="step-text">
-          <h3 id={`${id}-title`}>
-            {title}
-            {done && <span className="sr-only"> (done)</span>}
-          </h3>
-          <p className={current ? 'step-sum current' : 'step-sum muted'}>{summary}</p>
+    <div className="workflow">
+      <nav className="workflow-nav" ref={navRef} aria-label="Workflow steps">
+        <ol>
+          {WORKFLOW_STEPS.map(({ number, label }) => (
+            <li key={number}>
+              <button
+                type="button"
+                aria-current={number === step ? 'step' : undefined}
+                disabled={props.busy !== null}
+                onClick={() => selectStep(number)}
+              >
+                <span className="workflow-number" aria-hidden="true">
+                  {number <= completedThrough ? <svg width="13" height="13" viewBox="0 0 13 13"><path d="m2.5 6.6 2.6 2.6 5.4-5.4" /></svg> : number}
+                </span>
+                <span className="sr-only">Step {number}: </span>{label}
+                {number <= completedThrough && <span className="sr-only"> (complete)</span>}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <section className="panel" aria-labelledby="workflow-stage-title">
+        <header className="panel-head">
+          <h2 id="workflow-stage-title" tabIndex={-1} ref={titleRef} data-step-focus="">{title}</h2>
+          <span className="muted small">Step {step} of {WORKFLOW_STEPS.length}</span>
+        </header>
+        <div className="workflow-content">
+          {step === 1 && <AskStep {...props} current />}
+          {step === 2 && <SendStep {...props} current />}
+          {step === 3 && (
+            detail.recordedSends.length || detail.proposals.length
+              ? <ReplyStep {...props} current onAskAgain={() => selectStep(1)} />
+              : <p className="muted">Approve an email before collecting a reply.</p>
+          )}
+          {proposal && (
+            <div className="stack" hidden={step < 4}>
+              {pending.length > 1 && (
+                <div className="field-block">
+                  <label htmlFor="reply-under-review">Reply under review</label>
+                  <select
+                    id="reply-under-review"
+                    value={proposal.id}
+                    disabled={props.busy !== null}
+                    onChange={(event) => showReview(event.target.value, 'reply')}
+                  >
+                    {pending.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.sender} · {detail.recordedSends.find((send) => send.id === p.sendId)?.chaseReference ?? poLabel(p.poLineId)} · {formatStampShort(p.receivedAt)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <ForecastStep key={proposal.id} {...props} proposal={proposal} phase={phase} onPhase={(next) => showReview(proposal.id, next)} />
+              {step === 4 && reviewed && <Disclosure title="Reviewed replies"><ReviewedReplies detail={detail} /></Disclosure>}
+            </div>
+          )}
+          {!proposal && step === 4 && (reviewed ? <ReviewedReplies detail={detail} /> : <p className="muted">No replies to review yet.</p>)}
+          {!proposal && step === 5 && <p className="muted">Review a reply to preview its impact.</p>}
+          {!proposal && step === 6 && (
+            state.allDone ? (
+              <div className="step-result">
+                <h3>{lastDay ? `Forecast updated: ${formatDayLong(lastDay.date)} is ${dayStateWords(lastDay)}.` : 'Reply review complete.'}</h3>
+                <button type="button" className="btn" onClick={() => selectStep(1)}>Ask again</button>
+              </div>
+            ) : <p className="muted">No reply is waiting for a decision.</p>
+          )}
         </div>
-        {canToggle && (
-          <button type="button" className="btn small-btn" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setUserOpen(!open)}>
-            {open ? 'Hide' : 'Show'}
-          </button>
-        )}
-      </div>
-      <div id={`${id}-body`} className="step-body" hidden={!open}>
-        {children(open)}
-      </div>
-    </li>
+      </section>
+    </div>
   );
 }

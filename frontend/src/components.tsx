@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Evidence } from './api';
 import { formatStampShort } from './format';
 
@@ -23,7 +23,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'risk
 /** The outcome of the last action. The region stays in the page so screen readers announce changes politely. It never scrolls the page. */
 export function NoticeBanner({ notice }: { notice: NoticeState | null }) {
   return (
-    <div className="notice-slot" aria-live={notice?.tone === 'error' ? 'assertive' : 'polite'} role={notice?.tone === 'error' ? 'alert' : 'status'}>
+    <div className="notice-slot" aria-live={notice?.tone === 'error' ? 'assertive' : 'polite'} role={notice?.tone === 'error' ? 'alert' : 'status'} tabIndex={notice?.tone === 'error' ? -1 : undefined}>
       {notice && (notice.silent ? <span className="sr-only">{notice.text}</span> : <div className={`notice notice-${notice.tone}`}>{notice.text}</div>)}
     </div>
   );
@@ -156,12 +156,11 @@ export function EvidencePage({ item }: { item: Evidence }) {
 interface SourcesProviderProps {
   evidence: Map<string, Evidence>;
   children: ReactNode;
-  /** Shown in the docked panel until the person opens another source. */
-  defaultSource?: { ids: string[]; title: string } | null;
 }
 
-export function SourcesProvider({ evidence, children, defaultSource = null }: SourcesProviderProps) {
+export function SourcesProvider({ evidence, children }: SourcesProviderProps) {
   const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(null);
+  const titleId = useId();
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -181,32 +180,39 @@ export function SourcesProvider({ evidence, children, defaultSource = null }: So
 
   useEffect(() => {
     if (!open) return;
+    const dialog = headingRef.current?.closest('dialog') ?? null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+      if (event.key !== 'Escape' || event.defaultPrevented || headingRef.current?.closest('[hidden]')) return;
+      const activeDialog = event.target instanceof Element ? event.target.closest('dialog:modal') : null;
+      if (activeDialog !== dialog) return;
+      event.preventDefault();
+      close();
     };
+    const clear = () => setOpen(null);
+    dialog?.addEventListener('close', clear);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      dialog?.removeEventListener('close', clear);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, close]);
 
-  const shown = open ?? defaultSource;
   return (
     <SourcesContext.Provider value={{ show }}>
-      <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
+      <div className={`with-sources${open ? ' has-panel' : ''}`}>
         <div className="with-sources-main">{children}</div>
-        {shown && (
-          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby="source-panel-title">
+        {open && (
+          <aside className="source-panel is-open" aria-labelledby={titleId}>
             <div className="source-panel-head">
-              <h2 id="source-panel-title" tabIndex={-1} ref={headingRef}>
-                {shown.title}
+              <h2 id={titleId} tabIndex={-1} ref={headingRef}>
+                {open.title}
               </h2>
-              {open && (
-                <button type="button" className="btn small-btn" onClick={close}>
-                  Close
-                </button>
-              )}
+              <button type="button" className="btn small-btn" onClick={close}>
+                Close source
+              </button>
             </div>
             <ul className="source-list">
-              {shown.ids.map((id) => {
+              {open.ids.map((id) => {
                 const item = evidence.get(id);
                 return <li key={id}>{item ? <EvidencePage item={item} /> : <p className="muted">Source {id} is not stored with this part.</p>}</li>;
               })}

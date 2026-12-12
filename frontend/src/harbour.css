@@ -1,0 +1,360 @@
+/* Harbour Blue. Derive surfaces from the current system or manual theme. */
+:root {
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 4px 14px #102f5008, 0 1px 2px #102f5006;
+}
+
+.harbour {
+  --mist: color-mix(in srgb, var(--panel) 93%, #3689ef);
+  --hover: color-mix(in srgb, var(--panel) 95%, #3689ef);
+  --sunken: color-mix(in srgb, var(--panel) 90%, #5385b3);
+  --level: color-mix(in srgb, #3588c6 78%, var(--ink));
+  --muted: color-mix(in srgb, var(--ink) 66%, var(--panel));
+  --sea: color-mix(in srgb, var(--blue-ink) 70%, #097494);
+  background: color-mix(in srgb, var(--panel) 94%, #5287ba);
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--blue);
+}
+
+.harbour .sidebar {
+  background: #0c2542;
+  --ink: #fff;
+  --ink-2: #d9e7fa;
+  --muted: #a7c1d9;
+  --sunken: #193b5d;
+  --rule: #294561;
+  --blue: #83c9ff;
+  --blue-tint: #225386;
+  --blue-ink: #fff;
+  border-color: transparent;
+}
+
+.harbour .sidebar :focus-visible { outline-color: #91d9ff; }
+.harbour .brand { font-size: 17px; letter-spacing: -.025em; }
+.harbour .brand-mark { color: #3689ef; width: 28px; height: 28px; }
+.harbour .side-nav a { border-radius: 9px; }
+.harbour .side-item svg { color: #a8c9e6; }
+.harbour .sidebar .mode-chip { background: #193b5d; color: #d9e7fa; }
+.harbour .side-count.is-short { background: #623946; color: #ffdad3; }
+.harbour .side-count.is-act { background: #204b76; color: #d9edff; }
+.harbour .side-count.is-warn { background: #56462f; color: #ffe1a5; }
+
+@media (min-width: 861px) {
+  .harbour .sidebar { overflow-y: auto; padding: 0 6px; }
+  .harbour .brand { padding: 24px 14px 30px; }
+  .harbour .side-label { margin: 24px 20px 8px; }
+  .harbour .side-nav a { padding: 11px 13px; margin-bottom: 3px; }
+  .harbour .side-item { gap: 12px; }
+  .harbour .page { padding: 26px 3.2% 40px; width: 100%; max-width: 1440px; margin-inline: auto; }
+  .harbour .topbar { padding-inline: 3.2%; min-height: 62px; }
+}
+
+.harbour-welcome {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  padding: 24px 3.5%;
+  min-height: clamp(156px, 13vw, 208px);
+  border-radius: 18px;
+  margin-bottom: 22px;
+  background: #e6f3ff url('./harbour.svg') right bottom / auto 100% no-repeat;
+}
+
+.harbour-welcome h1 {
+  font-size: clamp(26px, 2.6vw, 42px);
+  color: #0c2949;
+  letter-spacing: -.04em;
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+
+.harbour-welcome a { color: #365779; font-weight: 500; }
+.harbour-welcome a::after { content: ' ↗' / ''; }
+.harbour .home-grid { gap: 20px; align-items: stretch; }
+.harbour .home-card, .records {
+  border-radius: 16px;
+  overflow: clip;
+}
+
+.harbour .panel-head { padding: 16px 20px; flex-wrap: wrap; gap: 8px; }
+.harbour .panel-head h2 { font-size: 16px; letter-spacing: -.02em; }
+.harbour .panel-head a { color: var(--sea); font-weight: 600; }
+.harbour .home-card .panel-head a::after {
+  content: '→' / '';
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 16px;
+  vertical-align: -1px;
+}
+.harbour .home-row, .harbour .home-empty { padding: 16px 20px; }
+.harbour .home-row:focus-visible { outline-offset: -4px; }
+.harbour .home-row-inline { align-items: center; font-weight: 500; flex-wrap: wrap; }
+.harbour-claim { display: flex; justify-content: space-between; gap: 8px; }
+.harbour-claim strong { font-weight: 500; text-align: right; }
+.harbour .home-count { border-radius: 6px; padding-block: 1px; }
+.harbour-risk .queue-name { font-size: 18px; letter-spacing: -.02em; }
+.harbour-risk .queue-row { flex-wrap: wrap; }
+.harbour-risk .queue-figure { font-size: 15px; color: var(--short-ink); }
+.harbour-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.harbour-week > span {
+  background: var(--mist);
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Compact illustrated headers keep the current queue above the fold. */
+.page-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 108px;
+  background: #e6f3ff;
+  border-radius: 16px;
+  margin-bottom: 20px;
+  padding: 18px 24px;
+  overflow: hidden;
+}
+.page-head > div { position: relative; z-index: 1; width: 70%; }
+.page-head h1, .case-header h1 {
+  font-size: clamp(24px, 2vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.page-head h1 { color: #0c2949; margin-bottom: 6px; }
+.page-head p { color: #365779; max-width: 64ch; }
+.section-scene, .port-scene {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  max-width: 31%;
+}
+.port-scene {
+  width: 100%;
+  max-width: 40%;
+  background: url('./harbour.svg') right bottom / auto 100% no-repeat;
+  mask-image: linear-gradient(to right, transparent 2%, black 46%);
+}
+.page-head:has(.port-scene) > div { width: 63%; }
+.harbour .btn { min-height: 37px; padding-block: 6px; font-weight: 600; }
+.harbour .small-btn { min-height: 32px; }
+.harbour .primary:not(:disabled) { box-shadow: 0 3px 7px #14498420; }
+.harbour :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+  min-height: 39px;
+  min-width: 0;
+  caret-color: var(--blue);
+}
+.harbour :is(input, textarea)::placeholder { color: var(--muted); }
+.harbour .segmented { background: var(--sunken); border-radius: 11px; }
+.harbour .segmented button { min-height: 33px; padding-block: 5px; }
+.harbour .segmented button[aria-pressed='true'] { color: var(--sea); font-weight: 600; }
+.harbour :is(.modal, .source-panel) { border-radius: 16px; }
+.harbour .modal::backdrop { background: #081f3c85; }
+.harbour :is(.source-panel-head, .board-head) h2 { font-size: 16px; letter-spacing: -.02em; }
+
+/* Part summary, stock levels and decisions */
+.parts-toolbar-head { align-items: center; padding: 12px 16px; }
+.parts-toolbar-actions { margin-top: 0; }
+.harbour .part-picker-trigger { background: var(--mist); border-color: transparent; color: var(--sea); }
+.case-header {
+  background: var(--mist);
+  border-color: color-mix(in srgb, var(--panel) 85%, #3981bb);
+  padding: 22px 24px;
+}
+.case-header h1 { color: color-mix(in srgb, var(--ink) 81%, #1267b1); }
+.case-story { max-width: 76ch; line-height: 1.5; }
+.next-step { border-color: color-mix(in srgb, var(--panel) 75%, #5385b3); }
+.next-step p { flex: 1 1 300px; }
+.board-day { border-radius: 10px; }
+.board-day:not(.is-short) { background: var(--mist); }
+.board-day:not(.is-short, .is-changed) { border-color: transparent; }
+.board-above { background: color-mix(in srgb, var(--panel) 74%, transparent); }
+.board-fill { border-radius: 6px 6px 0 0; }
+.board-num { letter-spacing: -.025em; }
+.harbour .workflow-nav button { min-height: 48px; border-color: var(--rule); }
+.harbour .workflow-nav button[aria-current='step'] {
+  background: #143e66;
+  color: #fff;
+  border-color: #143e66;
+}
+.harbour .workflow-nav button[aria-current='step']:hover { background: #20517f; }
+.harbour .workflow-nav button[aria-current='step'] .workflow-number { background: #d7ecff; color: #143e66; }
+.workflow-number:has(svg) { background: var(--ok-tint); color: var(--ok-ink); }
+.workflow-content { padding: 20px; }
+.workflow-content .card, .claim { border-radius: 12px; }
+.harbour .claim-selected { background: var(--mist); }
+.workflow-content :is(.excerpt, .quote), .evidence-sheet { overflow-wrap: anywhere; }
+.workflow-content .facts, .shipment-facts { background: var(--mist); border-color: transparent; padding: 14px; border-radius: 11px; }
+.workflow-content .facts { margin-block: 0; }
+.workflow-content form.stack { gap: 16px; }
+
+/* Inbound queue and milestone review */
+.shipment-toolbar { padding: 15px 18px; }
+.shipment-filters { gap: 3px; }
+.harbour .shipment-filter { box-shadow: none; font-weight: 500; }
+.harbour .shipment-filter[aria-pressed='true'] {
+  background: #143e66;
+  color: #fff;
+  border-color: #143e66;
+}
+.shipment-row { padding-block: 14px; gap: 6px; }
+.shipment-row:has(:checked) { background: var(--mist); }
+.shipment-detail-head h2 { font-size: 23px; letter-spacing: -.03em; }
+.shipment-progress h3, .shipment-dispute h3 { font-size: 16px; letter-spacing: -.015em; }
+.shipment-progress { margin-block: 24px; }
+.shipment-claims { gap: 12px; }
+
+/* Correspondence, audit history, and evidence */
+.records { container: records / inline-size; }
+.records .empty { padding: 48px 18px; }
+.records .empty-title { font-size: 19px; letter-spacing: -.025em; }
+.records .empty .btn { margin-top: 10px; }
+.records .data-table :is(td, th) { padding: 15px 16px; vertical-align: middle; }
+.records .data-table thead th { background: var(--mist); color: var(--ink-2); font-size: 13px; }
+.records .data-table tbody tr:last-child td { border-bottom: none; }
+.records .data-table td { overflow-wrap: anywhere; min-width: 110px; }
+.records .data-table td:first-child { min-width: 155px; }
+.records .data-table td:has(.btn) { text-align: right; white-space: nowrap; }
+.records .table-scroll:focus-visible { outline-offset: -3px; }
+@container records (max-width: 810px) {
+  .records .data-table, .records .data-table :is(thead, tbody, tr, td) { display: block; }
+  .records th:not([aria-sort]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .records th[aria-sort] { display: block; }
+  .records tbody tr { padding: 10px 16px; }
+  .records tbody tr + tr { border-top: 1px solid var(--rule); }
+  .records .data-table tbody td {
+    position: relative;
+    padding: 6px 0;
+    border: 0;
+    max-width: none;
+  }
+  .records .data-table tbody td[data-label] { padding-left: 84px; }
+  .records td[data-label]::before {
+    content: attr(data-label) / '';
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .records td .btn { width: 100%; }
+}
+.source-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  max-width: none;
+  margin-bottom: 18px;
+}
+.source-search input { flex: 1 1 260px; max-width: 520px; }
+.source-search p { margin-left: auto; }
+.source-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.source-card { padding: 18px; gap: 16px; grid-template-rows: 1fr auto; overflow-wrap: anywhere; }
+.source-card > a { width: fit-content; font-weight: 600; }
+.evidence-meta { gap: 6px 12px; margin-bottom: 12px; }
+.evidence-file { font-size: 14px; }
+.evidence-sheet { background: var(--hover); border-color: transparent; }
+
+/* Role preferences */
+.settings-panel { max-width: 740px; padding: 22px; }
+.role-choice { min-width: 0; gap: 10px; }
+.role-choice legend { font-size: 17px; margin-bottom: 14px; letter-spacing: -.02em; }
+.role-option { align-items: center; gap: 14px; padding: 16px; border-radius: 12px; }
+.role-option input { order: 1; margin: 0 0 0 auto; width: 17px; height: 17px; flex: none; }
+.role-option .role-initials {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sunken);
+  font-weight: 600;
+}
+.role-option.is-selected .role-initials { color: #fff; background: #143e66; }
+.role-name { font-size: 15px; }
+.role-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin-top: 18px; }
+.role-footer p { margin: 0; }
+
+@media (max-width: 860px) {
+  .app.harbour { grid-template-rows: auto 1fr; }
+  .harbour .sidebar { min-width: 0; }
+  .harbour .side-nav { scrollbar-width: thin; scrollbar-color: #53799c transparent; }
+}
+
+@media (max-width: 680px) {
+  .page-head { padding: 16px; min-height: 0; margin-bottom: 14px; }
+  .page-head > div, .page-head:has(.port-scene) > div { width: 100%; }
+  .page-head p { font-size: 13px; }
+  .section-scene, .port-scene { display: none; }
+  .case-header, .settings-panel, .board-section, .workflow-content, .source-card { padding: 14px; }
+  .role-option { padding: 12px; gap: 10px; }
+  .role-option .role-initials { width: 34px; height: 34px; font-size: 12px; }
+  .harbour .segmented button { padding-inline: 8px; }
+  .parts-toolbar-head, .shipment-toolbar { padding: 12px; }
+  .harbour .shipment-filter { padding-inline: 7px; }
+  .shipment-facts { padding: 10px; }
+  .source-search { gap: 6px; }
+  .source-search input { order: 1; flex-basis: 100%; }
+  .next-step .btn, .role-footer .btn { width: 100%; }
+}
+.harbour-week strong {
+  display: inline-block;
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--ink);
+  letter-spacing: -.02em;
+}
+.harbour-week time { display: block; margin-bottom: 3px; }
+.harbour-week .short-day { background: var(--short-tint); }
+.harbour-week .short-day, .harbour-week .short-day strong { color: var(--short-ink); }
+.harbour-week small { font-size: 12px; margin-left: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .harbour .panel-head a::after { transition: transform 180ms ease-out; }
+  .harbour .panel-head a:is(:hover, :focus-visible)::after { transform: translateX(4px); }
+}
+
+@media (max-width: 1040px) {
+  .harbour-welcome { background-size: 74% auto; background-color: #e6f3ff; min-height: 0; aspect-ratio: 5; }
+  .harbour .home-grid { gap: 14px; }
+  .harbour-week > span { padding: 9px 6px; text-align: center; }
+}
+
+@media (max-width: 680px) {
+  .harbour-welcome {
+    aspect-ratio: auto;
+    justify-content: start;
+    padding: 16px 18px;
+    background-image: linear-gradient(to bottom, #e6f3ff calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour.svg');
+    background-size: 100% 100%, auto 108px;
+    min-height: 188px;
+    margin-bottom: 14px;
+  }
+  .harbour .topbar { gap: 4px; }
+  .harbour .topbar-title { display: none; }
+  .harbour .topbar-meta { font-size: 12px; gap: 4px 10px; }
+  .harbour .panel-head, .harbour .home-row, .harbour .home-empty { padding: 13px 12px; }
+  .harbour-week { gap: 4px; }
+  .harbour-week > span { font-size: 11px; padding: 8px 1px; }
+  .harbour-week strong { font-size: clamp(12px, 3.5vw, 16px); }
+  .harbour-week small { display: block; margin: 0; }
+  .harbour-risk .queue-name, .harbour .panel-head h2 { font-size: 15px; }
+  .harbour-risk .queue-figure { font-size: 13px; }
+}

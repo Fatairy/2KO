@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList } from './api';
 import { Badge, EvidencePage, TableScroll, describeLocator } from './components';
-import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
-import { QueueStrip } from './weekboard';
+import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatDayShort, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
+import { PageHead } from './PageHead';
 
 // The cross-part pages in the sidebar, the fixed home per role, and the role setting.
 
@@ -103,20 +103,11 @@ function Loading({ list }: { list: CaseList | null }) {
   );
 }
 
-function PageHead({ title, lead }: { title: string; lead: string }) {
-  return (
-    <header className="page-head">
-      <h1>{title}</h1>
-      <p className="muted">{lead}</p>
-    </header>
-  );
-}
-
 /* ---------------------------------------------------------------- Home */
 
-function HomeCard({ title, href, linkText, count, children }: { title: string; href: string; linkText: string; count?: number; children: ReactNode }) {
+function HomeCard({ title, href, linkText, count, children, className = '' }: { title: string; href: string; linkText: string; count?: number; children: ReactNode; className?: string }) {
   return (
-    <section className="panel home-card" aria-label={title}>
+    <section className={`panel home-card ${className}`} aria-label={title}>
       <header className="panel-head">
         <h2>
           {title}
@@ -138,7 +129,7 @@ function EmptyLine({ text }: { text: string }) {
 function PartsAtRisk({ list, details }: { list: CaseList; details: Map<string, CaseDetail> }) {
   const risky = list.cases.filter((c) => c.risk === 'shortage' || c.risk === 'conditional');
   return (
-    <HomeCard title="Parts at risk" href="#/parts" linkText="Open the line board" count={risky.length}>
+    <HomeCard className="home-wide harbour-risk" title="Parts at risk" href="#/parts" linkText="Open line board" count={risky.length}>
       {risky.length === 0 ? (
         <EmptyLine text="Every part is covered this week." />
       ) : (
@@ -151,9 +142,24 @@ function PartsAtRisk({ list, details }: { list: CaseList; details: Map<string, C
                 <a className="home-row" href={caseHref(c.id)}>
                   <span className="queue-row">
                     <span className="queue-name">{partName(c)}</span>
-                    <span className="queue-figure is-short">−{formatNumber(c.deficitUnits)}</span>
+                    <span className="queue-figure is-short">
+                      {formatNumber(c.deficitUnits)} short{c.risk === 'conditional' && ' if delayed'}
+                    </span>
                   </span>
-                  {f && <QueueStrip forecast={f} />}
+                  <span className="small muted">
+                    {c.risk === 'conditional' ? 'Delayed scenario' : 'Working forecast'} · Closing stock or shortfall
+                  </span>
+                  {f && (
+                    <span className="harbour-week">
+                      {f.days.map(day => (
+                        <span key={day.date} className={day.unmet > 0 ? 'short-day' : undefined}>
+                          <time dateTime={day.date}>{formatDayShort(day.date).split(' ').slice(0, 2).join(' ')}</time>
+                          <strong>{formatNumber(day.unmet || day.closing)}</strong>
+                          {day.unmet > 0 && <small>short</small>}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </a>
               </li>
             );
@@ -218,7 +224,7 @@ function RepliesWaiting({ details }: { details: Map<string, CaseDetail> }) {
 function Disputes({ details }: { details: Map<string, CaseDetail> }) {
   const rows = [...details.values()].flatMap((d) => d.conflicts.filter((c) => c.status === 'open').map((c) => ({ d, c })));
   return (
-    <HomeCard title="Sources that disagree" href="#/shipments" linkText="Shipments" count={rows.length}>
+    <HomeCard title="Shipment conflicts" href="#/shipments" linkText="Shipments" count={rows.length}>
       {rows.length === 0 ? (
         <EmptyLine text="No open disagreement between sources." />
       ) : (
@@ -227,9 +233,12 @@ function Disputes({ details }: { details: Map<string, CaseDetail> }) {
             <li key={c.id}>
               <a className="home-row" href={caseHref(d.id)}>
                 <span className="queue-name">Shipment {c.shipmentId ?? '(not attributed)'}</span>
-                <span className="muted small">
-                  {c.claims.map((m) => `${claimSourceLabel(m.source)}: ${claimStatusLabel(m.status).toLowerCase()}`).join(' · ')}
-                </span>
+                {c.claims.map((m, i) => (
+                  <span className="harbour-claim small" key={i}>
+                    <span className="muted">{claimSourceLabel(m.source)}</span>
+                    <strong>{claimStatusLabel(m.status)}</strong>
+                  </span>
+                ))}
               </a>
             </li>
           ))}
@@ -309,9 +318,7 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
   const cards: Record<Role, ReactNode> = {
     raj: (
       <>
-        <div className="home-wide">
-          <PartsAtRisk list={list} details={details} />
-        </div>
+        <PartsAtRisk list={list} details={details} />
         <Disputes details={details} />
         <NextArrivals list={list} />
         <RepliesWaiting details={details} />
@@ -350,7 +357,10 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
   };
   return (
     <>
-      <PageHead title={`Home · ${who.name}`} lead={`${who.job}. Change the role under Settings.`} />
+      <header className="harbour-welcome">
+        <h1>Welcome back, {who.name.split(' ')[0]}</h1>
+        <a href="#/settings" title="Change role">{who.job.split(':')[0]}</a>
+      </header>
       <div className="home-grid">{cards[role]}</div>
     </>
   );
@@ -366,12 +376,13 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
   rows.sort((a, b) => Number(b.x.state === 'draft') - Number(a.x.state === 'draft') || (b.send?.approvedAt ?? '').localeCompare(a.send?.approvedAt ?? ''));
   return (
     <>
-      <PageHead title="Emails" lead="Drafts waiting for your approval come first. Each one opens in its part, where you read the exact text and approve it." />
-      <section className="panel">
+      <PageHead title="Emails" lead="Review supplier drafts before sending. Pending approvals appear first." />
+      <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
             <p className="empty-title">No emails yet</p>
-            <p className="muted">Ask a supplier from a part on the line board.</p>
+            <p className="muted">Choose a part to draft your first supplier email.</p>
+            <a className="btn primary" href="#/parts">Open parts</a>
           </div>
         ) : (
           <TableScroll label="Emails">
@@ -391,16 +402,16 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
               <tbody>
                 {rows.map(({ d, x, send }) => (
                   <tr key={x.id}>
-                    <td>
+                    <td data-label="Email">
                       <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
                       <div className="muted small">{poLabel(x.poLineId)}</div>
                     </td>
-                    <td>{x.recipient}</td>
-                    <td>{partName(d)}</td>
-                    <td>
+                    <td data-label="To">{x.recipient}</td>
+                    <td data-label="Part">{partName(d)}</td>
+                    <td data-label="State">
                       <Badge tone={x.state === 'draft' ? 'neutral' : x.state === 'frozen' ? 'ok' : 'warn'}>{x.state === 'draft' ? 'Waiting for approval' : draftStateLabel(x.state)}</Badge>
                     </td>
-                    <td>{send ? `${sendStatusLabel(send)}${send.sentAt ? `, ${formatStampShort(send.sentAt)}` : ''}` : '-'}</td>
+                    <td data-label="Sent">{send ? `${sendStatusLabel(send)}${send.sentAt ? `, ${formatStampShort(send.sentAt)}` : ''}` : '-'}</td>
                     <td>
                       <a className="btn small-btn" href={caseHref(d.id)}>
                         {x.state === 'draft' ? 'Review and approve' : 'Open'}
@@ -426,12 +437,13 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
   rows.sort((a, b) => Number(open(b.p.state)) - Number(open(a.p.state)) || b.p.receivedAt.localeCompare(a.p.receivedAt));
   return (
     <>
-      <PageHead title="Replies" lead="Supplier replies waiting for review come first. The forecast changes only when you accept a reply in its part." />
-      <section className="panel">
+      <PageHead title="Replies" lead="Review supplier replies and preview changes before updating the forecast." />
+      <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
             <p className="empty-title">No replies yet</p>
-            <p className="muted">Replies appear here once a supplier answers an email that was sent.</p>
+            <p className="muted">Supplier responses to sent emails will appear here.</p>
+            <a className="btn" href="#/emails">View emails</a>
           </div>
         ) : (
           <TableScroll label="Replies">
@@ -451,14 +463,14 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
               <tbody>
                 {rows.map(({ d, p }) => (
                   <tr key={p.id}>
-                    <td>
+                    <td data-label="From">
                       {p.sender}
                       <div className="muted small">{proposalSourceLabel(p.source)}</div>
                     </td>
-                    <td>{formatStampShort(p.receivedAt)}</td>
-                    <td>{partName(d)}</td>
-                    <td className="reply-quote">{p.quote ?? p.body?.slice(0, 160) ?? '-'}</td>
-                    <td>
+                    <td data-label="Received">{formatStampShort(p.receivedAt)}</td>
+                    <td data-label="Part">{partName(d)}</td>
+                    <td data-label="Reply" className="reply-quote">{p.quote ?? p.body?.slice(0, 160) ?? '-'}</td>
+                    <td data-label="State">
                       <Badge tone={p.state === 'ready' ? 'ok' : p.state === 'needs_review' ? 'warn' : p.state === 'accepted' ? 'ok' : 'neutral'}>{proposalStateLabel(p.state)}</Badge>
                     </td>
                     <td>
@@ -496,10 +508,10 @@ export function SourcesPage({ list, details }: { list: CaseList | null; details:
   const shown = q ? rows.filter(({ d, e }) => `${e.locator} ${e.excerpt} ${partName(d)} ${describeLocator(e).how}`.toLowerCase().includes(q)) : rows;
   return (
     <>
-      <PageHead title="Sources" lead="Every source behind the numbers, with the cited text marked: SAP rows, the weekly plan, the tracker and supplier emails." />
+      <PageHead title="Sources" lead="Trace each figure to the highlighted text in a record, plan or email." />
       <div className="field-block source-search">
         <label htmlFor="source-q">Search sources</label>
-        <input id="source-q" type="text" value={query} placeholder="File, PO, shipment or text" onChange={(e) => setQuery(e.target.value)} />
+        <input id="source-q" type="search" value={query} placeholder="File, PO, shipment or text" onChange={(e) => setQuery(e.target.value)} />
         <p className="muted small" aria-live="polite">
           {shown.length} of {rows.length} sources
         </p>
@@ -532,8 +544,8 @@ export function HistoryPage({ list, details }: { list: CaseList | null; details:
   rows.sort((a, b) => (newestFirst ? b.e.at.localeCompare(a.e.at) : a.e.at.localeCompare(b.e.at)));
   return (
     <>
-      <PageHead title="History" lead="Every decision on every part: who, when, what and why. Kept for the audit log." />
-      <section className="panel">
+      <PageHead title="History" lead="See who made each decision, why, and how it affected the forecast." />
+      <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
             <p className="empty-title">No decisions yet</p>
@@ -559,14 +571,14 @@ export function HistoryPage({ list, details }: { list: CaseList | null; details:
               <tbody>
                 {rows.map(({ d, e }) => (
                   <tr key={e.id}>
-                    <td>{formatStampShort(e.at)}</td>
-                    <td>{e.actor}</td>
-                    <td>{eventLabel(e.type)}</td>
-                    <td>
+                    <td data-label="When">{formatStampShort(e.at)}</td>
+                    <td data-label="Who">{e.actor}</td>
+                    <td data-label="What">{eventLabel(e.type)}</td>
+                    <td data-label="Part">
                       <a href={caseHref(d.id)}>{partName(d)}</a>
                     </td>
-                    <td>{e.reason}</td>
-                    <td>
+                    <td data-label="Why">{e.reason}</td>
+                    <td data-label="Forecast">
                       {e.beforeProjectionRevision !== null && e.beforeProjectionRevision === e.afterProjectionRevision
                         ? `${e.afterProjectionRevision}, unchanged`
                         : `${e.beforeProjectionRevision ?? '-'} to ${e.afterProjectionRevision ?? '-'}`}
@@ -587,13 +599,14 @@ export function HistoryPage({ list, details }: { list: CaseList | null; details:
 export function SettingsPage({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
   return (
     <>
-      <PageHead title="Settings" lead="Choose whose home screen to show. The role changes the layout only; every change still needs the operator token." />
+      <PageHead title="Settings" lead="Choose the role that sets your Home layout. Permissions stay the same." />
       <section className="panel settings-panel">
         <fieldset className="choice-group role-choice">
-          <legend>Role</legend>
+          <legend>Home view</legend>
           {(Object.keys(ROLES) as Role[]).map((r) => (
             <label key={r} className={`role-option${role === r ? ' is-selected' : ''}`}>
               <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} />
+              <span className="role-initials" aria-hidden="true">{ROLES[r].name.split(' ').map(word => word[0]).join('')}</span>
               <span>
                 <span className="role-name">{ROLES[r].name}</span>
                 <span className="muted small">{ROLES[r].job}</span>
@@ -601,7 +614,10 @@ export function SettingsPage({ role, setRole }: { role: Role; setRole: (r: Role)
             </label>
           ))}
         </fieldset>
-        <p className="muted small">Saved in this browser. The operator token is never saved.</p>
+        <div className="role-footer">
+          <p className="muted small">This browser saves your role, never your operator token.</p>
+          <a className="btn primary" href="#/home">View Home</a>
+        </div>
       </section>
     </>
   );

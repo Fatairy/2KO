@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type AllocationSummary, type CaseDetail, type Draft, type Mode, type RecordedSend } from './api';
-import { Badge, Field, domId, type Perform } from './components';
+import { Badge, Disclosure, Field, domId, type Perform } from './components';
 import {
   draftStateLabel,
   formatDayLong,
@@ -42,29 +42,23 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
   };
 
   if (chaseable.length === 0) {
-    return <p className="muted">No delivery on order for this part can be chased. Deliveries that are not counted are listed under Details.</p>;
+    return <p className="muted">No deliveries to chase. See Details for excluded deliveries.</p>;
   }
 
   // Recommendation first: the open delivery to ask about leads, waiting is the last option with its risk.
   const unit = unitWord(detail.materialId);
   const ordered = [...chaseable].sort((a, b) => Number(openDraftAllocations.has(a.id)) - Number(openDraftAllocations.has(b.id)));
-  const lead = ordered[0];
-  const leadEta = lead.installments[0]?.dockEta ?? lead.promised ?? null;
   const late = detail.comparison;
-  const atRisk = !!late && late.deficitUnits > 0 && (!detail.working || detail.working.deficitUnits === 0 || detail.working.deficitUnits < late.deficitUnits);
-  const lateDay = late?.firstShortDay ?? null;
-  const headline = atRisk
-    ? `Recommended: ask the supplier to confirm ${poLabel(lead.poLineId)} reaches the dock`
-    : `Recommended: ask the supplier to confirm ${poLabel(lead.poLineId)}`;
-  const why = atRisk
-    ? `Without the ${formatNumber(lead.quantity)} ${unit}${leadEta ? ` booked for ${formatDayShort(leadEta)}` : ''}, ${formatDayLong(lateDay)} runs ${formatNumber(late!.deficitUnits)} short.`
-    : `${formatNumber(lead.quantity)} ${unit} are booked but not confirmed by the supplier.`;
+  const lateRisk = late && late.deficitUnits > (detail.working?.deficitUnits ?? 0) ? late : null;
+  const waitForecast = lateRisk ?? detail.working ?? late;
+  const waitRisk = waitForecast && waitForecast.deficitUnits > 0
+    ? `${lateRisk ? 'If late: ' : ''}${formatNumber(waitForecast.deficitUnits)} short${waitForecast.firstShortDay ? ` from ${formatDayShort(waitForecast.firstShortDay)}` : ''}`
+    : '';
 
   return (
     <article className="rec-card" aria-labelledby="rec-title">
       <header className="rec-head">
-        <h4 id="rec-title">{headline}</h4>
-        <p className="muted">{why}</p>
+        <h4 id="rec-title">Delivery options</h4>
       </header>
       <table className="rec-options">
         <caption className="sr-only">Options, recommended first</caption>
@@ -80,35 +74,40 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
           {ordered.map((a, i) => {
             const hasOpen = openDraftAllocations.has(a.id);
             const eta = a.installments[0]?.dockEta ?? a.promised ?? null;
+            const recommended = i === 0;
+            const info = [
+              recommended ? 'Recommended' : '',
+              a.shipmentId ? `Shipment ${a.shipmentId}` : '',
+              a.unconfirmedUnits > 0 ? `${formatNumber(a.unconfirmedUnits)} unconfirmed` : '',
+            ].filter(Boolean).join(' · ');
             const focus = current && !hasOpen && !focusGiven;
             if (focus) focusGiven = true;
             return (
-              <tr key={a.id} className={i === 0 ? 'is-rec' : undefined}>
+              <tr key={a.id} className={recommended ? 'is-rec' : undefined}>
                 <td className="rec-n">{i + 1}</td>
                 <td>
                   <span className="rec-what">
                     Ask about {poLabel(a.poLineId)}: {formatNumber(a.quantity)} {unit}
                     {eta ? `, booked for ${formatDayShort(eta)}` : ''}
                   </span>
-                  <span className="muted small">
-                    {a.shipmentId ? `Shipment ${a.shipmentId}. ` : ''}
-                    {a.unconfirmedUnits > 0 ? `${formatNumber(a.unconfirmedUnits)} not confirmed.` : 'Booked, not yet confirmed.'}
-                  </span>
+                  {info && <span className="muted small">{info}</span>}
                 </td>
-                <td className="rec-effect is-ok">{atRisk && i === 0 ? `Confirms whether ${formatDayLong(lateDay).split(' ')[0]} is covered` : 'Confirms the dock date'}</td>
+                <td className="rec-effect is-ok">
+                  {recommended && lateRisk?.firstShortDay ? `Check if ${formatDayLong(lateRisk.firstShortDay).split(' ')[0]} is covered` : 'Confirm dock date'}
+                </td>
                 <td className="rec-act">
                   {hasOpen ? (
                     <span className="muted small">Draft waiting for approval</span>
                   ) : (
                     <button
                       type="button"
-                      className={`btn${i === 0 ? ' primary' : ''}`}
+                      className={`btn${recommended ? ' primary' : ''}`}
                       disabled={busy !== null}
-                      aria-label={`Draft option ${i + 1}: ask the supplier about ${poLabel(a.poLineId)}`}
+                      aria-label={`Draft email for ${poLabel(a.poLineId)}`}
                       data-step-focus={focus ? '' : undefined}
                       onClick={() => void createDraft(a)}
                     >
-                      Draft option {i + 1}
+                      Draft email
                     </button>
                   )}
                 </td>
@@ -119,11 +118,8 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
             <td className="rec-n">{ordered.length + 1}</td>
             <td>
               <span className="rec-what">Wait for the booked delivery</span>
-              <span className="muted small">No email. The board stays as shown.</span>
             </td>
-            <td className={`rec-effect${atRisk ? ' is-short' : ''}`}>
-              {atRisk ? `Risk: short ${formatNumber(late!.deficitUnits)} on ${formatDayShort(lateDay)}` : 'No shortage this week'}
-            </td>
+            <td className={`rec-effect${waitRisk ? ' is-short' : ''}`}>{waitRisk}</td>
             <td className="rec-act" />
           </tr>
         </tbody>
@@ -136,15 +132,22 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
 export function SendStep({ detail, mode, busy, perform, reload, current }: StepProps) {
   if (detail.drafts.length === 0) return <p className="muted">No email drafted yet.</p>;
   const drafts = [...detail.drafts].reverse();
-  let focusGiven = false;
+  const renderDraft = (draft: Draft, focus: boolean) => {
+    const send = detail.recordedSends.find((s) => s.draftId === draft.id) ?? null;
+    return <DraftCard key={draft.id} draft={draft} send={send} mode={mode} busy={busy} perform={perform} reload={reload} focus={focus} />;
+  };
+  if (!current) return drafts.map((draft) => renderDraft(draft, false));
+
+  const open = drafts.filter((draft) => draft.state === 'draft');
+  const previous = drafts.filter((draft) => draft.state !== 'draft');
   return (
     <>
-      {drafts.map((draft) => {
-        const send = detail.recordedSends.find((s) => s.draftId === draft.id) ?? null;
-        const focus = current && draft.state === 'draft' && !focusGiven;
-        if (focus) focusGiven = true;
-        return <DraftCard key={draft.id} draft={draft} send={send} mode={mode} busy={busy} perform={perform} reload={reload} focus={focus} />;
-      })}
+      {open.map((draft, index) => renderDraft(draft, index === 0))}
+      {previous.length > 0 && (
+        <Disclosure title="Previous emails" hint={formatNumber(previous.length)}>
+          {previous.map((draft) => renderDraft(draft, false))}
+        </Disclosure>
+      )}
     </>
   );
 }

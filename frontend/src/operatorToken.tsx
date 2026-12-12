@@ -84,33 +84,35 @@ export function useHeldToken(): () => string | null {
 
 function TokenDialog({ message, onDone }: { message: string; onDone: (token: string | null) => void }) {
   const [value, setValue] = useState('');
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
     inputRef.current?.focus();
+    return () => dialog?.close();
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onDone(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onDone]);
+  const finish = (token: string | null) => {
+    dialogRef.current?.close();
+    onDone(token);
+  };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="token-title" aria-describedby="token-desc">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onDone(value.trim() || null);
-          }}
-        >
+    <dialog
+      ref={dialogRef}
+      className="modal"
+      aria-labelledby="token-title"
+      aria-describedby="token-desc"
+      onCancel={(event) => { event.preventDefault(); finish(null); }}
+    >
+      <form className="stack" onSubmit={(event) => { event.preventDefault(); finish(value.trim() || null); }}>
+        <div>
           <h2 id="token-title">Operator token</h2>
-          <p id="token-desc">
-            {message} The backend prints this token when it starts. It stays in memory on this page and is never stored.
-          </p>
+          <p id="token-desc">{message} The backend prints this token when it starts. It stays in memory on this page and is never stored.</p>
+        </div>
+        <div className="field-block">
           <label htmlFor="token-input">Operator token</label>
           <input
             id="token-input"
@@ -121,16 +123,12 @@ function TokenDialog({ message, onDone }: { message: string; onDone: (token: str
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
-          <div className="actions">
-            <button type="submit" className="btn primary">
-              Use token
-            </button>
-            <button type="button" className="btn" onClick={() => onDone(null)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </div>
+        <div className="actions">
+          <button type="submit" className="btn primary">Use token</button>
+          <button type="button" className="btn" onClick={() => finish(null)}>Cancel</button>
+        </div>
+      </form>
+    </dialog>
   );
 }

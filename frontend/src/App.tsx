@@ -7,16 +7,16 @@ import { TokenProvider } from './operatorToken';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
 type Page = 'home' | 'parts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
-type Route = { page: Page; caseId: string | null };
+type Route = { page: Page; caseId: string | null; actions?: boolean };
 
 const PAGES: Page[] = ['home', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
 
 /** Hash routing keeps the open page across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
-  const match = /^#\/cases\/(.+)$/.exec(hash);
+  const match = /^#\/(cases|actions)\/(.+)$/.exec(hash);
   if (match) {
     try {
-      return { page: 'parts', caseId: decodeURIComponent(match[1]) };
+      return { page: 'parts', caseId: decodeURIComponent(match[2]), actions: match[1] === 'actions' };
     } catch {
       return { page: 'parts', caseId: null };
     }
@@ -140,7 +140,7 @@ function Shell() {
   let body;
   switch (route.page) {
     case 'parts':
-      body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} details={details} />;
+      body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} showActions={route.actions ?? false} details={details} />;
       break;
     case 'shipments':
       body = <ShipmentsPage list={list} listError={listError} details={details} detailsLoaded={detailsLoaded} />;
@@ -165,7 +165,7 @@ function Shell() {
   }
 
   return (
-    <div className="app">
+    <div className="app harbour">
       <a
         className="skip-link"
         href="#main"

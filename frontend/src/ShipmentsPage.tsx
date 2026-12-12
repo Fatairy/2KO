@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { PageHead } from './PageHead';
 import type { CaseDetail, CaseList } from './api';
 import { Badge, Field, SourceLink, SourcesProvider } from './components';
 import { claimSourceLabel, claimStatusLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, unitWord } from './format';
@@ -76,10 +77,7 @@ export function ShipmentsPage({ list, listError, details, detailsLoaded }: {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Shipments</h1>
-        <p className="muted">Track inbound deliveries, check dock dates, and see where sources disagree.</p>
-      </header>
+      <PageHead title="Shipments" lead="Track inbound deliveries, check dock dates and compare conflicting statuses." />
       {content}
     </>
   );
@@ -182,7 +180,7 @@ function ShipmentDetail({ row }: { row: ShipmentRow }) {
               <h2 id="shipment-detail-title">{shipmentId}</h2>
               <p>{part}{part !== detail.materialId && <span className="muted"> · {detail.materialId}</span>}</p>
             </div>
-            <a className="btn" href={`#/cases/${encodeURIComponent(detail.id)}`}>
+            <a className="btn" href={`#/${disputed ? 'actions' : 'cases'}/${encodeURIComponent(detail.id)}`}>
               {disputed ? 'Review in Parts' : 'Open in Parts'}
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h8m-3.2-3.2L10.5 7l-3.2 3.2" /></svg>
             </a>
