@@ -7,6 +7,7 @@ import { conflictHref, isOpen, useClaimConflicts } from './claimConflicts';
 import { SourceLibrary } from './SourceLibrary';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatDayShort, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { PageHead } from './PageHead';
+import { loopApi, type LoopMailReply, type LoopMailSend } from './loopApi';
 
 // Cross-part pages, the fixed home per role, and the role setting.
 
@@ -382,15 +383,97 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
 
 /* ---------------------------------------------------------------- Emails */
 
+/** Milliseconds since the epoch, so local, offset and UTC ("Z") stamps sort together; no date sorts last. */
+const when = (at: string | null | undefined) => {
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isNaN(t) ? -Infinity : t;
+};
+
+/** Supplier-loop mail (GET /api/loop/mail), refreshed every minute while a mail page is open. */
+function useLoopMail() {
+  const [mail, setMail] = useState<{ sends: LoopMailSend[]; replies: LoopMailReply[] }>({ sends: [], replies: [] });
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      loopApi.mail().then((m) => live && setMail(m), () => undefined); // no loop data: the page shows the Chaser mail only
+    };
+    load(); // always once on open, even in a background tab
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, 60_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  return mail;
+}
+
+const LOOP_HREF = '#/home'; // supplier-loop decisions live on Home ("Supplier decisions")
+
 export function EmailsPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
+  const loopMail = useLoopMail();
   if (!list || details.size === 0) return <Loading list={list} />;
-  const rows = [...details.values()].flatMap((d) =>
-    d.drafts.map((x) => ({ d, x, send: d.recordedSends.find((s) => s.draftId === x.id) ?? null })),
+  type Row = { key: string; waiting: boolean; at: number; cells: ReactNode };
+  const rows: Row[] = [...details.values()].flatMap((d) =>
+    d.drafts.map((x) => {
+      const send = d.recordedSends.find((s) => s.draftId === x.id) ?? null;
+      return {
+        key: x.id,
+        waiting: x.state === 'draft',
+        at: when(send?.sentAt ?? send?.approvedAt),
+        cells: (
+          <>
+            <td data-label="Email">
+              <MailIcon dir="sent" state={x.state === 'draft' ? 'draft' : undefined} />{' '}
+              <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
+              <div className="muted small">{poLabel(x.poLineId)}</div>
+            </td>
+            <td data-label="To">{x.recipient}</td>
+            <td data-label="Part">{partName(d)}</td>
+            <td data-label="State">
+              <Badge tone={x.state === 'draft' ? 'neutral' : x.state === 'frozen' ? 'ok' : 'warn'}>{x.state === 'draft' ? 'Waiting for approval' : draftStateLabel(x.state)}</Badge>
+            </td>
+            <td data-label="Sent">{send ? `${sendStatusLabel(send)}${send.sentAt ? `, ${formatStampShort(send.sentAt)}` : ''}` : '-'}</td>
+            <td>
+              <a className="btn small-btn" href={caseHref(d.id)}>
+                {x.state === 'draft' ? 'Review and approve' : 'Open'}
+              </a>
+            </td>
+          </>
+        ),
+      };
+    }),
   );
-  rows.sort((a, b) => Number(b.x.state === 'draft') - Number(a.x.state === 'draft') || (b.send?.approvedAt ?? '').localeCompare(a.send?.approvedAt ?? ''));
+  for (const m of loopMail.sends) {
+    rows.push({
+      key: `loop-${m.id}`,
+      waiting: false,
+      at: when(m.sentAt),
+      cells: (
+        <>
+          <td data-label="Email">
+            <MailIcon dir="sent" /> {m.subject}
+            <div className="muted small">{m.title}</div>
+          </td>
+          <td data-label="To">{m.recipient}</td>
+          <td data-label="Part">{m.supplier ?? '-'}</td>
+          <td data-label="State">
+            <Badge tone={m.status === 'delivery_unknown' ? 'warn' : 'ok'}>{m.status === 'sent' ? 'Sent' : m.status === 'simulated' ? 'Simulated' : 'Delivery unknown'}</Badge>
+          </td>
+          <td data-label="Sent">{formatStampShort(m.sentAt)}</td>
+          <td>
+            <a className="btn small-btn" href={LOOP_HREF}>Open</a>
+          </td>
+        </>
+      ),
+    });
+  }
+  // Drafts waiting for approval first, then the newest email first.
+  rows.sort((a, b) => Number(b.waiting) - Number(a.waiting) || b.at - a.at);
   return (
     <>
-      <PageHead title="Emails" lead="Review supplier drafts before sending. Pending approvals appear first." />
+      <PageHead title="Emails" lead="Review supplier drafts before sending. Pending approvals appear first; new emails from the team mailbox appear within a minute." />
       <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
@@ -414,25 +497,8 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, x, send }) => (
-                  <tr key={x.id}>
-                    <td data-label="Email">
-                      <MailIcon dir="sent" state={x.state === 'draft' ? 'draft' : undefined} />{' '}
-                      <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
-                      <div className="muted small">{poLabel(x.poLineId)}</div>
-                    </td>
-                    <td data-label="To">{x.recipient}</td>
-                    <td data-label="Part">{partName(d)}</td>
-                    <td data-label="State">
-                      <Badge tone={x.state === 'draft' ? 'neutral' : x.state === 'frozen' ? 'ok' : 'warn'}>{x.state === 'draft' ? 'Waiting for approval' : draftStateLabel(x.state)}</Badge>
-                    </td>
-                    <td data-label="Sent">{send ? `${sendStatusLabel(send)}${send.sentAt ? `, ${formatStampShort(send.sentAt)}` : ''}` : '-'}</td>
-                    <td>
-                      <a className="btn small-btn" href={caseHref(d.id)}>
-                        {x.state === 'draft' ? 'Review and approve' : 'Open'}
-                      </a>
-                    </td>
-                  </tr>
+                {rows.map((r) => (
+                  <tr key={r.key}>{r.cells}</tr>
                 ))}
               </tbody>
             </table>
@@ -446,13 +512,66 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
 /* ---------------------------------------------------------------- Replies */
 
 export function RepliesPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
+  const loopMail = useLoopMail();
   if (!list || details.size === 0) return <Loading list={list} />;
   const open = (s: string) => s === 'ready' || s === 'needs_review';
-  const rows = [...details.values()].flatMap((d) => d.proposals.map((p) => ({ d, p })));
-  rows.sort((a, b) => Number(open(b.p.state)) - Number(open(a.p.state)) || b.p.receivedAt.localeCompare(a.p.receivedAt));
+  type Row = { key: string; open: boolean; at: number; cells: ReactNode };
+  const rows: Row[] = [...details.values()].flatMap((d) =>
+    d.proposals.map((p) => ({
+      key: p.id,
+      open: open(p.state),
+      at: when(p.receivedAt),
+      cells: (
+        <>
+          <td data-label="From">
+            <MailIcon dir="received" state="replied" /> {p.sender}
+            <div className="muted small">{proposalSourceLabel(p.source)}</div>
+          </td>
+          <td data-label="Received">{formatStampShort(p.receivedAt)}</td>
+          <td data-label="Part">{partName(d)}</td>
+          <td data-label="Reply" className="reply-quote">{p.quote ?? p.body?.slice(0, 160) ?? '-'}</td>
+          <td data-label="State">
+            <Badge tone={p.state === 'ready' ? 'ok' : p.state === 'needs_review' ? 'warn' : p.state === 'accepted' ? 'ok' : 'neutral'}>{proposalStateLabel(p.state)}</Badge>
+          </td>
+          <td>
+            <a className="btn small-btn" href={caseHref(d.id)}>
+              {open(p.state) ? 'Review' : 'Open'}
+            </a>
+          </td>
+        </>
+      ),
+    })),
+  );
+  for (const r of loopMail.replies) {
+    const pending = Boolean(r.pendingUpdateId);
+    rows.push({
+      key: `loop-${r.id}`,
+      open: pending,
+      at: when(r.receivedAt),
+      cells: (
+        <>
+          <td data-label="From">
+            <MailIcon dir="received" state="replied" /> {r.sender}
+            <div className="muted small">{r.origin === 'gmail_metadata' ? 'Gmail' : r.origin === 'user_attested' ? 'Pasted' : r.origin}</div>
+          </td>
+          <td data-label="Received">{formatStampShort(r.receivedAt)}</td>
+          <td data-label="Part">{r.title}</td>
+          <td data-label="Reply" className="reply-quote">{r.summary ?? r.body.slice(0, 160)}</td>
+          <td data-label="State">
+            <Badge tone={pending ? 'warn' : 'neutral'}>{pending ? 'Change to review' : 'Read'}</Badge>
+          </td>
+          <td>
+            <a className="btn small-btn" href={LOOP_HREF}>{pending ? 'Review' : 'Open'}</a>
+          </td>
+        </>
+      ),
+    });
+  }
+  // Replies that still need a decision first, then the newest reply first.
+  rows.sort((a, b) => Number(b.open) - Number(a.open) || b.at - a.at);
   return (
     <>
-      <PageHead title="Replies" lead="Review supplier replies and preview changes before updating the forecast." />
+      <PageHead title="Replies" lead="Review supplier replies and preview changes before updating the forecast. New replies appear within a minute." />
       <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
@@ -476,24 +595,8 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, p }) => (
-                  <tr key={p.id}>
-                    <td data-label="From">
-                      <MailIcon dir="received" state="replied" /> {p.sender}
-                      <div className="muted small">{proposalSourceLabel(p.source)}</div>
-                    </td>
-                    <td data-label="Received">{formatStampShort(p.receivedAt)}</td>
-                    <td data-label="Part">{partName(d)}</td>
-                    <td data-label="Reply" className="reply-quote">{p.quote ?? p.body?.slice(0, 160) ?? '-'}</td>
-                    <td data-label="State">
-                      <Badge tone={p.state === 'ready' ? 'ok' : p.state === 'needs_review' ? 'warn' : p.state === 'accepted' ? 'ok' : 'neutral'}>{proposalStateLabel(p.state)}</Badge>
-                    </td>
-                    <td>
-                      <a className="btn small-btn" href={caseHref(d.id)}>
-                        {open(p.state) ? 'Review' : 'Open'}
-                      </a>
-                    </td>
-                  </tr>
+                {rows.map((r) => (
+                  <tr key={r.key}>{r.cells}</tr>
                 ))}
               </tbody>
             </table>

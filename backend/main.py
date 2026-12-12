@@ -396,6 +396,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     supplier_loop.register(app, settings, guard, open_service, need)
     contacts.register(app, settings, guard, open_service, need)
 
+    from . import mail_watch
+
+    mail_watch.start(settings)  # live mode: new supplier emails and replies every minute (MAIL_WATCH=0 to stop)
+
     if FRONTEND_DIST.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
 

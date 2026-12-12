@@ -688,6 +688,50 @@ class Loop:
                 "lastReplyAt": reply["received_at"] if reply else None, "lastReplyMessageId": reply["message_id"] if reply else None,
                 "reminderDueAt": due["dueAt"] if due else None, "pendingUpdateId": pending["id"] if pending else None}
 
+    def mail_feed(self) -> dict[str, Any]:
+        """Every supplier-loop email and reply, newest first, for the Emails and Replies pages.
+
+        Times are Europe/Berlin with their offset ("…+01:00"), like the Chaser's mail, so the pages show the
+        planner's clock and still sort correctly against Chaser rows.
+        """
+        from zoneinfo import ZoneInfo
+
+        def berlin(at: str | None) -> str | None:
+            if not at:
+                return at
+            try:
+                t = datetime.fromisoformat(at.replace("Z", "+00:00"))
+            except ValueError:
+                return at
+            if t.tzinfo is None:
+                t = t.replace(tzinfo=timezone.utc)
+            return t.astimezone(ZoneInfo("Europe/Berlin")).isoformat(timespec="seconds")
+
+        titles: dict[str, dict[str, Any]] = {}
+
+        def about(cid: str) -> dict[str, Any]:
+            if cid not in titles:
+                try:
+                    c = build_case(self.conn, self.erp, cid)
+                    titles[cid] = {"title": c["title"], "supplier": c["supplier"]["name"]}
+                except Exception:  # a case the current data no longer has: still list its mail
+                    titles[cid] = {"title": cid, "supplier": None}
+            return titles[cid]
+
+        sends = [{"id": r["id"], "caseId": r["case_id"], **about(r["case_id"]), "recipient": r["recipient"],
+                  "subject": r["subject"], "status": r["status"], "approvedBy": r["approved_by"], "sentAt": berlin(r["approved_at"])}
+                 for r in self.conn.execute("SELECT * FROM loop_sends WHERE status IN ('sent', 'simulated', 'delivery_unknown') "
+                                            "ORDER BY approved_at DESC, rowid DESC")]
+        replies = []
+        for r in self.conn.execute("SELECT * FROM loop_replies ORDER BY received_at DESC, rowid DESC"):
+            pending = self.conn.execute("SELECT id FROM loop_updates WHERE case_id = ? AND state = 'proposed' LIMIT 1",
+                                        (r["case_id"],)).fetchone()
+            replies.append({"id": r["message_id"], "caseId": r["case_id"], **about(r["case_id"]), "sender": r["sender"],
+                            "subject": r["subject"], "receivedAt": berlin(r["received_at"]), "summary": r["summary"],
+                            "body": (r["body"] or "")[:400], "origin": r["origin"],
+                            "pendingUpdateId": pending["id"] if pending else None})
+        return {"sends": sends, "replies": replies}
+
     def mail_states(self) -> dict[str, Any]:
         """Mail state keyed by PO line and by shipment, for the timeline (session D)."""
         out: dict[str, dict[str, Any]] = {"poLines": {}, "shipments": {}}
@@ -1139,6 +1183,10 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
     def paste(case_id: str, body: Paste, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         return loop(svc).paste_reply(case_id, sender=body.sender, body=body.body, received_at=body.receivedAt)
+
+    @app.get("/api/loop/mail")
+    def mail_feed(svc: Any = Depends(open_service)) -> dict[str, Any]:
+        return loop(svc).mail_feed()
 
     @app.get("/api/loop/mail-state")
     def mail_state(svc: Any = Depends(open_service)) -> dict[str, Any]:
