@@ -227,22 +227,24 @@
 .tlm-ambw { color: var(--tl-amb-ink); }
 
 /* ---------------------------------------------------------------- the problem panel */
-/* A pop-up in the middle of the screen over a dimmed page (like the part page's sources): nothing behind it moves. */
-.tlm-scrim { position: fixed; inset: 0; background: rgba(10, 16, 28, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 40; }
+/* A pop-up in the middle of the screen over a dimmed, slightly blurred page (like the part page's sources):
+   nothing behind it moves. It is as tall as its content, up to 88% of the screen; each column scrolls on its own. */
+.tlm-scrim { position: fixed; inset: 0; background: rgba(8, 15, 30, 0.5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 40; }
 .tlm-scrim.on { opacity: 1; pointer-events: auto; }
 .tlm-drawer {
-  position: fixed; top: 50%; left: 50%; width: min(1080px, calc(100vw - 32px)); height: min(86dvh, 820px);
+  position: fixed; top: 50%; left: 50%; width: min(1180px, calc(100vw - 48px)); max-height: min(88dvh, 900px);
   background: var(--panel); border: 1px solid var(--rule-2); border-radius: 16px; overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28); z-index: 41; display: flex; flex-direction: column;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32); z-index: 41; display: flex; flex-direction: column;
   opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -48%) scale(0.98);
   transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
 }
 .tlm-drawer.on { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%); transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s; }
-.tlm-x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; color: var(--muted); z-index: 2; cursor: pointer; padding: 4px; border-radius: 6px; }
+.tlm-x { position: absolute; right: 14px; top: 14px; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); z-index: 3; cursor: pointer; padding: 0; border-radius: 999px; box-shadow: var(--shadow); }
 .tlm-x:hover { background: var(--sunken); color: var(--ink); }
-.tlm-dp { display: grid; grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); flex: 1; min-height: 0; }
-.tlm-card { overflow: auto; padding: 18px 20px; border-right: 1px solid var(--rule); }
-.tlm-ev { overflow: auto; padding: 40px 16px 16px; background: var(--bg); }
+/* Two columns: the problem and its action on the left, the cited source on the right. */
+.tlm-dp { display: grid; grid-template-columns: minmax(400px, 5fr) minmax(0, 7fr); flex: 1 1 auto; min-height: 0; }
+.tlm-card { overflow: auto; min-height: 0; padding: 22px 24px 24px; border-right: 1px solid var(--rule); }
+.tlm-ev { overflow: auto; min-height: 0; padding: 60px 22px 22px; background: var(--bg); }
 .tlm-who { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); padding-right: 30px; }
 .tlm-kind { font-weight: 650; padding: 1px 8px; border-radius: 10px; background: var(--warn-tint); color: var(--warn-ink); }
 .tlm-kind.red { background: var(--short-tint); color: var(--short-ink); }
@@ -315,7 +317,7 @@
   .tlm *, .tlm-drawer, .tlm-scrim, .tlm-pop { transition: none !important; animation: none !important; }
 }
 @media (max-width: 1100px) {
-  .tlm-dp { grid-template-columns: 1fr; overflow: auto; display: block; }
+  .tlm-dp { grid-template-columns: 1fr; overflow: auto; display: block; min-height: 0; }
   .tlm-card { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
   .tlm-ev { overflow: visible; }
 }

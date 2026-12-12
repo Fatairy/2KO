@@ -43,7 +43,7 @@
 .tlm-rq .tlm-rt { color: var(--ok-ink); }
 .tlm-scrim.on { background: #081f3c66; }
 .tlm-drawer .tlm-ev { background: var(--mist); }
-.tlm-drawer .tlm-x { background: var(--sunken); padding: 8px; }
+.tlm-drawer .tlm-x { background: var(--sunken); }
 
 .supply-heading, .supply-legend, .supply-legend span {
   display: flex;
@@ -105,7 +105,7 @@
   .tlm-rw-axis span { white-space: normal; font-size: 11px; }
   .tlm-rt { min-width: 0; }
   .tlm-rw-feed .tlm-rt, .sb-block { height: 20px; }
-  .tlm-drawer { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
+  .tlm-drawer { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .tlm-drawer .tlm-card { padding: 48px 14px 18px; overflow-wrap: anywhere; }
   .tlm-who, .tlm-btns { flex-wrap: wrap; padding-right: 0; }
   .tlm-by { white-space: nowrap; }
