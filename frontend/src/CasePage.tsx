@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, api, WriteCancelled, type CaseDetail, type Mode } from './api';
+import { ApiError, api, type CaseDetail, type Mode } from './api';
 import { Badge, Disclosure, NoticeBanner, SourceLink, SourcesProvider, type NoticeState, type Perform } from './components';
 import { ConflictsSection } from './conflicts';
 import { Details } from './details';
 import { describeError, errorText, formatDayShort, formatNumber, formatStampShort, partName, riskLabel } from './format';
-import { useWriter } from './operatorToken';
 import { ShipmentRails } from './rails';
 import { nextStepLine, Stepper } from './steps';
 import { riskSentence } from './story';
@@ -26,7 +25,6 @@ type ActionView = 'supplier' | 'shipment';
 type ScopedNotice = NoticeState & { scope: 'steps' | 'conflict' };
 
 export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps) {
-  const write = useWriter();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ScopedNotice | null>(null);
@@ -79,10 +77,10 @@ export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps
     wasShowingActions.current = showActions;
   }, [loaded, showActions]);
 
-  // Every write goes through the token gate. A 409 is shown and the case reloaded; it is never retried silently.
+  // A 409 is shown and the case reloaded; it is never retried silently.
   const perform: Perform = async <T,>(
     key: string,
-    action: (token: string) => Promise<T>,
+    action: () => Promise<T>,
     successText?: string | ((result: T) => string),
   ): Promise<T | undefined> => {
     const scope = key.startsWith('conflict-') ? 'conflict' : 'steps';
@@ -90,7 +88,7 @@ export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps
     setNotice(null);
     focusAfterUpdate.current = false;
     try {
-      const result = await write(action);
+      const result = await action();
       if (successText !== undefined) {
         // Where the page itself shows the outcome (a result card, a new step, the boards), the message is only announced.
         const silent = /^(create|approve|replay|preview|correct|accept|conflict|paste)-?/.test(key);
@@ -100,9 +98,7 @@ export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps
       onChanged?.();
       return result;
     } catch (err) {
-      if (err instanceof WriteCancelled) {
-        setNotice({ tone: 'error', scope, text: err.message });
-      } else if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.status === 409) {
         setNotice({ tone: 'error', scope, text: describeError(err) });
         void load();
       } else {

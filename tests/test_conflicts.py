@@ -251,7 +251,7 @@ def test_api_lists_gets_and_decides(api):
 
     url = "/api/conflicts/cnf:po_line:4500000001/1:date/decision"
     body = {"selectedClaimId": "clm:po_line:4500000001/1:date:oc", "reason": "OC is binding"}
-    assert api.post(url, json=body).status_code == 401
+    assert api.post(url, json=body).status_code == 403
     r = api.post(url, json=body, headers=AUTH)
     assert r.status_code == 200 and r.json()["status"] == "decided" and r.json()["decisions"][0]["actor"] == "Replay operator"
     assert api.post(url, json={**body, "selectedClaimId": "clm:other"}, headers=AUTH).status_code == 422

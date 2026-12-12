@@ -18,7 +18,7 @@ from backend.db import connect
 from backend.main import create_app
 from backend.service import ApiError, Service
 from tests import synthetic_acme as synth
-from tests.conftest import CARTON_ALLOC, CARTON_ID, ORIGIN, TOKEN
+from tests.conftest import CARTON_ALLOC, CARTON_ID, ORIGIN
 from tests.test_api import AUTH, approved, make_settings, new_draft
 
 

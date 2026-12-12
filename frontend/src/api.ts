@@ -324,19 +324,12 @@ export class ApiError extends Error {
   }
 }
 
-export class WriteCancelled extends Error {
-  constructor() {
-    super('No operator token was entered, so nothing was changed.');
-    this.name = 'WriteCancelled';
-  }
-}
 
 const enc = (value: string) => encodeURIComponent(value);
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, token?: string): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   let response: Response;
   try {
@@ -374,44 +367,44 @@ export const api = {
   getCase: (caseId: string) => request<CaseDetail>('GET', `/cases/${enc(caseId)}`),
   spend: () => request<SpendSummary>('GET', '/spend'),
 
-  refresh: (source: RefreshSource, token: string) =>
-    request<RefreshResponse>('POST', '/data/refresh', { source }, token),
+  refresh: (source: RefreshSource) =>
+    request<RefreshResponse>('POST', '/data/refresh', { source }),
 
-  createDraft: (caseId: string, allocationId: string, token: string) =>
-    request<Draft>('POST', `/cases/${enc(caseId)}/drafts`, { allocationId }, token),
+  createDraft: (caseId: string, allocationId: string) =>
+    request<Draft>('POST', `/cases/${enc(caseId)}/drafts`, { allocationId }),
 
-  saveDraft: (draftId: string, expectedRevision: number, subject: string, body: string, token: string) =>
-    request<Draft>('PATCH', `/drafts/${enc(draftId)}`, { expectedRevision, subject, body }, token),
+  saveDraft: (draftId: string, expectedRevision: number, subject: string, body: string) =>
+    request<Draft>('PATCH', `/drafts/${enc(draftId)}`, { expectedRevision, subject, body }),
 
-  rejectDraft: (draftId: string, expectedRevision: number, reason: string, token: string) =>
-    request<Draft>('POST', `/drafts/${enc(draftId)}/reject`, { expectedRevision, reason }, token),
+  rejectDraft: (draftId: string, expectedRevision: number, reason: string) =>
+    request<Draft>('POST', `/drafts/${enc(draftId)}/reject`, { expectedRevision, reason }),
 
-  approveDraft: (draftId: string, expectedRevision: number, token: string) =>
-    request<ApproveResponse>('POST', `/drafts/${enc(draftId)}/approve-send`, { expectedRevision }, token),
+  approveDraft: (draftId: string, expectedRevision: number) =>
+    request<ApproveResponse>('POST', `/drafts/${enc(draftId)}/approve-send`, { expectedRevision }),
 
-  reconcileSend: (sendId: string, token: string) =>
-    request<RecordedSend>('POST', `/sends/${enc(sendId)}/reconcile`, undefined, token),
+  reconcileSend: (sendId: string) =>
+    request<RecordedSend>('POST', `/sends/${enc(sendId)}/reconcile`),
 
-  syncReplies: (caseId: string, sendId: string, token: string) =>
-    request<{ proposals: Proposal[] }>('POST', `/cases/${enc(caseId)}/replies/sync`, { sendId }, token),
+  syncReplies: (caseId: string, sendId: string) =>
+    request<{ proposals: Proposal[] }>('POST', `/cases/${enc(caseId)}/replies/sync`, { sendId }),
 
-  pasteReply: (caseId: string, body: PasteReplyBody, token: string) =>
-    request<Proposal>('POST', `/cases/${enc(caseId)}/replies`, body, token),
+  pasteReply: (caseId: string, body: PasteReplyBody) =>
+    request<Proposal>('POST', `/cases/${enc(caseId)}/replies`, body),
 
-  replayReply: (caseId: string, sendId: string, scenario: ReplayScenario, token: string) =>
-    request<Proposal>('POST', `/cases/${enc(caseId)}/replay-reply`, { sendId, scenario }, token),
+  replayReply: (caseId: string, sendId: string, scenario: ReplayScenario) =>
+    request<Proposal>('POST', `/cases/${enc(caseId)}/replay-reply`, { sendId, scenario }),
 
-  previewReview: (caseId: string, body: PreviewRequest, token: string) =>
-    request<PreviewResponse>('POST', `/cases/${enc(caseId)}/reviews/preview`, body, token),
+  previewReview: (caseId: string, body: PreviewRequest) =>
+    request<PreviewResponse>('POST', `/cases/${enc(caseId)}/reviews/preview`, body),
 
-  submitReview: (caseId: string, body: ReviewRequest, token: string) =>
-    request<ReviewResponse>('POST', `/cases/${enc(caseId)}/reviews`, body, token),
+  submitReview: (caseId: string, body: ReviewRequest) =>
+    request<ReviewResponse>('POST', `/cases/${enc(caseId)}/reviews`, body),
 
   claimConflicts: (status?: string) =>
     request<{ conflicts: ClaimConflict[] }>('GET', `/conflicts${status ? `?status=${enc(status)}` : ''}`),
   claimConflict: (id: string) => request<ClaimConflictDetail>('GET', `/conflicts/${enc(id)}`),
-  decideClaimConflict: (id: string, body: { selectedClaimId: string; reason: string; expectedStatus?: string }, token: string) =>
-    request<ClaimConflictDetail>('POST', `/conflicts/${enc(id)}/decision`, body, token),
+  decideClaimConflict: (id: string, body: { selectedClaimId: string; reason: string; expectedStatus?: string }) =>
+    request<ClaimConflictDetail>('POST', `/conflicts/${enc(id)}/decision`, body),
 };
 
 // ---------------------------------------------------------------- pumps and supply (checkpoint D, read-only)

@@ -15,10 +15,10 @@ from backend import supplier_loop as sl
 from backend.db import connect
 from backend.mail import ReplyMessage, SendResult, strip_quoted
 from backend.main import create_app
-from tests.conftest import ORIGIN, TOKEN
+from tests.conftest import ORIGIN
 from tests.test_api import make_settings
 
-AUTH = {"Authorization": f"Bearer {TOKEN}", "Origin": ORIGIN}
+AUTH = {"Origin": ORIGIN}
 PO = "4500318980/1"
 CASE = f"po_date:{PO}"
 SHP = "SHP-T-001"
@@ -260,12 +260,12 @@ def test_accept_refuses_a_stale_proposal(tmp_path, data):
     assert loop.decide(first["id"], "reject", "stale")["updates"][0]["state"] == "rejected"
 
 
-def test_routes_need_the_operator_token_and_run_the_loop(tmp_path, data):
+def test_routes_need_the_origin_and_run_the_loop(tmp_path, data):
     app = create_app(make_settings(tmp_path, data, mode="replay"))
     app.state.loop_model = stub_model()
     client = TestClient(app)
     assert client.get("/api/loop/cases").json()["cases"][0]["id"] == CASE
-    assert client.post(f"/api/loop/cases/{CASE}/options").status_code == 401
+    assert client.post(f"/api/loop/cases/{CASE}/options").status_code == 403
     case = client.post(f"/api/loop/cases/{CASE}/options", headers=AUTH).json()
     case = client.post(f"/api/loop/cases/{CASE}/choose", json={"optionsId": case["options"]["id"], "key": "ask"}, headers=AUTH).json()
     d = case["drafts"][0]

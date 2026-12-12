@@ -66,7 +66,7 @@ def main() -> int:
     ledger_path = ROOT / ".local" / "spend-ledger.sqlite"
     conn = connect(ledger_path)
     settings = Settings(mode="live", db_path=str(ledger_path), data_dir=None, plan_file="", plant="", plan_start="",
-                        plan_end="", workweek=[0], operator_name="", operator_token="", origins=[],
+                        plan_end="", workweek=[0], operator_name="", origins=[],
                         openai_api_key=key, openai_model=model)
     results = []
 

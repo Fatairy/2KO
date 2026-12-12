@@ -20,7 +20,7 @@ export const ROLES: Record<Role, { name: string; job: string }> = {
 
 const ROLE_KEY = '2ko.role';
 
-/** The chosen role is a display preference, kept in this browser. It grants nothing: writes still need the operator token. */
+/** The chosen role is a display preference, kept in this browser. It grants nothing. */
 export function useRole(): [Role, (r: Role) => void] {
   const read = (): Role => {
     try {
@@ -604,7 +604,7 @@ export function SettingsPage({ role, setRole }: { role: Role; setRole: (r: Role)
           ))}
         </fieldset>
         <div className="role-footer">
-          <p className="muted small">This browser saves your role, never your operator token.</p>
+          <p className="muted small">This browser saves your role.</p>
           <a className="btn primary" href="#/home">View Home</a>
         </div>
       </section>

@@ -4,7 +4,6 @@ import { api, ApiError, type CaseList, type ClaimConflict, type ConflictSide, ty
 import { Disclosure, SourceLink, SourcesProvider, domId } from './components';
 import { SourceIcon } from './evidence/icons';
 import { claimStatusLabel, describeError, formatDay, formatStampShort } from './format';
-import { useWriter } from './operatorToken';
 
 /*
  * Felix's conflict card over claims (checkpoint C). Karim: no bloat. On screen: the two values, their
@@ -120,7 +119,6 @@ interface CardProps {
 }
 
 export function ClaimConflictCard({ conflict, askHref, focus = false }: CardProps) {
-  const write = useWriter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -141,12 +139,9 @@ export function ClaimConflictCard({ conflict, askHref, focus = false }: CardProp
     setError(null);
     try {
       const typed = reason.trim();
-      const next = await write((t) =>
-        api.decideClaimConflict(
-          conflict.id,
-          { selectedClaimId: side.claimId, reason: typed || `Use the ${side.label} value: ${showValue(side)}`, expectedStatus: conflict.status },
-          t,
-        ),
+      const next = await api.decideClaimConflict(
+        conflict.id,
+        { selectedClaimId: side.claimId, reason: typed || `Use the ${side.label} value: ${showValue(side)}`, expectedStatus: conflict.status },
       );
       put(next);
       setReason('');

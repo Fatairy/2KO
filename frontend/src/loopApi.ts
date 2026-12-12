@@ -148,10 +148,9 @@ export interface LoopCaseSummary {
   updated: boolean;
 }
 
-async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, token?: string): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers['Authorization'] = `Bearer ${token}`;
   let res: Response;
   try {
     res = await fetch(`/api/loop${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
@@ -168,16 +167,16 @@ const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
 export const loopApi = {
   list: () => call<{ cases: LoopCaseSummary[]; mode: string }>('GET', '/cases'),
   get: (id: string) => call<LoopCase>('GET', c(id)),
-  options: (id: string, t: string) => call<LoopCase>('POST', `${c(id)}/options`, undefined, t),
-  choose: (id: string, optionsId: string, key: string, t: string) => call<LoopCase>('POST', `${c(id)}/choose`, { optionsId, key }, t),
-  editDraft: (draftId: string, expectedRevision: number, subject: string, body: string, t: string) =>
-    call<LoopCase>('PATCH', `/drafts/${draftId}`, { expectedRevision, subject, body }, t),
-  approveSend: (draftId: string, expectedRevision: number, t: string) =>
-    call<LoopCase>('POST', `/drafts/${draftId}/approve-send`, { expectedRevision }, t),
-  sync: (id: string, t: string) => call<LoopCase>('POST', `${c(id)}/replies/sync`, undefined, t),
-  paste: (id: string, sender: string, body: string, t: string) => call<LoopCase>('POST', `${c(id)}/replies`, { sender, body }, t),
+  options: (id: string) => call<LoopCase>('POST', `${c(id)}/options`),
+  choose: (id: string, optionsId: string, key: string) => call<LoopCase>('POST', `${c(id)}/choose`, { optionsId, key }),
+  editDraft: (draftId: string, expectedRevision: number, subject: string, body: string) =>
+    call<LoopCase>('PATCH', `/drafts/${draftId}`, { expectedRevision, subject, body }),
+  approveSend: (draftId: string, expectedRevision: number) =>
+    call<LoopCase>('POST', `/drafts/${draftId}/approve-send`, { expectedRevision }),
+  sync: (id: string) => call<LoopCase>('POST', `${c(id)}/replies/sync`),
+  paste: (id: string, sender: string, body: string) => call<LoopCase>('POST', `${c(id)}/replies`, { sender, body }),
   mailState: () => call<{ poLines: Record<string, MailStateInfo>; shipments: Record<string, MailStateInfo> }>('GET', '/mail-state'),
-  tick: (t: string) => call<{ read: string[]; reminders: string[] }>('POST', '/tick', undefined, t),
-  decide: (updateId: string, decision: 'accept' | 'reject', reason: string, t: string) =>
-    call<LoopCase>('POST', `/updates/${updateId}/decide`, { decision, reason }, t),
+  tick: () => call<{ read: string[]; reminders: string[] }>('POST', '/tick'),
+  decide: (updateId: string, decision: 'accept' | 'reject', reason: string) =>
+    call<LoopCase>('POST', `/updates/${updateId}/decide`, { decision, reason }),
 };

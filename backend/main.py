@@ -2,18 +2,15 @@
 
 Modes
 - fixture: read-only responses from contracts/ (no credentials, no database writes).
-- replay:  labelled simulation with a random startup token; sends and replies are simulated.
-- live:    one named operator; Gmail and portal adapters are used when configured.
+- replay:  labelled simulation; sends and replies are simulated.
+- live:    one named operator (audit actor); Gmail and portal adapters are used when configured.
 """
 
 from __future__ import annotations
 
-import hmac
 import json
 import os
-import secrets
 import sqlite3
-import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -56,14 +53,9 @@ def settings_from_env() -> Settings:
         raise SystemExit(f"APP_MODE must be fixture, live or replay (got {mode!r})")
     origins = [o.strip() for o in os.environ.get("APP_ORIGIN", "http://127.0.0.1:8000,http://127.0.0.1:5173").split(",") if o.strip()]
     if mode == "replay":
-        token = secrets.token_urlsafe(24)
-        print(f"[2KO] replay write token (enter it in the app): {token}", file=sys.stderr, flush=True)
-        operator, operator_token = "Replay operator", token
+        operator = "Replay operator"
     else:
-        operator = os.environ.get("APP_OPERATOR_NAME", "")
-        operator_token = os.environ.get("APP_OPERATOR_TOKEN", "")
-        if mode == "live" and (not operator or len(operator_token) < 24):
-            raise SystemExit("live mode needs APP_OPERATOR_NAME and a random APP_OPERATOR_TOKEN of at least 24 characters")
+        operator = os.environ.get("APP_OPERATOR_NAME", "") or "Local operator"
     data_dir = os.environ.get("ACME_DATA_DIR")
     return Settings(
         mode=mode,
@@ -75,7 +67,6 @@ def settings_from_env() -> Settings:
         plan_end=os.environ.get("ACME_PLAN_END", "2026-12-18"),
         workweek=[0, 1, 2, 3, 4],
         operator_name=operator,
-        operator_token=operator_token,
         origins=origins,
         openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
         openai_model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
@@ -236,12 +227,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(status_code=422, content={"code": "invalid_request", "message": str(exc.errors()[0]["msg"])})
 
     def guard(request: Request) -> None:
-        """Every mutating route: bearer token first, then the configured origin, before any write."""
+        """Every mutating route: no login, but fixture mode stays read-only and the origin must be allowed."""
         if settings.mode == "fixture":
             raise ApiError(403, "fixture_read_only", "fixture mode is read-only")
-        auth = request.headers.get("authorization", "")
-        if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], settings.operator_token):
-            raise ApiError(401, "unauthenticated", "a valid operator token is required")
         if request.headers.get("origin") not in settings.origins:
             raise ApiError(403, "origin_rejected", "request origin is not allowed")
 

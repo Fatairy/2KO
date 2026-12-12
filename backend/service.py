@@ -47,7 +47,6 @@ class Settings:
     plan_end: str
     workweek: list[int]
     operator_name: str
-    operator_token: str
     origins: list[str]
     openai_api_key: str | None
     openai_model: str

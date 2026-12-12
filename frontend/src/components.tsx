@@ -6,10 +6,10 @@ import { SourceIcon, sourceKindOf, type SourceKind } from './evidence/icons';
 import { prefetchSource } from './evidence/registry';
 import { formatStampShort } from './format';
 
-/** Runs a write through the operator-token gate, keeps busy and notice state in the page. */
+/** Runs a write, keeps busy and notice state in the page. */
 export type Perform = <T>(
   key: string,
-  action: (token: string) => Promise<T>,
+  action: () => Promise<T>,
   successText?: string | ((result: T) => string),
 ) => Promise<T | undefined>;
 

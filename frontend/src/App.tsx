@@ -6,7 +6,6 @@ import { ShipmentsPage } from './ShipmentsPage';
 import { PumpsPage } from './PumpsPage';
 import { TimelinePage } from './timeline/TimelinePage';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
-import { TokenProvider } from './operatorToken';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
 const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
@@ -30,11 +29,7 @@ function parseRoute(hash: string): Route {
 }
 
 export function App() {
-  return (
-    <TokenProvider>
-      <Shell />
-    </TokenProvider>
-  );
+  return <Shell />;
 }
 
 const TITLES: Record<Page, string> = {

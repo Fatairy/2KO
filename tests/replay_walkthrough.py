@@ -25,14 +25,13 @@ DB = ROOT / ".local" / "walkthrough.sqlite"
 ORIGIN = "http://127.0.0.1:8000"
 CARTON = "PLT-HAM:CMP-ECP-009:2026-W51"
 ROTOR = "PLT-HAM:CMP-ECP-004:2026-W51"
-TOKEN = "walkthrough-token-" + "w" * 24
 
 
 def settings() -> Settings:
     return Settings(
         mode="replay", db_path=str(DB), data_dir=str(DATA), plan_file="acme/context/weekly_plan_2026-W51.xlsx",
         plant="PLT-HAM", plan_start="2026-12-14", plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4],
-        operator_name="Replay operator", operator_token=TOKEN, origins=[ORIGIN], openai_api_key=None,
+        operator_name="Replay operator", origins=[ORIGIN], openai_api_key=None,
         openai_model="gpt-6-luna",
     )
 
@@ -48,7 +47,7 @@ def main() -> None:
         raise SystemExit("authorized snapshot not present at ./acme-data")
     for path in (DB, DB.with_suffix(".sqlite-wal"), DB.with_suffix(".sqlite-shm")):
         path.unlink(missing_ok=True)
-    auth = {"Authorization": f"Bearer {TOKEN}", "Origin": ORIGIN}
+    auth = {"Origin": ORIGIN}
     client = TestClient(create_app(settings()))
 
     print("1. Import the local snapshot")

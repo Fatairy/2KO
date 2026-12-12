@@ -48,7 +48,7 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
     const chosen = claims.find((c) => c.id === selected);
     const r = await perform(
       `conflict-${conflict.id}`,
-      (t) =>
+      () =>
         api.submitReview(
           detail.id,
           {
@@ -59,7 +59,6 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
             targetId: conflict.id,
             selectedClaimId: selected,
           },
-          t,
         ),
       `You chose the ${chosen ? claimSourceLabel(chosen.source) : 'status'}. This does not change the forecast.`,
     );

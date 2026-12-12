@@ -13,16 +13,16 @@ from backend.db import ConfigMismatch, connect  # noqa: F401  (ConfigMismatch: c
 from backend.main import create_app
 from backend.service import Settings
 from tests import synthetic_acme as synth
-from tests.conftest import CARTON_ALLOC, CARTON_ID, ORIGIN, ROTOR_ID, TOKEN
+from tests.conftest import CARTON_ALLOC, CARTON_ID, ORIGIN, ROTOR_ID
 
-AUTH = {"Authorization": f"Bearer {TOKEN}", "Origin": ORIGIN}
+AUTH = {"Origin": ORIGIN}
 
 
 def make_settings(tmp_path: Path, data_dir: Path, mode: str = "replay", db: str = "app.sqlite") -> Settings:
     return Settings(
         mode=mode, db_path=str(tmp_path / db), data_dir=str(data_dir), plan_file=synth.PLAN_FILE,
         plant=synth.PLANT, plan_start="2026-12-14", plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4],
-        operator_name="Replay operator" if mode == "replay" else "Test Operator", operator_token=TOKEN,
+        operator_name="Replay operator" if mode == "replay" else "Test Operator",
         origins=[ORIGIN], openai_api_key=None, openai_model="gpt-6-luna",
     )
 
@@ -64,12 +64,12 @@ def split_rows():
 # ---------------------------------------------------------------- guard and modes
 
 
-def test_writes_need_a_bearer_token_and_the_configured_origin(refreshed):
+def test_writes_need_no_token_but_the_configured_origin(refreshed):
     body = {"allocationId": CARTON_ALLOC}
     url = f"/api/cases/{CARTON_ID}/drafts"
-    assert refreshed.post(url, json=body).status_code == 401
-    assert refreshed.post(url, json=body, headers={"Authorization": "Bearer wrong", "Origin": ORIGIN}).status_code == 401
-    assert refreshed.post(url, json=body, headers={"Authorization": f"Bearer {TOKEN}", "Origin": "https://evil.example"}).status_code == 403
+    assert refreshed.post(url, json=body).status_code == 403
+    assert refreshed.post(url, json=body, headers={"Origin": "https://evil.example"}).status_code == 403
+    assert refreshed.post(url, json=body, headers={"Origin": ORIGIN}).status_code == 200
 
 
 def test_client_supplied_actor_fields_are_rejected(refreshed):
@@ -83,7 +83,7 @@ def test_fixture_mode_is_read_only_and_serves_contracts(tmp_path, data_dir):
     assert listing.status_code == 200 and listing.json()["mode"] == "fixture"
     detail = client.get("/api/cases/PLT-SYN:CMP-SYN-009:2026-W51?variant=baseline")
     assert detail.status_code == 200 and detail.json()["risk"] == "conditional"
-    assert client.post("/api/data/refresh", json={"source": "local"}).status_code in (401, 403)
+    assert client.post("/api/data/refresh", json={"source": "local"}).status_code == 403
 
 
 def test_replay_refuses_portal_refresh(refreshed):

@@ -24,7 +24,6 @@ CAPTURED = "2026-12-12T00:00:00"
 CARTON_ID = f"{synth.PLANT}:{synth.CARTON}:2026-W51"
 ROTOR_ID = f"{synth.PLANT}:{synth.ROTOR}:2026-W51"
 CARTON_ALLOC = f"{synth.PO_CARTON}/1@SHP-S-287"
-TOKEN = "test-operator-token-" + "t" * 20
 ORIGIN = "http://127.0.0.1:8000"
 
 

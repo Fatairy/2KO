@@ -34,7 +34,7 @@ export function AskStep({ detail, busy, perform, reload, current, onReview }: St
   const createDraft = async (allocation: AllocationSummary) => {
     const draft = await perform(
       `create-${allocation.id}`,
-      (token) => api.createDraft(detail.id, allocation.id, token),
+      () => api.createDraft(detail.id, allocation.id),
       (created: Draft) => `Draft ${created.chaseReference} is ready for ${poLabel(allocation.poLineId)}. Review it in step 2.`,
     );
     if (draft) await reload();
@@ -165,14 +165,14 @@ function DraftCard({
   const idBase = domId('draft', draft.id);
 
   const save = async () => {
-    const r = await perform(`save-${draft.id}`, (t) => api.saveDraft(draft.id, draft.revision, subject, body, t), 'Edit saved. Approve and send when the email is right.');
+    const r = await perform(`save-${draft.id}`, () => api.saveDraft(draft.id, draft.revision, subject, body), 'Edit saved. Approve and send when the email is right.');
     if (r) await reload();
   };
 
   const approve = async () => {
     const r = await perform(
       `approve-${draft.id}`,
-      (t) => api.approveDraft(draft.id, draft.revision, t),
+      () => api.approveDraft(draft.id, draft.revision),
       (result) =>
         isSimulatedSend(result.send)
           ? 'Approved. Demo mode: the send was simulated and no email left the app. Choose a demo reply in step 3.'
@@ -182,7 +182,7 @@ function DraftCard({
   };
 
   const reject = async () => {
-    const r = await perform(`reject-${draft.id}`, (t) => api.rejectDraft(draft.id, draft.revision, reason.trim(), t), 'Draft rejected. Nothing was sent.');
+    const r = await perform(`reject-${draft.id}`, () => api.rejectDraft(draft.id, draft.revision, reason.trim()), 'Draft rejected. Nothing was sent.');
     if (r) {
       setRejecting(false);
       setReason('');
@@ -271,7 +271,7 @@ function DraftCard({
 function SendBlock({ send, busy, perform, reload }: { send: RecordedSend; busy: string | null; perform: Perform; reload: () => Promise<void> }) {
   const simulated = isSimulatedSend(send);
   const check = async () => {
-    const r = await perform(`reconcile-${send.id}`, (t) => api.reconcileSend(send.id, t), (result) => `Delivery check: ${sendStatusLabel(result)}.`);
+    const r = await perform(`reconcile-${send.id}`, () => api.reconcileSend(send.id), (result) => `Delivery check: ${sendStatusLabel(result)}.`);
     if (r) await reload();
   };
   return (

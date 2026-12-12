@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { api, ApiError, WriteCancelled, type CaseDetail, type CaseList, type CaseSummary, type Mode, type RefreshSource } from './api';
+import { api, ApiError, type CaseDetail, type CaseList, type CaseSummary, type Mode, type RefreshSource } from './api';
 import { CasePage } from './CasePage';
 import { NoticeBanner, type NoticeState } from './components';
 import { describeError, formatDayShort, formatNumber, formatStampShort, partName } from './format';
-import { useWriter } from './operatorToken';
 
 interface LineBoardProps {
   list: CaseList | null;
@@ -40,7 +39,6 @@ function queueRow(summary: CaseSummary, detail: CaseDetail | null) {
 
 /** Reload buttons and their outcome, shared by the queue header. */
 function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
-  const write = useWriter();
   const [busy, setBusy] = useState<RefreshSource | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const refresh = async (source: RefreshSource) => {
@@ -48,7 +46,7 @@ function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
     setNotice(null);
     const hadSnapshot = list?.snapshotId != null;
     try {
-      const result = await write((token) => api.refresh(source, token));
+      const result = await api.refresh(source);
       const outcome = result.lastRefresh?.result;
       if (outcome === 'updated') {
         const count = result.changedCaseIds.length;
@@ -61,8 +59,7 @@ function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
       }
       await onListChanged();
     } catch (err) {
-      if (err instanceof WriteCancelled) setNotice({ tone: 'error', text: err.message });
-      else if (err instanceof ApiError && err.status === 409) setNotice({ tone: 'error', text: `${err.message}. A reload is already running. Wait for it to finish, then try again.` });
+      if (err instanceof ApiError && err.status === 409) setNotice({ tone: 'error', text: `${err.message}. A reload is already running. Wait for it to finish, then try again.` });
       else setNotice({ tone: 'error', text: describeError(err) });
     } finally {
       setBusy(null);

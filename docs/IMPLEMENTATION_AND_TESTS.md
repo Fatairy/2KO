@@ -241,9 +241,9 @@ Walkthrough for the evaluator (replay):
 APP_MODE=replay APP_DB_PATH=.local/replay.sqlite ACME_DATA_DIR=./acme-data \
   .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
-The server prints a random write token to stderr; paste it when the app asks. Then press **Reload local files** and open `PLT-HAM:CMP-ECP-009:2026-W51`.
+Press **Reload local files** and open `PLT-HAM:CMP-ECP-009:2026-W51`.
 
-Environment variable names (values are never written to the repo): `APP_MODE`, `APP_DB_PATH`, `APP_ORIGIN`, `APP_OPERATOR_NAME`, `APP_OPERATOR_TOKEN`, `ACME_DATA_DIR`, `ACME_PLAN_FILE`, `ACME_PLANT_ID`, `ACME_PLAN_START`, `ACME_PLAN_END`, `ACME_API_KEY`, `ACME_PORTAL_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_PRICE_INPUT_PER_MTOK_USD`, `OPENAI_PRICE_OUTPUT_PER_MTOK_USD`, `OPENAI_REAL_FIELDS_PERMITTED`, `GMAIL_ACCOUNT_ID`, `GMAIL_TOKEN_FILE`.
+Environment variable names (values are never written to the repo): `APP_MODE`, `APP_DB_PATH`, `APP_ORIGIN`, `APP_OPERATOR_NAME`, `ACME_DATA_DIR`, `ACME_PLAN_FILE`, `ACME_PLANT_ID`, `ACME_PLAN_START`, `ACME_PLAN_END`, `ACME_API_KEY`, `ACME_PORTAL_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_PRICE_INPUT_PER_MTOK_USD`, `OPENAI_PRICE_OUTPUT_PER_MTOK_USD`, `OPENAI_REAL_FIELDS_PERMITTED`, `GMAIL_ACCOUNT_ID`, `GMAIL_TOKEN_FILE`.
 
 SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mode and planning settings. Reopening it with the same settings restores all state. Opening it in another mode is refused before any write.
 

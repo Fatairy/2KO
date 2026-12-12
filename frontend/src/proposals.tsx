@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, api, type CaseDetail, type Evidence, type Forecast, type Mode, type Proposal, type ProposalAllocation, type RecordedSend, type ReplayScenario, type ReviewResponse } from './api';
 import { Badge, Disclosure, Field, SourceLink, TableScroll, domId, type Perform } from './components';
-import { useHeldToken } from './operatorToken';
 import { lateQuantity } from './story';
 import {
   dayStateWords,
@@ -132,7 +131,7 @@ function DemoReplyPicker({ send, scenarios, caseId, busy, perform, reload, focus
   const simulate = async () => {
     const r = await perform(
       `replay-${send.id}`,
-      (t) => api.replayReply(caseId, send.id, scenario, t),
+      () => api.replayReply(caseId, send.id, scenario),
       'Simulated reply created. Review it in step 4.',
     );
     if (r) await reload();
@@ -168,7 +167,6 @@ export const AUTO_CHECK_MS = 2 * 60 * 1000;
 const STOP_CODES = new Set(['mailbox_unavailable', 'mailbox_mismatch', 'send_not_confirmed', 'live_only', 'case_retired']);
 
 type AutoState =
-  | { kind: 'waiting_token' }
   | { kind: 'idle'; lastAt: Date | null; nextAt: Date; note: string | null }
   | { kind: 'checking' }
   | { kind: 'stopped'; reason: string };
@@ -182,7 +180,7 @@ function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps)
     if (!send) return;
     const r = await perform(
       'gmail-sync',
-      (t) => api.syncReplies(detail.id, send.id, t),
+      () => api.syncReplies(detail.id, send.id),
       (result) => `Checked the mailbox. ${result.proposals.length} reply proposal${result.proposals.length === 1 ? '' : 's'} found.`,
     );
     if (r) await reload();
@@ -207,7 +205,6 @@ function AutoCheckLine({ state, found, onResume }: { state: AutoState; found: st
   return (
     <>
       <p className="muted small">
-        {state.kind === 'waiting_token' && 'Automatic check every 2 minutes starts once the operator token is entered (it is asked for when you send or check).'}
         {state.kind === 'checking' && 'Checking the mailbox…'}
         {state.kind === 'idle' &&
           `Automatic check every 2 minutes while this page is open. ${state.lastAt ? `Last checked ${clock(state.lastAt)}. ` : ''}Next check around ${clock(state.nextAt)}.${state.note ? ` ${state.note}` : ''}`}
@@ -230,12 +227,10 @@ function AutoCheckLine({ state, found, onResume }: { state: AutoState; found: st
 
 /**
  * Checks Gmail for replies every AUTO_CHECK_MS while the case page is open and visible.
- * Uses only a token that was already entered (never prompts), skips a round while another action
- * runs, and stops on errors that only a person can fix.
+ * Skips a round while another action runs, and stops on errors that only a person can fix.
  */
 function useAutoReplyCheck(detail: CaseDetail, send: RecordedSend | undefined, busy: string | null, reload: () => Promise<void>) {
-  const heldToken = useHeldToken();
-  const [state, setState] = useState<AutoState>({ kind: 'waiting_token' });
+  const [state, setState] = useState<AutoState>(() => ({ kind: 'idle', lastAt: null, nextAt: new Date(Date.now() + 1_000), note: null }));
   const [found, setFound] = useState<string | null>(null);
   const [runId, setRunId] = useState(0);
   const busyRef = useRef(busy);
@@ -257,22 +252,21 @@ function useAutoReplyCheck(detail: CaseDetail, send: RecordedSend | undefined, b
     const schedule = (delay: number, note: string | null = null) => {
       if (cancelled) return;
       const nextAt = new Date(Date.now() + delay);
-      setState(heldToken() ? { kind: 'idle', lastAt, nextAt, note } : { kind: 'waiting_token' });
+      setState({ kind: 'idle', lastAt, nextAt, note });
       timer = window.setTimeout(() => void tick(), delay);
     };
 
     const tick = async () => {
       if (cancelled || running) return;
-      const token = heldToken();
-      // Wait for the token, a visible page and no other action, then try again shortly.
-      if (!token || document.visibilityState !== 'visible' || busyRef.current !== null) {
-        schedule(token ? 15_000 : 5_000);
+      // Wait for a visible page and no other action, then try again shortly.
+      if (document.visibilityState !== 'visible' || busyRef.current !== null) {
+        schedule(15_000);
         return;
       }
       running = true;
       setState({ kind: 'checking' });
       try {
-        const result = await api.syncReplies(caseId, sendId, token);
+        const result = await api.syncReplies(caseId, sendId);
         lastAt = new Date();
         const fresh = result.proposals.filter((p) => !knownRef.current.has(p.id));
         if (fresh.length > 0) {
@@ -284,8 +278,8 @@ function useAutoReplyCheck(detail: CaseDetail, send: RecordedSend | undefined, b
         if (cancelled) return;
         if (err instanceof ApiError && err.code === 'sync_in_progress') {
           schedule(AUTO_CHECK_MS);
-        } else if (err instanceof ApiError && (err.status === 401 || STOP_CODES.has(err.code))) {
-          setState({ kind: 'stopped', reason: err.status === 401 ? 'the operator token was rejected. Check manually to enter it again.' : err.message });
+        } else if (err instanceof ApiError && STOP_CODES.has(err.code)) {
+          setState({ kind: 'stopped', reason: err.message });
         } else {
           lastAt = new Date();
           schedule(AUTO_CHECK_MS, `The last check failed (${err instanceof Error ? err.message : 'unknown error'}); it will try again.`);
@@ -303,13 +297,13 @@ function useAutoReplyCheck(detail: CaseDetail, send: RecordedSend | undefined, b
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-    schedule(heldToken() ? 1_000 : 5_000);
+    schedule(1_000);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [caseId, sendId, heldToken, runId]);
+  }, [caseId, sendId, runId]);
 
   return { state, found, resume: () => setRunId((n) => n + 1) };
 }
@@ -328,7 +322,7 @@ function PasteReplyForm({ detail, busy, perform, reload }: ReplyProps) {
     const receivedAt = when.length === 16 ? `${when}:00` : when;
     const r = await perform(
       'paste-reply',
-      (t) =>
+      () =>
         api.pasteReply(
           detail.id,
           {
@@ -338,7 +332,6 @@ function PasteReplyForm({ detail, busy, perform, reload }: ReplyProps) {
             body: text,
             pastedMessageReference: reference.trim() || null,
           },
-          t,
         ),
       'Reply recorded. Review it in step 4. Nothing changes the forecast until you accept it.',
     );
@@ -516,7 +509,7 @@ function CorrectionForm({
     const rows: ProposalAllocation[] = [{ date, time: time || null, quantity: qty }];
     const r = await perform(
       `correct-${proposal.id}`,
-      (t) =>
+      () =>
         api.previewReview(
           detail.id,
           {
@@ -536,7 +529,6 @@ function CorrectionForm({
               associationReason: association.trim(),
             },
           },
-          t,
         ),
       'Correction previewed. The forecast is unchanged.',
     );
@@ -634,11 +626,10 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
     if (!previewable || !rows) return;
     const r = await perform(
       `preview-${proposal.id}`,
-      (t) =>
+      () =>
         api.previewReview(
           detail.id,
           { expectedRevision: detail.revision, proposalId: proposal.id, allocations: rows, evidenceIds: proposal.evidenceIds, manualCorrection: null },
-          t,
         ),
       'Preview ready. The forecast is unchanged.',
     );
@@ -651,17 +642,16 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
   const decide = async (decision: 'accept' | 'reject') => {
     const r = await perform<ReviewResponse>(
       `${decision}-${proposal.id}`,
-      (t) => {
+      () => {
         if (decision === 'accept') {
           if (!hasPreview || !proposal.previewId || !rows) throw new Error('Preview the reply before accepting it.');
           const allocations = rows.map((a) => ({ date: a.date, time: a.time, quantity: a.quantity }));
           return api.submitReview(
             detail.id,
             { expectedRevision: detail.revision, reason: reason.trim(), targetType: 'proposal', decision: 'accept', targetId: proposal.id, previewId: proposal.previewId, allocations },
-            t,
           );
         }
-        return api.submitReview(detail.id, { expectedRevision: detail.revision, reason: reason.trim(), targetType: 'proposal', decision: 'reject', targetId: proposal.id }, t);
+        return api.submitReview(detail.id, { expectedRevision: detail.revision, reason: reason.trim(), targetType: 'proposal', decision: 'reject', targetId: proposal.id });
       },
       (result) => {
         if (decision === 'reject') return 'Reply rejected. The forecast is unchanged.';

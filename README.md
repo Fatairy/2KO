@@ -29,7 +29,7 @@ npm --prefix frontend run build      # writes frontend/dist, served by the backe
 cp .env.example .env                 # then fill in values locally; never commit .env
 ```
 
-Replay with the authorized local snapshot (no credentials needed). The backend prints a random write token at startup; paste it into the app when it asks:
+Replay with the authorized local snapshot (no credentials needed):
 
 ```bash
 APP_MODE=replay APP_DB_PATH=.local/replay.sqlite ACME_DATA_DIR=./acme-data \

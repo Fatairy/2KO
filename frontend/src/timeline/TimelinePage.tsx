@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import './timelineMain.css';
 import {
   ApiError,
-  WriteCancelled,
   pumpsApi,
   type AllocationDecision,
   type ClaimConflict,
@@ -17,7 +16,6 @@ import { EvidencePage, MailIcon, SourcesProvider, useSources, type MailState } f
 import { EvidenceViewer } from '../evidence/EvidenceViewer';
 import { describeError } from '../format';
 import { loopApi, type LoopCase, type LoopCaseSummary, type MailStateInfo } from '../loopApi';
-import { useWriter } from '../operatorToken';
 import { isOpen, useClaimConflicts } from '../claimConflicts';
 import { SourceIcon } from './SupplyBar';
 
@@ -1137,7 +1135,6 @@ function AllocationAction({ dec, preview, onPreview }: { dec: AllocationDecision
 }
 
 function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: string; lc: LoopCase | undefined; onChanged: () => Promise<void>; setMailView: (v: 'sent' | 'reply' | null) => void; setEv: (id: string) => void }) {
-  const write = useWriter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ subject: string; body: string } | null>(null);
@@ -1149,14 +1146,14 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
   const reply = lc?.replies[lc.replies.length - 1];
   const opts = lc?.options;
 
-  const run = async (fn: (t: string) => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setErr(null);
     try {
-      await write(fn);
+      await fn();
       await onChanged();
     } catch (e) {
-      if (!(e instanceof WriteCancelled)) setErr(describeError(e));
+      setErr(describeError(e));
     } finally {
       setBusy(false);
     }
@@ -1164,22 +1161,22 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
 
   // One click: the supplier loop writes its options and the recommended email becomes a draft.
   const ask = () =>
-    run(async (t) => {
-      let c = opts && !opts.chosen_key ? lc! : await loopApi.options(caseId, t);
+    run(async () => {
+      let c = opts && !opts.chosen_key ? lc! : await loopApi.options(caseId);
       const o = c.options!;
       const pick = o.options.find((x) => x.recommended && x.action === 'email_supplier') ?? o.options.find((x) => x.action === 'email_supplier');
       if (!pick) throw new Error('The supplier loop offered no email for this case.');
-      c = await loopApi.choose(caseId, o.id, pick.key, t);
+      c = await loopApi.choose(caseId, o.id, pick.key);
       return c;
     });
   const send = () =>
-    run(async (t) => {
+    run(async () => {
       let rev = draft!.revision;
       if (edit && (edit.subject !== draft!.subject || edit.body !== draft!.body)) {
-        const c = await loopApi.editDraft(draft!.id, rev, edit.subject, edit.body, t);
+        const c = await loopApi.editDraft(draft!.id, rev, edit.subject, edit.body);
         rev = c.drafts.find((x) => x.id === draft!.id)?.revision ?? rev + 1;
       }
-      const out = await loopApi.approveSend(draft!.id, rev, t);
+      const out = await loopApi.approveSend(draft!.id, rev);
       setEdit(null);
       setMailView('sent');
       return out;
@@ -1208,10 +1205,10 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
           {update.evidence_ids[0] && <button type="button" className="tlm-link" onClick={() => setEv(update.evidence_ids[0])}>Open the quote</button>}
         </div>
         <div className="tlm-btns">
-          <button type="button" className="tlm-cta" disabled={busy} onClick={() => run((t) => loopApi.decide(update.id, 'accept', 'Accepted from the supplier reply on the timeline', t))}>
+          <button type="button" className="tlm-cta" disabled={busy} onClick={() => run(() => loopApi.decide(update.id, 'accept', 'Accepted from the supplier reply on the timeline'))}>
             <G n="check" /> Accept update
           </button>
-          <button type="button" className="tlm-ghost" disabled={busy} onClick={() => run((t) => loopApi.decide(update.id, 'reject', 'Rejected on the timeline', t))}>Reject</button>
+          <button type="button" className="tlm-ghost" disabled={busy} onClick={() => run(() => loopApi.decide(update.id, 'reject', 'Rejected on the timeline'))}>Reject</button>
         </div>
         {err && <p className="tlm-error">{err}</p>}
       </div>
@@ -1265,7 +1262,7 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
         <details className="tlm-more">
           <summary>Paste the supplier's reply</summary>
           <textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Paste the reply text" aria-label="Supplier reply" />
-          <button type="button" className="tlm-ghost" disabled={busy || !paste.trim() || !lc} onClick={() => run((t) => loopApi.paste(caseId, lc!.supplier.contactEmail, paste, t)).then(() => { setPaste(''); setMailView('reply'); })}>
+          <button type="button" className="tlm-ghost" disabled={busy || !paste.trim() || !lc} onClick={() => run(() => loopApi.paste(caseId, lc!.supplier.contactEmail, paste)).then(() => { setPaste(''); setMailView('reply'); })}>
             Read reply
           </button>
         </details>

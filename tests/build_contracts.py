@@ -28,7 +28,7 @@ def _settings(db: Path, data: Path) -> Settings:
     return Settings(
         mode="replay", db_path=str(db), data_dir=str(data), plan_file=synth.PLAN_FILE,
         plant=synth.PLANT, plan_start="2026-12-14", plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4],
-        operator_name="Replay operator", operator_token="fixture-token-" + "x" * 16,
+        operator_name="Replay operator",
         origins=["http://127.0.0.1:8000"], openai_api_key=None, openai_model="gpt-6-luna",
     )
 

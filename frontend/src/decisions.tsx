@@ -1,11 +1,9 @@
 // Supplier decisions (checkpoint E, plan section 13) as Karim E's decision card "C · recommendation first".
 // One line per step, one big button per step; cost, risk, evidence and mail text sit behind Details or an (i).
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { WriteCancelled } from './api';
 import { Disclosure, MailIcon } from './components';
 import { errorText, formatStampShort } from './format';
 import { loopApi, type Claim, type Evidence, type LoopCase, type LoopCaseSummary, type LoopOption, type LoopReply, type LoopUpdate } from './loopApi';
-import { useWriter } from './operatorToken';
 
 const FIELD: Record<string, string> = {
   confirmed_date: 'Date',
@@ -25,7 +23,7 @@ const EFFECT: Record<LoopOption['action'], string> = {
   escalate_internal: 'Goes to a colleague',
 };
 
-type Run = (label: string, action: (token: string) => Promise<LoopCase>) => Promise<void>;
+type Run = (label: string, action: () => Promise<LoopCase>) => Promise<void>;
 
 /** Home card for Felix: every open supplier decision, one decision card each. */
 export function SupplierDecisions() {
@@ -52,7 +50,6 @@ export function SupplierDecisions() {
 }
 
 export function DecisionCard({ caseId }: { caseId: string }) {
-  const write = useWriter();
   const [data, setData] = useState<LoopCase | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,15 +64,15 @@ export function DecisionCard({ caseId }: { caseId: string }) {
       setBusy(label);
       setError(null);
       try {
-        setData(await write(action));
+        setData(await action());
       } catch (e) {
-        if (!(e instanceof WriteCancelled)) setError(errorText(e));
+        setError(errorText(e));
         void load();
       } finally {
         setBusy(null);
       }
     },
-    [write, load],
+    [load],
   );
 
   if (!data) return <p className="muted small">{error ?? 'Loading…'}</p>;
@@ -98,7 +95,7 @@ export function DecisionCard({ caseId }: { caseId: string }) {
 
       {!data.options ? (
         <div className="actions">
-          <button type="button" className="btn primary large" disabled={!!busy} onClick={() => run('options', (t) => loopApi.options(caseId, t))}>
+          <button type="button" className="btn primary large" disabled={!!busy} onClick={() => run('options', () => loopApi.options(caseId))}>
             {busy === 'options' ? 'Thinking…' : 'Suggest options'}
           </button>
         </div>
@@ -123,7 +120,7 @@ export function DecisionCard({ caseId }: { caseId: string }) {
       {sent.length > 0 && data.replies.length === 0 && (
         <div className="actions">
           {sent.some((s) => s.status === 'sent') && (
-            <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => run('sync', (t) => loopApi.sync(caseId, t))}>
+            <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => run('sync', () => loopApi.sync(caseId))}>
               Check now
             </button>
           )}
@@ -162,7 +159,7 @@ function Options({ data, ev, busy, run }: { data: LoopCase; ev: Map<string, Evid
   const rec = ordered[0];
   const chosen = o.chosen_key;
   const sources: Claim[] = data.claims.filter((c) => !c.id.includes(':mail:'));
-  const choose = (opt: LoopOption) => run('choose', (t) => loopApi.choose(data.id, o.id, opt.key, t));
+  const choose = (opt: LoopOption) => run('choose', () => loopApi.choose(data.id, o.id, opt.key));
   return (
     <article className="rec-card" aria-label="Options, recommended first">
       <header className="rec-head">
@@ -267,7 +264,7 @@ function Letter({ draft, busy, run }: { draft: LoopCase['drafts'][number]; busy:
             disabled={busy}
             onClick={() => {
               setEditing(false);
-              void run('edit', (t) => loopApi.editDraft(draft.id, draft.revision, subject, body, t));
+              void run('edit', () => loopApi.editDraft(draft.id, draft.revision, subject, body));
             }}
           >
             Save
@@ -280,7 +277,7 @@ function Letter({ draft, busy, run }: { draft: LoopCase['drafts'][number]; busy:
               disabled={busy}
               onClick={() => {
                 if (window.confirm(`Send this exact email to ${draft.recipient}?\n\n${draft.subject}\n\n${draft.body}`)) {
-                  void run('send', (t) => loopApi.approveSend(draft.id, draft.revision, t));
+                  void run('send', () => loopApi.approveSend(draft.id, draft.revision));
                 }
               }}
             >
@@ -310,7 +307,7 @@ function PasteReply({ caseId, busy, run }: { caseId: string; busy: boolean; run:
         <textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} />
       </label>
       <div className="actions">
-        <button type="button" className="btn" disabled={busy || !body.trim()} onClick={() => run('paste', (t) => loopApi.paste(caseId, sender || 'supplier', body, t))}>
+        <button type="button" className="btn" disabled={busy || !body.trim()} onClick={() => run('paste', () => loopApi.paste(caseId, sender || 'supplier', body))}>
           Read reply
         </button>
       </div>
@@ -404,10 +401,10 @@ function Proposal({ u, busy, run }: { u: LoopUpdate; busy: boolean; run: Run }) 
       </p>
       {u.state === 'proposed' ? (
         <div className="actions">
-          <button type="button" className="btn primary large" disabled={busy} onClick={() => run('accept', (t) => loopApi.decide(u.id, 'accept', 'accepted from the supplier reply', t))}>
+          <button type="button" className="btn primary large" disabled={busy} onClick={() => run('accept', () => loopApi.decide(u.id, 'accept', 'accepted from the supplier reply'))}>
             Accept update
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => run('reject', (t) => loopApi.decide(u.id, 'reject', 'rejected', t))}>
+          <button type="button" className="btn" disabled={busy} onClick={() => run('reject', () => loopApi.decide(u.id, 'reject', 'rejected'))}>
             Reject
           </button>
         </div>

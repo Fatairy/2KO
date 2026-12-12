@@ -26,7 +26,7 @@ def conn(tmp_path):
 
 def settings(key: str | None = "sk-test", mode: str = "live") -> Settings:
     return Settings(mode=mode, db_path="x", data_dir=None, plan_file="", plant="P", plan_start="2026-12-14",
-                    plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4], operator_name="", operator_token="",
+                    plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4], operator_name="",
                     origins=[], openai_api_key=key, openai_model="gpt-6-luna")
 
 
