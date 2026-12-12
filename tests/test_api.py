@@ -1,0 +1,343 @@
+"""API and workflow tests in replay mode, on the synthetic snapshot. No network, no credentials."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.db import ConfigMismatch  # noqa: F401  (imported for clarity of the error path)
+from backend.main import create_app
+from backend.service import Settings
+from tests import synthetic_acme as synth
+from tests.conftest import CARTON_ALLOC, CARTON_ID, ORIGIN, ROTOR_ID, TOKEN
+
+AUTH = {"Authorization": f"Bearer {TOKEN}", "Origin": ORIGIN}
+
+
+def make_settings(tmp_path: Path, data_dir: Path, mode: str = "replay", db: str = "app.sqlite") -> Settings:
+    return Settings(
+        mode=mode, db_path=str(tmp_path / db), data_dir=str(data_dir), plan_file=synth.PLAN_FILE,
+        plant=synth.PLANT, plan_start="2026-12-14", plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4],
+        operator_name="Replay operator" if mode == "replay" else "Test Operator", operator_token=TOKEN,
+        origins=[ORIGIN], openai_api_key=None, openai_model="gpt-6-luna",
+    )
+
+
+@pytest.fixture
+def client(tmp_path, data_dir):
+    return TestClient(create_app(make_settings(tmp_path, data_dir)))
+
+
+@pytest.fixture
+def refreshed(client):
+    r = client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    assert r.status_code == 200 and r.json()["lastRefresh"]["result"] == "updated"
+    return client
+
+
+def carton(client):
+    return client.get(f"/api/cases/{CARTON_ID}").json()
+
+
+def new_draft(client):
+    r = client.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def approved(client):
+    draft = new_draft(client)
+    r = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def split_rows():
+    return [{"date": "2026-12-18", "time": "05:30", "quantity": 6000},
+            {"date": "2026-12-21", "time": None, "quantity": 14000}]
+
+
+# ---------------------------------------------------------------- guard and modes
+
+
+def test_writes_need_a_bearer_token_and_the_configured_origin(refreshed):
+    body = {"allocationId": CARTON_ALLOC}
+    url = f"/api/cases/{CARTON_ID}/drafts"
+    assert refreshed.post(url, json=body).status_code == 401
+    assert refreshed.post(url, json=body, headers={"Authorization": "Bearer wrong", "Origin": ORIGIN}).status_code == 401
+    assert refreshed.post(url, json=body, headers={"Authorization": f"Bearer {TOKEN}", "Origin": "https://evil.example"}).status_code == 403
+
+
+def test_client_supplied_actor_fields_are_rejected(refreshed):
+    r = refreshed.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC, "actor": "someone"}, headers=AUTH)
+    assert r.status_code == 422
+
+
+def test_fixture_mode_is_read_only_and_serves_contracts(tmp_path, data_dir):
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="fixture", db="fx.sqlite")))
+    listing = client.get("/api/cases")
+    assert listing.status_code == 200 and listing.json()["mode"] == "fixture"
+    detail = client.get("/api/cases/PLT-SYN:CMP-SYN-009:2026-W51?variant=baseline")
+    assert detail.status_code == 200 and detail.json()["risk"] == "conditional"
+    assert client.post("/api/data/refresh", json={"source": "local"}).status_code in (401, 403)
+
+
+def test_replay_refuses_portal_refresh(refreshed):
+    r = refreshed.post("/api/data/refresh", json={"source": "portal"}, headers=AUTH)
+    assert r.status_code == 422 and r.json()["code"] == "replay_local_only"
+
+
+def test_a_live_database_cannot_be_opened_in_replay_mode(tmp_path, data_dir):
+    create_app(make_settings(tmp_path, data_dir, mode="live", db="shared.sqlite"))
+    with pytest.raises(SystemExit):
+        create_app(make_settings(tmp_path, data_dir, mode="replay", db="shared.sqlite"))
+
+
+# ---------------------------------------------------------------- refresh
+
+
+def test_reimport_of_unchanged_content_is_unchanged(refreshed):
+    r = refreshed.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()
+    assert r["lastRefresh"]["result"] == "unchanged" and r["changedCaseIds"] == []
+
+
+def test_a_missing_required_source_keeps_the_prior_snapshot(refreshed, data_dir):
+    before = refreshed.get("/api/cases").json()["snapshotId"]
+    (data_dir / "acme/erp/open_shipments.csv").unlink()
+    r = refreshed.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()
+    assert r["lastRefresh"]["result"] == "failed"
+    assert r["lastRefresh"]["errorCode"] == "missing_source"
+    assert r["snapshotId"] == before
+    assert refreshed.get("/api/cases").json()["cases"], "the prior queue stays visible"
+
+
+def test_replay_is_pinned_to_the_first_source_digest(refreshed, data_dir):
+    stock = data_dir / "acme/erp/stock_snapshot.csv"
+    stock.write_text(stock.read_text(encoding="utf-8").replace("31000", "30000"), encoding="utf-8")
+    r = refreshed.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "replay_source_changed"
+
+
+# ---------------------------------------------------------------- drafts and sends
+
+
+def test_draft_carries_the_chase_prefix_and_revisions(refreshed):
+    draft = new_draft(refreshed)
+    assert draft["subject"].startswith("[Chase C-001] Dock ETA confirmation for PO ")
+    assert draft["recipient"].endswith("suppliers.invalid")
+    edited = refreshed.patch(f"/api/drafts/{draft['id']}", json={"expectedRevision": draft["revision"], "subject": "Quick question", "body": "New body"}, headers=AUTH)
+    assert edited.status_code == 200
+    assert edited.json()["subject"].startswith("[Chase C-001] ") and edited.json()["revision"] == draft["revision"] + 1
+    stale = refreshed.patch(f"/api/drafts/{draft['id']}", json={"expectedRevision": draft["revision"], "body": "x"}, headers=AUTH)
+    assert stale.status_code == 409 and stale.json()["code"] == "stale_revision"
+
+
+def test_only_one_open_draft_per_allocation(refreshed):
+    draft = new_draft(refreshed)
+    second = refreshed.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert second.status_code == 409 and second.json()["code"] == "open_draft_exists"
+    refreshed.post(f"/api/drafts/{draft['id']}/reject", json={"expectedRevision": draft["revision"], "reason": "superseded"}, headers=AUTH)
+    third = refreshed.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert third.status_code == 200 and third.json()["chaseReference"] == "C-002"
+
+
+def test_approval_sends_once_and_repeats_return_the_same_send(refreshed):
+    draft = new_draft(refreshed)
+    first = refreshed.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
+    second = refreshed.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
+    assert first["send"]["id"] == second["send"]["id"]
+    assert first["send"]["status"] == "simulated" and first["send"]["senderMailbox"] is None
+    assert len(carton(refreshed)["recordedSends"]) == 1
+    edit = refreshed.patch(f"/api/drafts/{draft['id']}", json={"expectedRevision": draft["revision"], "body": "late"}, headers=AUTH)
+    assert edit.status_code == 409 and edit.json()["code"] == "draft_terminal"
+
+
+def test_rejected_draft_is_terminal_and_never_sends(refreshed):
+    draft = new_draft(refreshed)
+    rejected = refreshed.post(f"/api/drafts/{draft['id']}/reject", json={"expectedRevision": draft["revision"], "reason": "wrong contact"}, headers=AUTH)
+    assert rejected.status_code == 200 and rejected.json()["state"] == "rejected"
+    again = refreshed.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH)
+    assert again.status_code == 409
+    assert carton(refreshed)["recordedSends"] == []
+
+
+def test_a_changed_allocation_blocks_approval_until_a_fresh_draft(tmp_path, data_dir):
+    """Live mode accepts a changed source. The approval check runs before any provider call."""
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live", db="changed.sqlite")))
+    assert client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).status_code == 200
+    draft = new_draft(client)
+    po = data_dir / "acme/erp/purchase_orders_2025H2-2026.csv"
+    rows = list(csv.reader(po.open(encoding="utf-8")))
+    for row in rows:
+        if row[0] == synth.PO_CARTON:
+            row[5] = "19000"
+    with po.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(rows)
+    refreshed = client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()
+    assert refreshed["lastRefresh"]["result"] == "updated"
+    r = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "allocation_changed"
+    assert client.get(f"/api/cases/{CARTON_ID}").json()["recordedSends"] == []
+
+
+# ---------------------------------------------------------------- replies and review
+
+
+def test_replay_reply_is_ready_and_identical_retries_reuse_it(refreshed):
+    sent = approved(refreshed)
+    url = f"/api/cases/{CARTON_ID}/replay-reply"
+    first = refreshed.post(url, json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    second = refreshed.post(url, json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    assert first["id"] == second["id"]
+    assert first["state"] == "ready" and first["source"] == "replay_fixture"
+    assert first["allocations"] == [{"date": "2026-12-18", "time": "05:30", "quantity": 6000},
+                                    {"date": "2026-12-21", "time": None, "quantity": 14000}]
+
+
+def test_split_preview_then_accept_moves_friday_to_400_once(refreshed):
+    sent = approved(refreshed)
+    proposal = refreshed.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    case = carton(refreshed)
+    preview = refreshed.post(f"/api/cases/{CARTON_ID}/reviews/preview", json={
+        "expectedRevision": case["revision"], "proposalId": proposal["id"],
+        "allocations": proposal["allocations"], "evidenceIds": proposal["evidenceIds"], "manualCorrection": None,
+    }, headers=AUTH).json()
+    assert preview["forecast"]["working"]["days"][-1]["closing"] == 400
+    command = {"expectedRevision": case["revision"], "reason": "split accepted", "targetType": "proposal",
+               "decision": "accept", "targetId": proposal["id"], "previewId": preview["previewId"], "allocations": proposal["allocations"]}
+    accepted = refreshed.post(f"/api/cases/{CARTON_ID}/reviews", json=command, headers=AUTH)
+    assert accepted.status_code == 200
+    body = accepted.json()
+    assert body["event"]["beforeProjectionRevision"] == 1 and body["event"]["afterProjectionRevision"] == 2
+    assert body["case"]["working"]["days"][-1]["closing"] == 400
+    assert body["case"]["priorWorking"]["days"][-1]["closing"] == 14400
+    # An identical retry returns the saved event and adds nothing.
+    retry = refreshed.post(f"/api/cases/{CARTON_ID}/reviews", json=command, headers=AUTH)
+    assert retry.status_code == 200 and retry.json()["event"]["id"] == body["event"]["id"]
+    assert len([e for e in refreshed.get(f"/api/cases/{CARTON_ID}").json()["events"] if e["type"] == "review_accept"]) == 1
+
+
+def test_preview_rejects_a_quantity_that_differs_without_a_correction(refreshed):
+    sent = approved(refreshed)
+    proposal = refreshed.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    case = carton(refreshed)
+    edited = [{"date": "2026-12-18", "time": "05:30", "quantity": 5600}, {"date": "2026-12-21", "time": None, "quantity": 14000}]
+    r = refreshed.post(f"/api/cases/{CARTON_ID}/reviews/preview", json={
+        "expectedRevision": case["revision"], "proposalId": proposal["id"], "allocations": edited,
+        "evidenceIds": [], "manualCorrection": None}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "correction_required"
+
+
+def test_accepting_different_rows_than_previewed_returns_409(refreshed):
+    sent = approved(refreshed)
+    proposal = refreshed.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    case = carton(refreshed)
+    preview = refreshed.post(f"/api/cases/{CARTON_ID}/reviews/preview", json={
+        "expectedRevision": case["revision"], "proposalId": proposal["id"], "allocations": proposal["allocations"],
+        "evidenceIds": [], "manualCorrection": None}, headers=AUTH).json()
+    wrong = [{"date": "2026-12-18", "time": "05:30", "quantity": 5600}, {"date": "2026-12-21", "time": None, "quantity": 14400}]
+    r = refreshed.post(f"/api/cases/{CARTON_ID}/reviews", json={
+        "expectedRevision": case["revision"], "reason": "x", "targetType": "proposal", "decision": "accept",
+        "targetId": proposal["id"], "previewId": preview["previewId"], "allocations": wrong}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "preview_mismatch"
+
+
+def test_a_stale_case_revision_refuses_review(refreshed):
+    sent = approved(refreshed)
+    proposal = refreshed.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    r = refreshed.post(f"/api/cases/{CARTON_ID}/reviews", json={
+        "expectedRevision": 99, "reason": "x", "targetType": "proposal", "decision": "reject", "targetId": proposal["id"]}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "stale_revision"
+
+
+def test_rejecting_a_proposal_leaves_the_projection_revision_alone(refreshed):
+    sent = approved(refreshed)
+    proposal = refreshed.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "slip"}, headers=AUTH).json()
+    before = carton(refreshed)
+    r = refreshed.post(f"/api/cases/{CARTON_ID}/reviews", json={
+        "expectedRevision": before["revision"], "reason": "not this supplier", "targetType": "proposal",
+        "decision": "reject", "targetId": proposal["id"]}, headers=AUTH)
+    assert r.status_code == 200
+    after = r.json()["case"]
+    assert after["projectionRevision"] == before["projectionRevision"]
+    assert after["revision"] == before["revision"] + 1
+    assert [p["state"] for p in after["proposals"]] == ["rejected"]
+
+
+def test_status_selection_on_the_conflict_changes_no_supply(refreshed):
+    case = refreshed.get(f"/api/cases/{ROTOR_ID}").json()
+    conflict = case["conflicts"][0]
+    before_supply = case["working"]
+    r = refreshed.post(f"/api/cases/{ROTOR_ID}/reviews", json={
+        "expectedRevision": case["revision"], "reason": "carrier record is current", "targetType": "conflict",
+        "decision": "select_status", "targetId": conflict["id"], "selectedClaimId": conflict["claimIds"][1]}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    after = r.json()["case"]
+    assert after["conflicts"][0]["status"] == "selected"
+    assert after["working"] == before_supply
+    assert after["projectionRevision"] == case["projectionRevision"]
+    bad = refreshed.post(f"/api/cases/{ROTOR_ID}/reviews", json={
+        "expectedRevision": after["revision"], "reason": "x", "targetType": "conflict", "decision": "select_status",
+        "targetId": "conf-not-current", "selectedClaimId": "nope"}, headers=AUTH)
+    assert bad.status_code == 409 and bad.json()["code"] == "conflict_not_current"
+
+
+# ---------------------------------------------------------------- live gates and restart
+
+
+def test_live_send_without_gmail_is_recorded_failed_before_dispatch(tmp_path, data_dir, monkeypatch):
+    monkeypatch.delenv("GMAIL_TOKEN_FILE", raising=False)
+    monkeypatch.delenv("GMAIL_ACCOUNT_ID", raising=False)
+    live = make_settings(tmp_path, data_dir, mode="live", db="live.sqlite")
+    client = TestClient(create_app(live))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    draft = new_draft(client)
+    sent = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
+    assert sent["send"]["status"] == "failed"
+    assert "not configured" in sent["send"]["failureReason"]
+    assert sent["send"]["providerMessageId"] is None
+
+
+def test_paste_intake_needs_review_and_is_idempotent(tmp_path, data_dir):
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live", db="paste.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    body = {"sendId": None, "sender": "supplier@example.invalid", "receivedAt": "2026-12-12T09:00:00",
+            "body": "We can deliver on Monday.", "pastedMessageReference": "paste-1"}
+    first = client.post(f"/api/cases/{CARTON_ID}/replies", json=body, headers=AUTH).json()
+    second = client.post(f"/api/cases/{CARTON_ID}/replies", json=body, headers=AUTH).json()
+    assert first["id"] == second["id"]
+    assert first["state"] == "needs_review" and first["source"] == "user_attested"
+    assert first["allocations"] is None and first["preview"] is None
+
+
+def test_state_survives_a_restart(tmp_path, data_dir):
+    settings = make_settings(tmp_path, data_dir)
+    first = TestClient(create_app(settings))
+    first.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    sent = approved(first)
+    proposal = first.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": sent["send"]["id"], "scenario": "split"}, headers=AUTH).json()
+    before = first.get(f"/api/cases/{CARTON_ID}").json()
+    restarted = TestClient(create_app(settings))
+    after = restarted.get(f"/api/cases/{CARTON_ID}").json()
+    assert after["drafts"] == before["drafts"]
+    assert after["recordedSends"] == before["recordedSends"]
+    assert after["proposals"][0]["id"] == proposal["id"]
+    assert after["working"] == before["working"]
+    assert after["lastRefresh"]["result"] == "updated"
+
+
+def test_a_reply_can_attach_only_to_a_confirmed_send(tmp_path, data_dir, monkeypatch):
+    monkeypatch.delenv("GMAIL_TOKEN_FILE", raising=False)
+    monkeypatch.delenv("GMAIL_ACCOUNT_ID", raising=False)
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live", db="confirm.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    draft = new_draft(client)
+    failed = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
+    assert failed["send"]["status"] == "failed"
+    body = {"sendId": failed["send"]["id"], "sender": "supplier@example.invalid", "receivedAt": "2026-12-12T09:00:00",
+            "body": "We can deliver on Monday.", "pastedMessageReference": None}
+    r = client.post(f"/api/cases/{CARTON_ID}/replies", json=body, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "send_not_confirmed"

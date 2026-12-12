@@ -7,10 +7,10 @@ design/prototype/local-pages/
 # local MCP config with OAuth secrets
 .mcp.json
 
-# Python bytecode caches
+# Python and Node
 __pycache__/
-
-# Node dependencies
+.pytest_cache/
+.venv/
 node_modules/
 
 # Local replay database and runtime state. It holds Acme-derived data.
