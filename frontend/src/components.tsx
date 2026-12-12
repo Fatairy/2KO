@@ -248,3 +248,26 @@ export function EvidenceRefs({ ids, byId }: { ids: string[]; byId: Map<string, E
     </ul>
   );
 }
+
+export type MailState = 'draft' | 'waiting' | 'reminder_due' | 'replied';
+
+const MAIL_STATE_LABEL: Record<MailState, string> = {
+  draft: 'Email waiting for your approval',
+  waiting: 'Sent, waiting for a reply',
+  reminder_due: 'No reply yet, reminder due',
+  replied: 'Supplier replied',
+};
+
+/** Envelope with an arrow: up = sent by us, down = received. The tint carries the state, the title says it. */
+export function MailIcon({ dir, state, title }: { dir: 'sent' | 'received'; state?: MailState; title?: string }) {
+  const label = title ?? (state ? MAIL_STATE_LABEL[state] : dir === 'sent' ? 'Sent email' : 'Received email');
+  return (
+    <span className={`mail-icon mail-${dir}${state ? ` mail-${state}` : ''}`} role="img" aria-label={label} title={label}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="1.5" y="5" width="10" height="8" rx="1.2" />
+        <path d="m2 5.6 4.5 3.4L11 5.6" />
+        {dir === 'sent' ? <path d="M13.5 7V1.5M11.5 3.5l2-2 2 2" /> : <path d="M13.5 1.5V7M11.5 5l2 2 2-2" />}
+      </svg>
+    </span>
+  );
+}

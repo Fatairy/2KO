@@ -1,21 +1,20 @@
-// Supplier decisions (checkpoint E, plan section 13) in Karim E's decision card "C · recommendation first":
-// the AI's 2–4 options, recommended first -> Draft option N -> the letter with one gate -> the supplier's reply
-// with the claimed sentence marked -> the typed update, before/after -> a person accepts or rejects.
+// Supplier decisions (checkpoint E, plan section 13) as Karim E's decision card "C · recommendation first".
+// One line per step, one big button per step; cost, risk, evidence and mail text sit behind Details or an (i).
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { WriteCancelled } from './api';
-import { Badge } from './components';
+import { Disclosure, MailIcon } from './components';
 import { errorText, formatStampShort } from './format';
 import { loopApi, type Claim, type Evidence, type LoopCase, type LoopCaseSummary, type LoopOption, type LoopReply, type LoopUpdate } from './loopApi';
 import { useWriter } from './operatorToken';
 
 const FIELD: Record<string, string> = {
-  confirmed_date: 'Confirmed date',
+  confirmed_date: 'Date',
   quantity: 'Quantity',
   status: 'Status',
   eta: 'ETA',
-  shipment_status: 'Shipment status',
+  shipment_status: 'Shipment',
   partial_date: 'Partial date',
-  partial_quantity: 'Partial quantity',
+  partial_quantity: 'Partial qty',
   date: 'Date',
 };
 
@@ -28,7 +27,7 @@ const EFFECT: Record<LoopOption['action'], string> = {
 
 type Run = (label: string, action: (token: string) => Promise<LoopCase>) => Promise<void>;
 
-/** Home card for Felix: every supplier decision that is open, one decision card each. */
+/** Home card for Felix: every open supplier decision, one decision card each. */
 export function SupplierDecisions() {
   const [cases, setCases] = useState<LoopCaseSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +56,6 @@ export function DecisionCard({ caseId }: { caseId: string }) {
   const [data, setData] = useState<LoopCase | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pick, setPick] = useState<string | null>(null);
 
   const load = useCallback(() => loopApi.get(caseId).then(setData, (e) => setError(errorText(e))), [caseId]);
   useEffect(() => {
@@ -84,52 +82,54 @@ export function DecisionCard({ caseId }: { caseId: string }) {
   const ev = new Map(data.evidence.map((e) => [e.id, e]));
   const draft = data.drafts.find((d) => d.state === 'draft');
   const sent = data.sends.filter((s) => s.status === 'sent' || s.status === 'simulated');
+  const ms = data.mailState;
 
   return (
-    <article className="card stack" aria-label={data.title}>
+    <article className="card stack" aria-label={data.title} aria-busy={busy ? true : undefined}>
       <header className="card-head">
-        <h3>{data.title}</h3>
-        <span className="muted small">
-          {data.supplier.name} · {data.supplier.contactName}
+        <h3>
+          {ms && <MailIcon dir={ms.state === 'replied' ? 'received' : 'sent'} state={ms.state} />} {data.title}
+        </h3>
+        <span className="muted small" title={`${data.supplier.contactName} · ${data.supplier.contactEmail}`}>
+          {data.supplier.name}
         </span>
       </header>
       {error && <p className="notice notice-error">{error}</p>}
-      {busy && (
-        <p className="muted small" role="status">
-          {busy}…
-        </p>
-      )}
-
-      <Sources claims={data.claims.filter((c) => !c.id.includes(':mail:'))} ev={ev} />
 
       {!data.options ? (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!!busy} onClick={() => run('Asking the AI for options', (t) => loopApi.options(caseId, t))}>
-            Suggest options
+          <button type="button" className="btn primary large" disabled={!!busy} onClick={() => run('options', (t) => loopApi.options(caseId, t))}>
+            {busy === 'options' ? 'Thinking…' : 'Suggest options'}
           </button>
         </div>
       ) : (
-        <Options data={data} busy={!!busy} pick={pick} setPick={setPick} run={run} />
+        <Options data={data} ev={ev} busy={!!busy} run={run} />
       )}
 
       {draft && <Letter key={`${draft.id}-${draft.revision}`} draft={draft} busy={!!busy} run={run} />}
 
       {sent.map((s) => (
-        <p key={s.id} className="notice notice-ok small">
-          {s.status === 'simulated' ? 'Demo mode: simulated send' : 'Sent'} to {s.recipient}, approved by {s.approved_by} {formatStampShort(s.approved_at)}
-          {s.message_id ? ` · Gmail ${s.message_id}` : ''}
+        <p key={s.id} className="loop-line small">
+          <MailIcon dir="sent" state={data.replies.length ? undefined : ms?.state === 'reminder_due' ? 'reminder_due' : 'waiting'} />
+          <span className="grow">
+            {s.recipient}
+            {s.status === 'simulated' && <span className="muted"> · demo</span>}
+          </span>
+          <span className="muted" title={`Approved by ${s.approved_by}${s.message_id ? ` · Gmail ${s.message_id}` : ''}`}>
+            {formatStampShort(s.approved_at)}
+          </span>
         </p>
       ))}
       {sent.length > 0 && data.replies.length === 0 && (
         <div className="actions">
           {sent.some((s) => s.status === 'sent') && (
-            <button type="button" className="btn" disabled={!!busy} onClick={() => run('Checking Gmail', (t) => loopApi.sync(caseId, t))}>
-              Check Gmail replies
+            <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => run('sync', (t) => loopApi.sync(caseId, t))}>
+              Check now
             </button>
           )}
           {data.reminder && (
-            <span className="muted small">
-              Gmail is checked every minute. With no reply, a reminder is drafted {formatStampShort(data.reminder.dueAt)} for you to approve.
+            <span className="info" title={`Gmail is checked every minute. With no reply, a reminder is drafted ${formatStampShort(data.reminder.dueAt)} for your approval.`}>
+              (i)
             </span>
           )}
         </div>
@@ -149,26 +149,6 @@ export function DecisionCard({ caseId }: { caseId: string }) {
   );
 }
 
-function Sources({ claims, ev }: { claims: Claim[]; ev: Map<string, Evidence> }) {
-  if (claims.length < 2) return null;
-  return (
-    <div className="claims-pair">
-      {claims.map((c) => {
-        const e = ev.get(c.evidenceIds[0]);
-        return (
-          <div key={c.id} className="claim">
-            <span className="muted small">{c.meaning ?? c.milestone}</span>
-            <br />
-            <strong>{String(c.value)}</strong>
-            <br />
-            <span className="muted small">{e ? where(e) : ''}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function where(e: Evidence): string {
   const file = e.file.split('/').pop();
   if (e.locator.kind === 'table_row') return `${file} · row ${e.locator.row}`;
@@ -176,65 +156,76 @@ function where(e: Evidence): string {
   return `email ${e.locator.messageId} · characters ${e.locator.charStart}–${e.locator.charEnd}`;
 }
 
-function Options({ data, busy, pick, setPick, run }: { data: LoopCase; busy: boolean; pick: string | null; setPick: (k: string | null) => void; run: Run }) {
+function Options({ data, ev, busy, run }: { data: LoopCase; ev: Map<string, Evidence>; busy: boolean; run: Run }) {
   const o = data.options!;
   const ordered = [...o.options].sort((a, b) => Number(b.recommended) - Number(a.recommended));
   const rec = ordered[0];
   const chosen = o.chosen_key;
-  const selected = chosen ?? pick ?? rec.key;
+  const sources: Claim[] = data.claims.filter((c) => !c.id.includes(':mail:'));
+  const choose = (opt: LoopOption) => run('choose', (t) => loopApi.choose(data.id, o.id, opt.key, t));
   return (
     <article className="rec-card" aria-label="Options, recommended first">
       <header className="rec-head">
-        <h4>Recommended: {rec.title.charAt(0).toLowerCase() + rec.title.slice(1)}</h4>
-        <p className="muted">
-          {o.reason}
-          {o.origin === 'model' ? ` · suggested by the AI${o.costUsd != null ? ` for $${o.costUsd.toFixed(4)}` : ''}` : ' · template options'}
-        </p>
+        <h4>
+          Recommended: {rec.title.charAt(0).toLowerCase() + rec.title.slice(1)}{' '}
+          <span className="info" title={o.reason}>
+            (i)
+          </span>
+        </h4>
       </header>
       <table className="rec-options">
         <caption className="sr-only">Options, recommended first</caption>
         <tbody>
           {ordered.map((opt, i) => (
-            <tr key={opt.key} className={opt.key === selected ? 'is-rec' : undefined}>
+            <tr key={opt.key} className={(chosen ?? rec.key) === opt.key ? 'is-rec' : undefined}>
               <td className="rec-n">{i + 1}</td>
               <td>
                 <span className="rec-what">{opt.title}</span>
-                <span className="muted small">
-                  {opt.change} {opt.costRisk}
-                </span>
-                {opt.email && (
-                  <details className="inline-details">
-                    <summary className="small">The email it would send</summary>
-                    <p className="small">
-                      <strong>{opt.email.subject}</strong>
-                    </p>
-                    <p className="pre small">{opt.email.body}</p>
-                  </details>
-                )}
               </td>
               <td className={`rec-effect${opt.action === 'email_supplier' ? ' is-ok' : ''}`}>{EFFECT[opt.action]}</td>
               <td className="rec-act">
                 {chosen === opt.key ? (
-                  <Badge tone="ok">Chosen by {o.chosen_by}</Badge>
-                ) : !chosen && opt.key === selected ? (
-                  <button
-                    type="button"
-                    className="btn primary"
-                    disabled={busy}
-                    onClick={() => run('Recording your choice', (t) => loopApi.choose(data.id, o.id, opt.key, t))}
-                  >
+                  <span className="muted small" title={`Chosen by ${o.chosen_by}`}>
+                    ✓
+                  </span>
+                ) : chosen ? null : i === 0 ? (
+                  <button type="button" className="btn primary large" disabled={busy} onClick={() => void choose(opt)}>
                     {opt.action === 'email_supplier' ? `Draft option ${i + 1}` : `Choose option ${i + 1}`}
                   </button>
-                ) : !chosen ? (
-                  <button type="button" className="btn small-btn" disabled={busy} onClick={() => setPick(opt.key)}>
-                    Choose another
+                ) : (
+                  <button type="button" className="btn small-btn" disabled={busy} onClick={() => void choose(opt)}>
+                    Choose
                   </button>
-                ) : null}
+                )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <Disclosure title="Details" hint={o.origin === 'model' ? `AI${o.costUsd != null ? ` · $${o.costUsd.toFixed(4)}` : ''}` : 'template'}>
+        <ul className="plain-list small stack">
+          {sources.map((c) => {
+            const e = ev.get(c.evidenceIds[0]);
+            return (
+              <li key={c.id}>
+                {c.meaning ?? c.milestone}: <strong>{String(c.value)}</strong> <span className="muted">{e ? where(e) : ''}</span>
+              </li>
+            );
+          })}
+          {ordered.map((opt, i) => (
+            <li key={opt.key}>
+              <strong>{i + 1}.</strong> {opt.change} <span className="muted">{opt.costRisk}</span>
+              {opt.email && (
+                <p className="pre excerpt">
+                  {opt.email.subject}
+                  {'\n\n'}
+                  {opt.email.body}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
     </article>
   );
 }
@@ -243,11 +234,14 @@ function Letter({ draft, busy, run }: { draft: LoopCase['drafts'][number]; busy:
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(draft.subject);
   const [body, setBody] = useState(draft.body);
+  const reminder = draft.option_key === 'reminder';
   return (
-    <section className="step stack" aria-label="Email for approval">
-      <h4 className="send-title">{draft.option_key === 'reminder' ? 'Reminder, drafted because no reply came' : 'Email for approval'}</h4>
-      <p className="small">
-        <strong>To</strong> {draft.recipient}
+    <section className="stack" aria-label="Email for approval">
+      <p className="loop-line">
+        <MailIcon dir="sent" state={reminder ? 'reminder_due' : 'draft'} title={reminder ? 'Reminder: no reply came' : 'Email for approval'} />
+        <span className="grow">
+          <strong>{draft.subject}</strong> <span className="muted small">→ {draft.recipient}</span>
+        </span>
       </p>
       {editing ? (
         <>
@@ -261,39 +255,36 @@ function Letter({ draft, busy, run }: { draft: LoopCase['drafts'][number]; busy:
           </label>
         </>
       ) : (
-        <>
-          <p className="small">
-            <strong>Subject</strong> {draft.subject}
-          </p>
+        <Disclosure title="Email text">
           <p className="pre excerpt">{draft.body}</p>
-        </>
+        </Disclosure>
       )}
       <div className="actions">
         {editing ? (
           <button
             type="button"
-            className="btn primary"
+            className="btn primary large"
             disabled={busy}
             onClick={() => {
               setEditing(false);
-              void run('Saving the edit', (t) => loopApi.editDraft(draft.id, draft.revision, subject, body, t));
+              void run('edit', (t) => loopApi.editDraft(draft.id, draft.revision, subject, body, t));
             }}
           >
-            Save edit
+            Save
           </button>
         ) : (
           <>
             <button
               type="button"
-              className="btn primary"
+              className="btn primary large"
               disabled={busy}
               onClick={() => {
                 if (window.confirm(`Send this exact email to ${draft.recipient}?\n\n${draft.subject}\n\n${draft.body}`)) {
-                  void run('Sending', (t) => loopApi.approveSend(draft.id, draft.revision, t));
+                  void run('send', (t) => loopApi.approveSend(draft.id, draft.revision, t));
                 }
               }}
             >
-              Approve and send
+              Approve &amp; send
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>
               Edit
@@ -309,8 +300,7 @@ function PasteReply({ caseId, busy, run }: { caseId: string; busy: boolean; run:
   const [sender, setSender] = useState('');
   const [body, setBody] = useState('');
   return (
-    <details className="inline-details">
-      <summary className="small">Demo mode: paste the supplier's reply</summary>
+    <Disclosure title="Paste a reply" hint="demo">
       <label className="field-block">
         From
         <input value={sender} onChange={(e) => setSender(e.target.value)} />
@@ -320,105 +310,111 @@ function PasteReply({ caseId, busy, run }: { caseId: string; busy: boolean; run:
         <textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} />
       </label>
       <div className="actions">
-        <button type="button" className="btn" disabled={busy || !body.trim()} onClick={() => run('Reading the reply', (t) => loopApi.paste(caseId, sender || 'supplier', body, t))}>
+        <button type="button" className="btn" disabled={busy || !body.trim()} onClick={() => run('paste', (t) => loopApi.paste(caseId, sender || 'supplier', body, t))}>
           Read reply
         </button>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 
-function Reply({ r }: { r: LoopReply }) {
-  const spans = r.evidence
-    .filter((e) => e.locator.kind === 'message_span')
-    .map((e) => ({ id: e.id, a: e.locator.charStart!, b: e.locator.charEnd! }))
-    .sort((x, y) => x.a - y.a);
+/** The reply body with the given spans marked. */
+function Marked({ body, spans }: { body: string; spans: { id: string; a: number; b: number }[] }) {
   const parts: JSX.Element[] = [];
   let at = 0;
-  spans.forEach((s, i) => {
-    if (s.a < at) return;
-    parts.push(<Fragment key={`t${i}`}>{r.body.slice(at, s.a)}</Fragment>);
-    parts.push(
-      <mark key={s.id} className="marker" id={`ev-${s.id}`}>
-        {r.body.slice(s.a, s.b)}
-      </mark>,
-    );
-    at = s.b;
-  });
-  parts.push(<Fragment key="end">{r.body.slice(at)}</Fragment>);
+  [...spans]
+    .sort((x, y) => x.a - y.a)
+    .forEach((s, i) => {
+      if (s.a < at) return;
+      parts.push(<Fragment key={`t${i}`}>{body.slice(at, s.a)}</Fragment>);
+      parts.push(
+        <mark key={s.id} className="marker">
+          {body.slice(s.a, s.b)}
+        </mark>,
+      );
+      at = s.b;
+    });
+  parts.push(<Fragment key="end">{body.slice(at)}</Fragment>);
+  return <div className="pre reply-quote">{parts}</div>;
+}
+
+function Reply({ r }: { r: LoopReply }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const span = (ids: string[]) =>
+    r.evidence
+      .filter((e) => ids.includes(e.id) && e.locator.kind === 'message_span')
+      .map((e) => ({ id: e.id, a: e.locator.charStart!, b: e.locator.charEnd! }));
+  const shown = r.claims.find((c) => c.id === open);
   return (
-    <section className="step stack" aria-label="Supplier reply">
-      <h4 className="send-title">Reply from {r.sender}</h4>
-      <p className="muted small">
-        {formatStampShort(r.received_at)} · {r.origin === 'gmail_metadata' ? `Gmail ${r.message_id}` : 'pasted reply'}
-        {r.cost_usd != null ? ` · read for $${r.cost_usd.toFixed(4)}` : ''}
-      </p>
-      {r.summary && <p className="review-sentence">{r.summary}</p>}
-      <div className="pre reply-quote">{parts}</div>
-      <ul className="plain-list small">
+    <section className="stack" aria-label="Supplier reply">
+      <p className="loop-line">
+        <MailIcon dir="received" state="replied" />
         {r.claims.map((c) => (
-          <li key={c.id}>
-            {FIELD[c.field] ?? c.field}: <strong>{String(c.value)}</strong>{' '}
-            <Badge tone={c.verification === 'verified' ? 'ok' : 'warn'}>{c.verification === 'verified' ? 'found in the email' : 'not found, check it'}</Badge>
-          </li>
+          <span key={c.id} className="small">
+            {FIELD[c.field] ?? c.field} <strong className={c.verification === 'verified' ? undefined : 'warn-text'}>{String(c.value)}</strong>
+            <button
+              type="button"
+              className="mail-btn"
+              aria-expanded={open === c.id}
+              title={c.verification === 'verified' ? 'Show the sentence in the email' : 'Not found word for word: check the email'}
+              onClick={() => setOpen(open === c.id ? null : c.id)}
+            >
+              <MailIcon dir="received" title="Show the sentence in the email" />
+            </button>
+          </span>
         ))}
-      </ul>
+        <span className="grow" />
+        <span className="muted small" title={`${r.sender}${r.cost_usd != null ? ` · read for $${r.cost_usd.toFixed(4)}` : ''}${r.summary ? `\n${r.summary}` : ''}`}>
+          {formatStampShort(r.received_at)}
+        </span>
+      </p>
+      {shown && <Marked body={r.body} spans={span(shown.evidenceIds)} />}
+      {!shown && (
+        <Disclosure title="Whole email">
+          <Marked body={r.body} spans={span(r.evidence.map((e) => e.id))} />
+        </Disclosure>
+      )}
     </section>
   );
 }
 
 function Proposal({ u, busy, run }: { u: LoopUpdate; busy: boolean; run: Run }) {
+  const changed = Object.keys(u.after).filter((k) => u.after[k] !== u.before[k]);
   const args = Object.entries(u.args)
     .filter(([, v]) => v !== null)
     .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
     .join(', ');
   return (
-    <section className="step stack before-after" aria-label="Proposed change">
-      <h4 className="send-title">
-        Proposed change{' '}
-        <Badge tone={u.state === 'accepted' ? 'ok' : u.state === 'rejected' ? 'risk' : 'warn'}>
-          {u.state === 'proposed' ? 'waiting for your decision' : `${u.state} by ${u.decided_by}`}
-        </Badge>
-      </h4>
-      <p className="muted small">
-        <code>
-          {u.fn}({args})
-        </code>
+    <section className="stack" aria-label="Proposed change">
+      <p className="loop-line">
+        {changed.map((k) => (
+          <span key={k}>
+            {FIELD[k] ?? k} <s className="muted">{String(u.before[k])}</s> → <strong>{String(u.after[k])}</strong>
+          </span>
+        ))}
+        {changed.length === 0 && <span className="muted">No field changes</span>}
+        {u.warnings.length > 0 && (
+          <span className="info warn-text" title={u.warnings.join('\n')}>
+            ⚠
+          </span>
+        )}
+        <span className="info" title={`${u.fn}(${args})`}>
+          (i)
+        </span>
       </p>
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th scope="col">Field</th>
-            <th scope="col">Now</th>
-            <th scope="col">After</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.keys(u.after).map((k) => (
-            <tr key={k}>
-              <td>{FIELD[k] ?? k}</td>
-              <td>{u.after[k] !== u.before[k] ? <s>{String(u.before[k])}</s> : String(u.before[k])}</td>
-              <td>
-                <strong>{String(u.after[k])}</strong>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {u.warnings.map((w) => (
-        <p key={w} className="warn-text small">
-          {w}
-        </p>
-      ))}
-      {u.state === 'proposed' && (
+      {u.state === 'proposed' ? (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => run('Applying the change', (t) => loopApi.decide(u.id, 'accept', 'accepted from the supplier reply', t))}>
-            Accept change
+          <button type="button" className="btn primary large" disabled={busy} onClick={() => run('accept', (t) => loopApi.decide(u.id, 'accept', 'accepted from the supplier reply', t))}>
+            Accept update
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => run('Rejecting', (t) => loopApi.decide(u.id, 'reject', 'rejected', t))}>
+          <button type="button" className="btn" disabled={busy} onClick={() => run('reject', (t) => loopApi.decide(u.id, 'reject', 'rejected', t))}>
             Reject
           </button>
         </div>
+      ) : (
+        <p className={`small ${u.state === 'accepted' ? 'muted' : 'warn-text'}`} title={u.decided_at ? formatStampShort(u.decided_at) : undefined}>
+          {u.state === 'accepted' ? '✓ Accepted' : '✕ Rejected'} by {u.decided_by}
+        </p>
       )}
     </section>
   );

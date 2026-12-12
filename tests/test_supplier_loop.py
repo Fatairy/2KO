@@ -391,3 +391,22 @@ def test_demo_mode_reads_the_recorded_hwaseong_reply_by_rule(tmp_path, data):
     assert claims["confirmed_date"]["value"] == "2027-02-01" and claims["quantity"]["value"] == 19000
     assert all(c["verification"] == "verified" and c["extractedBy"]["method"] == "deterministic" for c in claims.values())
     assert case["updates"][0]["after"]["confirmed_date"] == "2027-02-01"  # the "will check" sentence is no commitment
+
+
+def test_mail_state_follows_the_loop(tmp_path, data):
+    gmail = StubGmail()
+    gmail.silent = True
+    loop = make_loop(tmp_path, data, gmail=gmail)
+    assert loop.mail_states() == {"poLines": {}, "shipments": {}}
+    case = loop.generate_options(CASE)
+    case = loop.choose(CASE, case["options"]["id"], "ask")
+    assert loop.mail_states()["poLines"][PO]["state"] == "draft"
+    loop.approve_send(case["drafts"][0]["id"], 1)
+    st = loop.mail_states()["poLines"][PO]
+    assert st["state"] == "waiting" and st["lastSentMessageId"] == "m-out-1" and st["reminderDueAt"]
+    loop.tick(now=later(sl.REMINDER_HOURS + 1))
+    assert loop.mail_states()["poLines"][PO]["state"] == "reminder_due"
+    gmail.silent = False
+    loop.sync_replies(CASE)
+    st = loop.mail_states()["poLines"][PO]
+    assert st["state"] == "replied" and st["lastReplyMessageId"] == "m-in-1" and st["pendingUpdateId"]

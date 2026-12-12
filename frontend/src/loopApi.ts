@@ -123,7 +123,19 @@ export interface LoopCase {
   replies: LoopReply[];
   updates: LoopUpdate[];
   reminder: { dueAt: string; isDue: boolean; send: { id: string } } | null;
+  mailState: MailStateInfo | null;
   events: { id: number; type: string; actor: string; at: string; detail: Record<string, unknown> }[];
+}
+
+export interface MailStateInfo {
+  caseId: string;
+  state: 'draft' | 'waiting' | 'reminder_due' | 'replied';
+  lastSentAt: string | null;
+  lastSentMessageId: string | null;
+  lastReplyAt: string | null;
+  lastReplyMessageId: string | null;
+  reminderDueAt: string | null;
+  pendingUpdateId: string | null;
 }
 
 export interface LoopCaseSummary {
@@ -164,6 +176,7 @@ export const loopApi = {
     call<LoopCase>('POST', `/drafts/${draftId}/approve-send`, { expectedRevision }, t),
   sync: (id: string, t: string) => call<LoopCase>('POST', `${c(id)}/replies/sync`, undefined, t),
   paste: (id: string, sender: string, body: string, t: string) => call<LoopCase>('POST', `${c(id)}/replies`, { sender, body }, t),
+  mailState: () => call<{ poLines: Record<string, MailStateInfo>; shipments: Record<string, MailStateInfo> }>('GET', '/mail-state'),
   tick: (t: string) => call<{ read: string[]; reminders: string[] }>('POST', '/tick', undefined, t),
   decide: (updateId: string, decision: 'accept' | 'reject', reason: string, t: string) =>
     call<LoopCase>('POST', `/updates/${updateId}/decide`, { decision, reason }, t),

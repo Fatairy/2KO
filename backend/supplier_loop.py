@@ -667,6 +667,42 @@ class Loop:
                         "pendingUpdates": pending, "reminderReady": bool(self.conn.execute("SELECT 1 FROM loop_drafts WHERE case_id = ? AND option_key = 'reminder' AND state = 'draft'", (cid,)).fetchone()), "updated": any(v["source"] == "update" for v in c["state"].values())})
         return out
 
+    def mail_state(self, case_id: str) -> dict[str, Any] | None:
+        """Where the mail of one case stands, for icons: draft, waiting, reminder_due, replied (or None)."""
+        last = self.conn.execute("SELECT * FROM loop_sends WHERE case_id = ? AND status IN ('sent', 'simulated') "
+                                 "ORDER BY approved_at DESC, rowid DESC LIMIT 1", (case_id,)).fetchone()
+        draft = self.conn.execute("SELECT option_key FROM loop_drafts WHERE case_id = ? AND state = 'draft'", (case_id,)).fetchone()
+        reply = self.conn.execute("SELECT message_id, received_at FROM loop_replies WHERE case_id = ? ORDER BY received_at DESC LIMIT 1",
+                                  (case_id,)).fetchone()
+        pending = self.conn.execute("SELECT id FROM loop_updates WHERE case_id = ? AND state = 'proposed'", (case_id,)).fetchone()
+        if last is None and draft is None:
+            return None
+        replied = bool(reply and last and reply["received_at"] >= last["approved_at"])
+        due = self.reminder_due(case_id)
+        if replied:
+            state = "replied"
+        elif draft is not None:
+            state = "reminder_due" if draft["option_key"] == "reminder" else "draft"
+        elif due and due["isDue"]:
+            state = "reminder_due"
+        else:
+            state = "waiting"
+        return {"caseId": case_id, "state": state,
+                "lastSentAt": last["approved_at"] if last else None, "lastSentMessageId": last["message_id"] if last else None,
+                "lastReplyAt": reply["received_at"] if reply else None, "lastReplyMessageId": reply["message_id"] if reply else None,
+                "reminderDueAt": due["dueAt"] if due else None, "pendingUpdateId": pending["id"] if pending else None}
+
+    def mail_states(self) -> dict[str, Any]:
+        """Mail state keyed by PO line and by shipment, for the timeline (session D)."""
+        out: dict[str, dict[str, Any]] = {"poLines": {}, "shipments": {}}
+        for cid in case_ids(self.erp):
+            st = self.mail_state(cid)
+            if st is None:
+                continue
+            kind, _, sid = cid.partition(":")
+            out["poLines" if kind == "po_date" else "shipments"][sid] = st
+        return out
+
     def case(self, case_id: str) -> dict[str, Any]:
         c = build_case(self.conn, self.erp, case_id)
         q = lambda sql: [dict(r) for r in self.conn.execute(sql, (case_id,))]  # noqa: E731
@@ -687,6 +723,7 @@ class Loop:
                 u[k] = json.loads(u.pop(f"{k}_json"))
         c["updates"] = ups
         c["reminder"] = self.reminder_due(case_id)
+        c["mailState"] = self.mail_state(case_id)
         c["events"] = [{**e, "detail": json.loads(e.pop("detail_json"))} for e in q("SELECT * FROM loop_events WHERE case_id = ? ORDER BY id")]
         accepted = [u for u in ups if u["state"] == "accepted"]
         c["decisions"] = [{"id": f"dec:{u['id']}", "targetType": "proposal", "targetId": u["id"], "decision": "accept",
@@ -1102,6 +1139,10 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
     def paste(case_id: str, body: Paste, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         return loop(svc).paste_reply(case_id, sender=body.sender, body=body.body, received_at=body.receivedAt)
+
+    @app.get("/api/loop/mail-state")
+    def mail_state(svc: Any = Depends(open_service)) -> dict[str, Any]:
+        return loop(svc).mail_states()
 
     @app.get("/api/messages/{message_id}")
     def message(message_id: str, svc: Any = Depends(open_service)) -> dict[str, Any]:

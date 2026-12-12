@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList, type Evidence } from './api';
-import { Badge, EvidencePage, SourcesProvider, TableScroll, describeLocator } from './components';
+import { Badge, EvidencePage, MailIcon, SourcesProvider, TableScroll, describeLocator } from './components';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { SupplierDecisions } from './decisions';
 import { railShipmentIds, ShipmentRails } from './rails';
@@ -426,7 +426,7 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
                 {rows.map(({ d, x, send }) => (
                   <tr key={x.id}>
                     <td>
-                      <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
+                      <MailIcon dir="sent" state={x.state === 'draft' ? 'draft' : undefined} /> <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
                       <div className="muted small">{poLabel(x.poLineId)}</div>
                     </td>
                     <td>{x.recipient}</td>
@@ -486,7 +486,7 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
                 {rows.map(({ d, p }) => (
                   <tr key={p.id}>
                     <td>
-                      {p.sender}
+                      <MailIcon dir="received" state="replied" /> {p.sender}
                       <div className="muted small">{proposalSourceLabel(p.source)}</div>
                     </td>
                     <td>{formatStampShort(p.receivedAt)}</td>

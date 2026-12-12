@@ -343,7 +343,7 @@ Options → a person picks → approve and send → Reply Reader → claims with
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | 214 passed, 8 skipped |
+| `.venv/bin/python -m pytest -q` | 215 passed, 8 skipped |
 | `npm --prefix frontend run build` | Passed |
 | Browser, replay on backend 8001 / Vite 5174 (`VITE_PORT`, `VITE_API`), `APP_DB_PATH=.local/cp-e-demo.sqlite` | Felix home: Hwaseong card shows the live run with the sentence marked and the proposal pending; SHP-2026-04249: Suggest options → Draft option 1 → Approve and send (simulated) → pasted reply → ETA 2026-12-28 claim, sentence marked → `update_shipment` proposal waiting |
 | OpenAI spend for the loop so far | $0.0021 (all on 12 Dec live run; none in this port) |
