@@ -18,6 +18,7 @@ export interface RefreshState {
 export interface CaseSummary {
   id: string;
   materialId: string;
+  materialName: string | null;
   plant: string;
   revision: number;
   risk: Risk;
@@ -228,6 +229,7 @@ export interface Proposal {
 }
 
 export interface CaseDetail extends CaseSummary {
+  retired?: boolean;
   projectionRevision: number;
   asOf: string | null;
   stockCutoff: string | null;

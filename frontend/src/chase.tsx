@@ -1,120 +1,101 @@
 import { useEffect, useState } from 'react';
-import { api, type AllocationSummary, type CaseDetail, type Draft, type Mode, type Proposal, type RecordedSend, type ReplayScenario } from './api';
-import { Badge, Field, TableScroll, domId, type Perform } from './components';
+import { api, type AllocationSummary, type CaseDetail, type Draft, type Mode, type RecordedSend } from './api';
+import { Badge, Field, domId, type Perform } from './components';
 import {
-  allocationStatusLabel,
   draftStateLabel,
+  formatDayShort,
   formatNumber,
-  formatStamp,
+  formatStampShort,
   isSimulatedSend,
+  poLabel,
   REPLAY_SEND_TAG,
   sendStatusLabel,
+  unitWord,
 } from './format';
 
-interface ChaseProps {
+interface StepProps {
   detail: CaseDetail;
   mode: Mode | null;
   busy: string | null;
   perform: Perform;
   reload: () => Promise<void>;
+  /** True while this step is the one the planner should act on: only then does it carry the focus target. */
+  current: boolean;
 }
 
 const CHASEABLE: AllocationSummary['status'][] = ['credited', 'unconfirmed'];
 
-export function ChaseSection({ detail, mode, busy, perform, reload }: ChaseProps) {
+/** Step 1. Ask the supplier about a delivery on order. */
+export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
   const openDraftAllocations = new Set(detail.drafts.filter((d) => d.state === 'draft').map((d) => d.allocationId));
+  const chaseable = detail.allocations.filter((a) => CHASEABLE.includes(a.status));
+  let focusGiven = false;
 
   const createDraft = async (allocation: AllocationSummary) => {
     const draft = await perform(
       `create-${allocation.id}`,
       (token) => api.createDraft(detail.id, allocation.id, token),
-      (created: Draft) => `Draft ${created.chaseReference} created for ${allocation.poLineId}. Review it below before approving.`,
+      (created: Draft) => `Draft ${created.chaseReference} is ready for ${poLabel(allocation.poLineId)}. Check the email, then approve it in step 2.`,
     );
     if (draft) await reload();
   };
 
+  if (chaseable.length === 0) {
+    return <p className="muted">No delivery on order for this part can be chased. Deliveries that are not counted are listed under Details.</p>;
+  }
+
+  return (
+    <ul className="ask-list">
+      {chaseable.map((a) => {
+        const hasOpen = openDraftAllocations.has(a.id);
+        const eta = a.installments[0]?.dockEta ?? a.promised ?? null;
+        const focus = current && !hasOpen && !focusGiven;
+        if (focus) focusGiven = true;
+        return (
+          <li key={a.id}>
+            <div>
+              <p className="ask-title">
+                {poLabel(a.poLineId)}: {formatNumber(a.quantity)} {unitWord(detail.materialId)}
+                {eta ? `, booked for ${formatDayShort(eta)}` : ''}
+              </p>
+              <p className="muted small">
+                {a.shipmentId ? `Shipment ${a.shipmentId}. ` : ''}
+                {a.unconfirmedUnits > 0 ? `${formatNumber(a.unconfirmedUnits)} not confirmed.` : 'Booked, not yet confirmed by the supplier.'}
+              </p>
+            </div>
+            <div className="ask-action">
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy !== null || hasOpen}
+                aria-label={`Ask the supplier about ${poLabel(a.poLineId)}`}
+                data-step-focus={focus ? '' : undefined}
+                onClick={() => void createDraft(a)}
+              >
+                Ask the supplier
+              </button>
+              {hasOpen && <p className="muted small">A draft is already waiting for approval.</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Step 2. The exact email, with the approval gate. Newest first. */
+export function SendStep({ detail, mode, busy, perform, reload, current }: StepProps) {
+  if (detail.drafts.length === 0) return <p className="muted">No email drafted yet.</p>;
+  const drafts = [...detail.drafts].reverse();
+  let focusGiven = false;
   return (
     <>
-      <h3>Allocations you can chase</h3>
-      {detail.allocations.length === 0 ? (
-        <p className="muted">No allocations for this material.</p>
-      ) : (
-        <TableScroll label="Allocations, scrolls sideways on narrow screens">
-          <table className="data-table">
-            <caption className="sr-only">Allocations and chase actions</caption>
-            <thead>
-              <tr>
-                <th scope="col">PO line</th>
-                <th scope="col">Shipment</th>
-                <th scope="col" className="num">Quantity</th>
-                <th scope="col" className="num">Unconfirmed</th>
-                <th scope="col">Status</th>
-                <th scope="col">Reason</th>
-                <th scope="col">Chase</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.allocations.map((a) => {
-                const chaseable = CHASEABLE.includes(a.status);
-                const hasOpen = openDraftAllocations.has(a.id);
-                let hint = '';
-                if (!chaseable) hint = 'Not chaseable: this allocation is excluded.';
-                else if (hasOpen) hint = 'An open draft already exists for this allocation.';
-                return (
-                  <tr key={a.id}>
-                    <td>{a.poLineId}</td>
-                    <td>{a.shipmentId ?? '-'}</td>
-                    <td className="num">{formatNumber(a.quantity)}</td>
-                    <td className="num">{formatNumber(a.unconfirmedUnits)}</td>
-                    <td>{allocationStatusLabel(a.status)}</td>
-                    <td>{a.reason}</td>
-                    <td>
-                      {chaseable && (
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={busy !== null || hasOpen}
-                          aria-label={`Draft chase for ${a.poLineId}`}
-                          onClick={() => void createDraft(a)}
-                        >
-                          Draft chase
-                        </button>
-                      )}
-                      {hint && <div className="muted small">{hint}</div>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableScroll>
-      )}
-
-      <h3>Chase drafts and recorded sends</h3>
-      {detail.drafts.length === 0 ? (
-        <p className="muted">No chase drafts yet. Use Draft chase on a credited or unconfirmed allocation.</p>
-      ) : (
-        detail.drafts.map((draft) => {
-          const send = detail.recordedSends.find((s) => s.draftId === draft.id) ?? null;
-          const replayEligible =
-            mode === 'replay' &&
-            send !== null &&
-            send.status === 'simulated' &&
-            !detail.proposals.some((p: Proposal) => p.sendId === send.id);
-          return (
-            <DraftCard
-              key={draft.id}
-              draft={draft}
-              send={send}
-              replayEligible={replayEligible}
-              busy={busy}
-              perform={perform}
-              reload={reload}
-              caseId={detail.id}
-            />
-          );
-        })
-      )}
+      {drafts.map((draft) => {
+        const send = detail.recordedSends.find((s) => s.draftId === draft.id) ?? null;
+        const focus = current && draft.state === 'draft' && !focusGiven;
+        if (focus) focusGiven = true;
+        return <DraftCard key={draft.id} draft={draft} send={send} mode={mode} busy={busy} perform={perform} reload={reload} focus={focus} />;
+      })}
     </>
   );
 }
@@ -122,19 +103,19 @@ export function ChaseSection({ detail, mode, busy, perform, reload }: ChaseProps
 function DraftCard({
   draft,
   send,
-  replayEligible,
+  mode,
   busy,
   perform,
   reload,
-  caseId,
+  focus,
 }: {
   draft: Draft;
   send: RecordedSend | null;
-  replayEligible: boolean;
+  mode: Mode | null;
   busy: string | null;
   perform: Perform;
   reload: () => Promise<void>;
-  caseId: string;
+  focus: boolean;
 }) {
   const [subject, setSubject] = useState(draft.subject);
   const [body, setBody] = useState(draft.body);
@@ -154,7 +135,7 @@ function DraftCard({
   const idBase = domId('draft', draft.id);
 
   const save = async () => {
-    const r = await perform(`save-${draft.id}`, (t) => api.saveDraft(draft.id, draft.revision, subject, body, t), 'Draft saved. Approve the saved text when it is right.');
+    const r = await perform(`save-${draft.id}`, (t) => api.saveDraft(draft.id, draft.revision, subject, body, t), 'Edit saved. Approve and send when the email is right.');
     if (r) await reload();
   };
 
@@ -162,7 +143,10 @@ function DraftCard({
     const r = await perform(
       `approve-${draft.id}`,
       (t) => api.approveDraft(draft.id, draft.revision, t),
-      (result) => `Approved. Recorded send status: ${sendStatusLabel(result.send)}.`,
+      (result) =>
+        isSimulatedSend(result.send)
+          ? 'Approved. Demo mode: the send was simulated and no email left the app. Choose a demo reply in step 3.'
+          : `Approved. Send status: ${sendStatusLabel(result.send)}.`,
     );
     if (r) await reload();
   };
@@ -179,14 +163,17 @@ function DraftCard({
   return (
     <article className="card" aria-labelledby={`${idBase}-title`}>
       <header className="card-head">
-        <h4 id={`${idBase}-title`}>Chase {draft.chaseReference}</h4>
+        <h4 id={`${idBase}-title`}>
+          Email {draft.chaseReference} about {poLabel(draft.poLineId)}
+        </h4>
         <Badge tone={draft.state === 'frozen' ? 'ok' : draft.state === 'rejected' ? 'warn' : 'neutral'}>{draftStateLabel(draft.state)}</Badge>
-        <span className="muted small">Draft revision {draft.revision}</span>
       </header>
       <dl className="facts">
-        <Field label="Recipient">{draft.recipient}</Field>
-        <Field label="PO line">{draft.poLineId}</Field>
-        <Field label="Draft source">{draft.origin === 'case_template' ? 'Template from case data' : draft.origin === 'model' ? 'Drafted by the model, reviewed by a person' : draft.origin}</Field>
+        <Field label="To" wide>
+          {draft.recipient}
+        </Field>
+        <Field label="Written by">{draft.origin === 'case_template' ? 'Template filled from the part data' : draft.origin === 'model' ? 'Drafted by the model, checked by a person' : draft.origin}</Field>
+        <Field label="Version">{draft.revision}</Field>
       </dl>
 
       {open ? (
@@ -197,35 +184,41 @@ function DraftCard({
           </div>
           <div className="field-block">
             <label htmlFor={`${idBase}-body`}>Message</label>
-            <textarea id={`${idBase}-body`} rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea id={`${idBase}-body`} rows={9} value={body} onChange={(e) => setBody(e.target.value)} data-step-focus={focus && !canApprove ? '' : undefined} />
           </div>
-          {dirty && <p className="warn-text">You have unsaved edits. Save them before approving, because approval sends the saved draft only.</p>}
           <div className="actions">
+            <button type="button" className="btn primary" disabled={!canApprove || busy !== null} data-step-focus={focus && canApprove ? '' : undefined} onClick={() => void approve()}>
+              Approve and send
+            </button>
             <button type="button" className="btn" disabled={!canSave || busy !== null} onClick={() => void save()}>
               Save edit
-            </button>
-            <button type="button" className="btn primary" disabled={!canApprove || busy !== null} onClick={() => void approve()}>
-              Approve &amp; send
             </button>
             <button type="button" className="btn danger" disabled={busy !== null} aria-expanded={rejecting} onClick={() => setRejecting((v) => !v)}>
               Reject draft
             </button>
           </div>
-          <p className="muted small">Approval sends this recipient, subject and message once, exactly as saved above.</p>
+          <p className={dirty ? 'warn-text' : 'muted small'}>
+            {dirty
+              ? 'Save your edit first. Approval sends the saved email only.'
+              : mode === 'replay'
+                ? 'Approval sends this email once, exactly as saved. In demo mode the send is simulated and no email leaves the app.'
+                : 'Approval sends this email once, to this recipient, exactly as saved.'}
+          </p>
           {rejecting && (
             <div className="callout">
               <div className="field-block">
-                <label htmlFor={`${idBase}-reject`}>Reason for rejecting (required)</label>
+                <label htmlFor={`${idBase}-reject`}>Why reject this draft? (required)</label>
                 <textarea id={`${idBase}-reject`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required />
               </div>
               <div className="actions">
                 <button type="button" className="btn danger" disabled={reason.trim() === '' || busy !== null} onClick={() => void reject()}>
-                  Confirm rejection
+                  Reject draft and record the reason
                 </button>
                 <button type="button" className="btn" onClick={() => setRejecting(false)}>
                   Keep draft
                 </button>
               </div>
+              {reason.trim() === '' && <p className="muted small">Add a reason to reject.</p>}
             </div>
           )}
         </form>
@@ -235,16 +228,11 @@ function DraftCard({
             <strong>Subject:</strong> {draft.subject}
           </p>
           <p className="pre">{draft.body}</p>
-          {draft.state === 'rejected' && draft.rejectReason && <p>Rejected: {draft.rejectReason}</p>}
+          {draft.state === 'rejected' && draft.rejectReason && <p>Rejected because: {draft.rejectReason}</p>}
         </div>
       )}
 
-      {send ? (
-        <SendBlock send={send} busy={busy} perform={perform} reload={reload} />
-      ) : (
-        <p className="muted small">No send recorded for this draft.</p>
-      )}
-      {replayEligible && send && <ReplayReplyPanel caseId={caseId} send={send} busy={busy} perform={perform} reload={reload} />}
+      {send ? <SendBlock send={send} busy={busy} perform={perform} reload={reload} /> : draft.state === 'frozen' ? <p className="muted small">No send is recorded for this draft.</p> : null}
     </article>
   );
 }
@@ -258,18 +246,21 @@ function SendBlock({ send, busy, perform, reload }: { send: RecordedSend; busy: 
   return (
     <div className="callout">
       <h5 className="send-title">
-        Recorded send <Badge tone={simulated ? 'replay' : 'neutral'}>{simulated ? REPLAY_SEND_TAG : 'Live send'}</Badge>
+        Send record <Badge tone={simulated ? 'replay' : 'neutral'}>{simulated ? REPLAY_SEND_TAG : 'Live send'}</Badge>
       </h5>
       <dl className="facts compact">
         <Field label="Status">{sendStatusLabel(send)}</Field>
-        <Field label="Recipient">{send.recipient}</Field>
-        <Field label="Approved">{formatStamp(send.approvedAt)}</Field>
-        <Field label="Approved by">{send.actor}</Field>
-        <Field label="Sent">{send.sentAt ? formatStamp(send.sentAt) : simulated ? 'Not sent (simulated)' : 'Not confirmed'}</Field>
-        <Field label="Chase reference">{send.chaseReference}</Field>
-        <Field label="Mode">{simulated ? 'Simulated: no email left the app' : `Live, from ${send.senderMailbox ?? 'the recorded mailbox'}`}</Field>
+        <Field label="To" wide>
+          {send.recipient}
+        </Field>
+        <Field label="Approved by">
+          {send.actor}, {formatStampShort(send.approvedAt)}
+        </Field>
+        <Field label="Sent">{send.sentAt ? formatStampShort(send.sentAt) : simulated ? 'Not sent. This was simulated.' : 'Not confirmed'}</Field>
+        <Field label="Reference">{send.chaseReference}</Field>
+        <Field label="How">{simulated ? 'Simulated in demo mode. No email left the app.' : `Live, from ${send.senderMailbox ?? 'the recorded mailbox'}`}</Field>
       </dl>
-      {send.failureReason && <p className="warn-text">Failure: {send.failureReason}</p>}
+      {send.failureReason && <p className="warn-text">The send failed: {send.failureReason}</p>}
       {send.status === 'delivery_unknown' && !simulated && (
         <div className="actions">
           <button type="button" className="btn" disabled={busy !== null} onClick={() => void check()}>
@@ -277,47 +268,6 @@ function SendBlock({ send, busy, perform, reload }: { send: RecordedSend; busy: 
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-const SCENARIOS: { value: ReplayScenario; label: string }[] = [
-  { value: 'split', label: 'Split: 6,000 Friday 18 December before shift, 14,000 Monday 21 December' },
-  { value: 'slip', label: 'Slip: all 20,000 on Monday 21 December' },
-  { value: 'pending', label: 'Pending: an estimate, not confirmed (needs a manual correction)' },
-];
-
-function ReplayReplyPanel({ caseId, send, busy, perform, reload }: { caseId: string; send: RecordedSend; busy: string | null; perform: Perform; reload: () => Promise<void> }) {
-  const [scenario, setScenario] = useState<ReplayScenario>('split');
-  const selectId = domId('replay-scenario', send.id);
-  const simulate = async () => {
-    const r = await perform(
-      `replay-${send.id}`,
-      (t) => api.replayReply(caseId, send.id, scenario, t),
-      'Simulated supplier reply created. It is a labelled replay fixture; review it under Supplier replies.',
-    );
-    if (r) await reload();
-  };
-  return (
-    <div className="callout replay">
-      <p>
-        <Badge tone="replay">{REPLAY_SEND_TAG}</Badge> No real supplier message is involved. The reply is a checked-in synthetic fixture.
-      </p>
-      <div className="field-block">
-        <label htmlFor={selectId}>Replay scenario</label>
-        <select id={selectId} value={scenario} onChange={(e) => setScenario(e.target.value as ReplayScenario)}>
-          {SCENARIOS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="actions">
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => void simulate()}>
-          Simulate supplier reply (replay)
-        </button>
-      </div>
     </div>
   );
 }

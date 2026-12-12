@@ -29,7 +29,7 @@ export function TokenProvider({ children }: { children: ReactNode }) {
     async (action) => {
       let token = tokenRef.current;
       if (!token) {
-        const entered = await ask('Enter the local operator token to make changes.');
+        const entered = await ask('Enter the operator token to make changes.');
         if (!entered) throw new WriteCancelled();
         token = entered;
         tokenRef.current = entered;
@@ -39,7 +39,7 @@ export function TokenProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (!(err instanceof ApiError) || err.status !== 401) throw err;
         tokenRef.current = null;
-        const retry = await ask('The operator token was missing or rejected. Paste it again to retry this action.');
+        const retry = await ask('The operator token was missing or wrong. Paste it again to retry this action.');
         if (!retry) throw new WriteCancelled();
         tokenRef.current = retry;
         return action(retry);
@@ -97,7 +97,7 @@ function TokenDialog({ message, onDone }: { message: string; onDone: (token: str
         >
           <h2 id="token-title">Operator token</h2>
           <p id="token-desc">
-            {message} The backend prints this token at startup in replay mode. It stays in memory on this page and is not stored.
+            {message} The backend prints this token when it starts. It stays in memory on this page and is never stored.
           </p>
           <label htmlFor="token-input">Operator token</label>
           <input

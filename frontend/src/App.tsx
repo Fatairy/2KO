@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type CaseList } from './api';
 import { CasePage } from './CasePage';
-import { errorText, modeLabel } from './format';
+import { errorText } from './format';
 import { QueuePage } from './QueuePage';
 import { TokenProvider } from './operatorToken';
 
@@ -74,21 +74,12 @@ function Shell() {
       </a>
       <header className="app-header">
         <a className="brand" href="#/">
-          2KO Shortage Radar
+          Shortage Radar
         </a>
-        {list && <span className="mode-chip">{modeLabel(list.mode)} mode</span>}
+        {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
+        {mode === 'fixture' && <span className="mode-chip">Read-only: changes are refused</span>}
+        {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
       </header>
-
-      {mode === 'replay' && (
-        <div className="banner banner-replay" role="note">
-          <strong>Replay mode.</strong> Supplier sends and replies are simulated and labelled. No email reaches a supplier.
-        </div>
-      )}
-      {mode === 'fixture' && (
-        <div className="banner" role="note">
-          <strong>Fixture mode.</strong> Read-only. Changes are refused.
-        </div>
-      )}
 
       <main id="main" className="page" tabIndex={-1}>
         {route.name === 'case' ? (

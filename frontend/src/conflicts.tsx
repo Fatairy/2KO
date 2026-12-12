@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type CaseDetail, type Conflict, type Evidence, type Milestone } from './api';
-import { Badge, EvidenceRefs, domId, type Perform } from './components';
-import { claimSourceLabel, formatStamp } from './format';
+import { Badge, SourceLink, domId, type Perform } from './components';
+import { claimSourceLabel, claimStatusLabel, formatStampShort } from './format';
 
 interface ConflictsProps {
   detail: CaseDetail;
@@ -12,9 +12,7 @@ interface ConflictsProps {
 }
 
 export function ConflictsSection(props: ConflictsProps) {
-  if (props.detail.conflicts.length === 0) {
-    return <p className="muted">No shipment status conflicts for this material.</p>;
-  }
+  if (props.detail.conflicts.length === 0) return null;
   return (
     <>
       {props.detail.conflicts.map((c) => (
@@ -24,9 +22,31 @@ export function ConflictsSection(props: ConflictsProps) {
   );
 }
 
+const SOURCE_SUBJECT: Record<string, string> = {
+  tracker: 'The logistics tracker',
+  shipment_export: 'The ERP shipment export',
+  purchase_order: 'The purchase order',
+};
+
+/** The two claims in plain words, built from the data rather than the server's reason string. */
+function conflictIntro(claims: Milestone[], open: boolean): string {
+  const parts = claims.map((c) => {
+    const who = SOURCE_SUBJECT[c.source] ?? `The ${claimSourceLabel(c.source).toLowerCase()}`;
+    const when = c.observedAt ? formatStampShort(c.observedAt) : 'no observation time';
+    return `${who} says ${claimStatusLabel(c.status).toLowerCase()} (${when}).`;
+  });
+  return `${parts.join(' ')}${open ? ' Your choice records which status is current; it does not change the forecast.' : ''}`;
+}
+
+function claimLine(claim: Milestone): string {
+  return `${claimSourceLabel(claim.source)}: ${claimStatusLabel(claim.status)}, ${claim.observedAt ? `observed ${formatStampShort(claim.observedAt)}` : 'observation time unknown'}`;
+}
+
 function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById }: ConflictsProps & { conflict: Conflict }) {
   const [selected, setSelected] = useState<string>('');
   const [reason, setReason] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
+  const resultRef = useRef<HTMLHeadingElement>(null);
   const idBase = domId('conflict', conflict.id);
   const open = conflict.status === 'open';
   const claims: Milestone[] = conflict.claims;
@@ -35,7 +55,16 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
   const selectedClaim = claims.find((c) => c.id === conflict.selectedClaimId) ?? null;
   const canSave = open && selected !== '' && reason.trim() !== '';
 
+  // After saving, the result heading takes focus so the outcome is announced where the form was.
+  useEffect(() => {
+    if (justSaved && !open) {
+      resultRef.current?.focus({ preventScroll: true });
+      setJustSaved(false);
+    }
+  }, [justSaved, open]);
+
   const save = async () => {
+    const chosen = claims.find((c) => c.id === selected);
     const r = await perform(
       `conflict-${conflict.id}`,
       (t) =>
@@ -51,63 +80,60 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
           },
           t,
         ),
-      'Status choice saved. Credited supply and the forecast are unchanged.',
+      `You chose the ${chosen ? claimSourceLabel(chosen.source) : 'status'}. This does not change the forecast.`,
     );
     if (r) {
       setReason('');
+      setJustSaved(true);
       applyCase(r.case);
     }
   };
 
   return (
-    <article className="card" aria-labelledby={`${idBase}-title`}>
+    <section className="panel conflict" aria-labelledby={`${idBase}-title`}>
       <header className="card-head">
-        <h3 id={`${idBase}-title`}>Shipment {conflict.shipmentId ?? '(not attributed)'}: status disagreement</h3>
-        <Badge tone={open ? 'warn' : 'ok'}>{open ? 'Open: choose a status' : 'Status chosen'}</Badge>
+        <h3 id={`${idBase}-title`} tabIndex={-1} ref={resultRef}>
+          {open ? `Two sources disagree about shipment ${conflict.shipmentId ?? '(not attributed)'}` : `Shipment ${conflict.shipmentId ?? '(not attributed)'}: status chosen`}
+        </h3>
+        <Badge tone={open ? 'warn' : 'ok'}>{open ? 'Choose the right status' : 'Status chosen'}</Badge>
       </header>
-      <p>{conflict.reason}</p>
+      <p>{conflictIntro(claims, open)}</p>
 
-      <div className="claims" role="list" aria-label="Competing status claims">
-        {claims.map((claim) => (
-          <div className={`claim${conflict.selectedClaimId === claim.id ? ' claim-selected' : ''}`} role="listitem" key={claim.id}>
-            <h4>{claimSourceLabel(claim.source)}</h4>
-            <dl className="facts compact">
-              <div>
-                <dt>Status claimed</dt>
-                <dd>{claim.status}</dd>
-              </div>
-              <div>
-                <dt>Observed</dt>
-                <dd>{claim.observedAt ? formatStamp(claim.observedAt) : 'Observation time unknown'}</dd>
-              </div>
-            </dl>
-            <p className="small muted">Source rows</p>
-            <EvidenceRefs ids={claim.evidenceIds} byId={evidenceById} />
-            {claim.evidenceIds.map((id) => {
-              const item = evidenceById.get(id);
-              return item ? (
-                <blockquote key={id} className="excerpt">
-                  {item.excerpt}
-                </blockquote>
-              ) : null;
-            })}
-            {conflict.selectedClaimId === claim.id && <Badge tone="ok">Selected status</Badge>}
-          </div>
-        ))}
+      <div className="claims" role="list" aria-label="The two sources">
+        {claims.map((claim) => {
+          const chosen = conflict.selectedClaimId === claim.id;
+          return (
+            <div className={`claim${chosen ? ' claim-selected' : ''}`} role="listitem" key={claim.id}>
+              <h4>{claimSourceLabel(claim.source)}</h4>
+              <p className="claim-status">{claimStatusLabel(claim.status)}</p>
+              <p className="muted small">{claim.observedAt ? `Observed ${formatStampShort(claim.observedAt)}` : 'Observation time unknown'}</p>
+              {claim.evidenceIds.map((id) => {
+                const item = evidenceById.get(id);
+                return item ? (
+                  <blockquote key={id} className="excerpt">
+                    {item.excerpt}
+                  </blockquote>
+                ) : null;
+              })}
+              <p className="small">
+                <SourceLink ids={claim.evidenceIds} title={claimSourceLabel(claim.source)} label="Open source" />
+              </p>
+              {chosen && <Badge tone="ok">Chosen</Badge>}
+            </div>
+          );
+        })}
       </div>
 
       {open ? (
         <form className="stack" onSubmit={(e) => e.preventDefault()}>
           <fieldset className="choice-group">
-            <legend>Status to keep for this shipment</legend>
+            <legend>Which status is right for this shipment?</legend>
             {claims.map((claim) => {
               const inputId = domId('claim', claim.id);
               return (
                 <div className="choice" key={claim.id}>
                   <input id={inputId} type="radio" name={domId('choice', conflict.id)} value={claim.id} checked={selected === claim.id} onChange={() => setSelected(claim.id)} />
-                  <label htmlFor={inputId}>
-                    {claimSourceLabel(claim.source)}: {claim.status}, {claim.observedAt ? `observed ${formatStamp(claim.observedAt)}` : 'observation time unknown'}
-                  </label>
+                  <label htmlFor={inputId}>{claimLine(claim)}</label>
                 </div>
               );
             })}
@@ -121,21 +147,23 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
               Save status choice
             </button>
           </div>
-          <p className="muted small">This choice records which status is current. It does not change credited supply or the forecast.</p>
+          <p className="muted small">
+            {selected === '' ? 'Pick a source. ' : ''}
+            {reason.trim() === '' ? 'Add a reason. ' : ''}
+          </p>
         </form>
       ) : (
         <div className="stack">
           <p>
-            Selected: <strong>{selectedClaim ? `${claimSourceLabel(selectedClaim.source)}, ${selectedClaim.status}` : conflict.selectedClaimId ?? '-'}</strong>
+            You chose the <strong>{selectedClaim ? `${claimSourceLabel(selectedClaim.source)} (${claimStatusLabel(selectedClaim.status).toLowerCase()})` : conflict.selectedClaimId ?? '-'}</strong>. This does not change the forecast.
           </p>
           {savedDecision && (
             <p className="small">
-              Saved by {savedDecision.actor} at {formatStamp(savedDecision.at)}. Reason: {savedDecision.reason}
+              Chosen by {savedDecision.actor}, {formatStampShort(savedDecision.at)}. Reason: {savedDecision.reason}
             </p>
           )}
-          <p className="muted small">This choice does not change credited supply. A different choice cannot be saved for this conflict version.</p>
         </div>
       )}
-    </article>
+    </section>
   );
 }

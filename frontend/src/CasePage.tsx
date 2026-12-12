@@ -1,43 +1,47 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, api, WriteCancelled, type CaseDetail, type Mode } from './api';
-import { Badge, Field, NoticeBanner, Section, TableScroll, domId, evidenceAnchor, EvidenceRefs, type NoticeState, type Perform } from './components';
-import { ChaseSection } from './chase';
+import { Badge, NoticeBanner, SourceLink, SourcesProvider, type NoticeState, type Perform } from './components';
 import { ConflictsSection } from './conflicts';
-import { ForecastColumn } from './forecast';
-import { ProposalsSection } from './proposals';
+import { Details } from './details';
 import {
-  claimSourceLabel,
+  describeError,
   errorText,
-  formatDay,
-  formatEta,
+  formatDayLong,
   formatNumber,
-  formatStamp,
-  milestoneTypeLabel,
-  reviewLabel,
+  formatStampShort,
+  partName,
+  plantName,
   riskLabel,
-  REPLAY_SEND_TAG,
-  allocationStatusLabel,
+  weekOfCaseId,
 } from './format';
 import { useWriter } from './operatorToken';
+import { nextStepLine, Stepper } from './steps';
+import { riskSentence } from './story';
+import { boardMax, WeekBoard } from './weekboard';
 
 interface CasePageProps {
   caseId: string;
   mode: Mode | null;
 }
 
+type Scenario = 'working' | 'late';
+type ScopedNotice = NoticeState & { scope: 'steps' | 'conflict' };
+
 export function CasePage({ caseId, mode }: CasePageProps) {
   const write = useWriter();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [notice, setNotice] = useState<ScopedNotice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<Scenario>('working');
+  const focusAfterUpdate = useRef(false);
 
   const load = useCallback(async () => {
     try {
       setDetail(await api.getCase(caseId));
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError && err.status === 404 ? `No case found for ${caseId}.` : errorText(err));
+      setLoadError(err instanceof ApiError && err.status === 404 ? `There is no part for ${caseId}. It may have dropped out of the current forecast.` : errorText(err));
     }
   }, [caseId]);
 
@@ -47,30 +51,44 @@ export function CasePage({ caseId, mode }: CasePageProps) {
     void load();
   }, [load]);
 
+  // After an action the page updates in place. Keyboard focus moves to the next step's main control, or to the result heading.
+  useEffect(() => {
+    if (!focusAfterUpdate.current || !detail) return;
+    focusAfterUpdate.current = false;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>('[data-step-focus]');
+      target?.focus({ preventScroll: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detail]);
+
   // Every write goes through the token gate. A 409 is shown and the case reloaded; it is never retried silently.
   const perform: Perform = async <T,>(
     key: string,
     action: (token: string) => Promise<T>,
     successText?: string | ((result: T) => string),
   ): Promise<T | undefined> => {
+    const scope = key.startsWith('conflict-') ? 'conflict' : 'steps';
     setBusy(key);
     setNotice(null);
+    focusAfterUpdate.current = false;
     try {
       const result = await write(action);
       if (successText !== undefined) {
-        setNotice({ tone: 'ok', text: typeof successText === 'function' ? successText(result) : successText });
+        // Where the page itself shows the outcome (a result card, a new step, the boards), the message is only announced.
+        const silent = /^(create|approve|replay|preview|correct|accept|conflict|paste)-?/.test(key);
+        setNotice({ tone: 'ok', scope, silent, text: typeof successText === 'function' ? successText(result) : successText });
       }
+      focusAfterUpdate.current = !key.startsWith('conflict-');
       return result;
     } catch (err) {
       if (err instanceof WriteCancelled) {
-        setNotice({ tone: 'error', text: err.message });
+        setNotice({ tone: 'error', scope, text: err.message });
       } else if (err instanceof ApiError && err.status === 409) {
-        setNotice({ tone: 'error', text: `${err.message} The case has been reloaded from the server. Review the current state before acting again.` });
+        setNotice({ tone: 'error', scope, text: describeError(err) });
         void load();
-      } else if (err instanceof ApiError) {
-        setNotice({ tone: 'error', text: `${err.message} (${err.code}, HTTP ${err.status})` });
       } else {
-        setNotice({ tone: 'error', text: errorText(err) });
+        setNotice({ tone: 'error', scope, text: describeError(err) });
       }
       return undefined;
     } finally {
@@ -89,254 +107,141 @@ export function CasePage({ caseId, mode }: CasePageProps) {
             Try again
           </button>
           <a className="btn" href="#/">
-            Back to the queue
+            Back to all parts
           </a>
         </div>
       </div>
     ) : (
-      <p role="status">Loading case…</p>
+      <p role="status">Loading the part…</p>
     );
   }
 
-  const lastRefresh = detail.lastRefresh;
-  const forecastRevisionText = `Projection revision ${detail.projectionRevision}, case revision ${detail.revision}`;
+  const week = weekOfCaseId(detail.id);
+  const sameViews =
+    detail.working !== null &&
+    detail.comparison !== null &&
+    detail.working.days.length === detail.comparison.days.length &&
+    detail.working.days.every((d, i) => d.closing === detail.comparison!.days[i].closing && d.unmet === detail.comparison!.days[i].unmet);
+  const next = nextStepLine(detail, mode);
+  const goToNext = () => {
+    const target = document.querySelector<HTMLElement>('[data-step-focus]') ?? document.querySelector<HTMLElement>('.conflict input[type="radio"]');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  };
+  const forecast = scenario === 'late' && detail.comparison && !sameViews ? detail.comparison : detail.working ?? detail.comparison;
+  const showingLate = forecast !== null && forecast === detail.comparison && detail.working !== null;
+  const max = boardMax(detail.working, detail.comparison);
+  const riskTone = detail.risk === 'shortage' ? 'risk' : detail.risk === 'clear' ? 'ok' : 'warn';
+  const comparisonShort = detail.comparison && detail.comparison.deficitUnits > 0 && detail.working && detail.working.deficitUnits === 0;
+  const lateLabel = 'If unconfirmed deliveries are late';
 
   return (
-    <>
+    <SourcesProvider evidence={evidenceById}>
       <nav aria-label="Breadcrumb" className="crumbs">
-        <a href="#/">All cases</a>
+        <a href="#/">All parts</a>
       </nav>
 
       <header className="case-header">
-        <p className="eyebrow">
-          {detail.plant} · {detail.materialId}
-        </p>
-        <h1>Carton shortage case</h1>
-        <p className="case-id">
-          <span className="sr-only">Case ID: </span>
-          <code>{detail.id}</code>
-        </p>
-        <div className="badges">
-          <Badge tone="risk">Risk: {riskLabel(detail.risk)}</Badge>
-          {detail.riskScenario && <Badge tone="warn">{detail.riskScenario}</Badge>}
-          <Badge>{reviewLabel(detail.reviewState)}</Badge>
-          {mode === 'replay' && <Badge tone="replay">REPLAY · simulated sends and fixture replies</Badge>}
+        <div className="case-title-row">
+          <h1>
+            {partName(detail)} <span className="part-id">({detail.materialId})</span>
+          </h1>
+          <div className="badges">
+            <Badge tone={riskTone}>{riskLabel(detail.risk)}</Badge>
+            {mode === 'replay' && <Badge tone="replay">Demo mode</Badge>}
+          </div>
         </div>
-        <dl className="facts">
-          <Field label="First unmet day">{detail.firstShortDay ? formatDay(detail.firstShortDay) : detail.risk === 'unavailable' ? 'Not available' : 'None in the active window'}</Field>
-          <Field label="Deficit in window">{detail.deficitUnits === null ? '-' : `${formatNumber(detail.deficitUnits)} units`}</Field>
-          <Field label="Next dock arrival">{detail.nextDockEta ? formatEta(detail.nextDockEta) : 'None booked'}</Field>
-          <Field label="Affected PO lines">{detail.affectedLines.length ? detail.affectedLines.join(', ') : 'None'}</Field>
-          <Field label="Forecast as of">{formatStamp(detail.asOf)}</Field>
-          <Field label="Stock cut-off">{formatStamp(detail.stockCutoff)}</Field>
-          <Field label="Last refresh">
-            {lastRefresh
-              ? `${lastRefresh.result}${lastRefresh.errorCode ? ` (${lastRefresh.errorCode})` : ''} at ${formatStamp(lastRefresh.attemptedAt)}`
-              : 'No refresh attempt yet'}
-          </Field>
-        </dl>
-        <p className="muted small">{forecastRevisionText}</p>
+        <p className="case-where">
+          {plantName(detail.plant)}{week ? `, week ${week}` : ''}
+        </p>
+        <p className="case-story">{riskSentence(detail, detail)}</p>
+        <p className="muted small">
+          Forecast version {detail.projectionRevision}. Data from {formatStampShort(detail.asOf)}.
+          {detail.reviewState === 'proposal_pending' ? ' A supplier reply is waiting for review.' : ''}
+        </p>
+        <div className="next-step">
+          <p>{next.text}</p>
+          {next.action && (
+            <button type="button" className="btn primary" onClick={goToNext}>
+              {next.text.startsWith('Done') ? 'Show the result' : 'Go to this step'}
+            </button>
+          )}
+        </div>
       </header>
 
+      {detail.retired && (
+        <div className="notice notice-error" role="alert">
+          This part is no longer in the current forecast, so changes are refused. Reload plant data on <a href="#/">the home page</a> and open the current part.
+        </div>
+      )}
       {detail.unavailableReason && (
         <div className="notice notice-error" role="alert">
-          <strong>Unavailable:</strong> {detail.unavailableReason}. Shortage figures are withheld for this case.
+          No forecast is possible for this part: {detail.unavailableReason}. Shortage figures are withheld.
         </div>
       )}
 
-      <NoticeBanner notice={notice} />
-
-      <Section id="forecast-title" title="Carton stock forecast" note="Booked deliveries and reviewed decisions are shown next to the delay scenario. Both use the same stock assumption.">
-        <div className="forecast-grid">
-          <ForecastColumn forecast={detail.working} title="Working projection" unavailable="The working projection is unavailable for this case." />
-          <ForecastColumn forecast={detail.comparison} title="Delay scenario" unavailable="The delay scenario is unavailable for this case." />
+      <section className="board-section" aria-labelledby="board-title">
+        <div className="board-head">
+          <h2 id="board-title">Stock at the end of each day</h2>
+          {detail.working && detail.comparison && !sameViews && (
+            <div className="segmented" role="group" aria-label="Which forecast to show">
+              <button type="button" aria-pressed={!showingLate} onClick={() => setScenario('working')}>
+                With booked deliveries
+              </button>
+              <button type="button" aria-pressed={showingLate} onClick={() => setScenario('late')}>
+                {lateLabel}
+              </button>
+            </div>
+          )}
         </div>
-        {detail.priorWorking && (
-          <details className="prior">
-            <summary>Prior working projection (before the latest accepted decision)</summary>
-            <ForecastColumn forecast={detail.priorWorking} title="Prior working projection" />
-          </details>
-        )}
-      </Section>
-
-      <Section id="milestones-title" title="Milestones and allocations" note="Each row keeps its source status, observation time and original locator.">
-        <h3>Milestones</h3>
-        {detail.milestones.length === 0 ? (
-          <p className="muted">No milestones for this material.</p>
-        ) : (
-          <TableScroll label="Milestones, scrolls sideways on narrow screens">
-            <table className="data-table">
-              <caption className="sr-only">Milestones and their sources</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Milestone</th>
-                  <th scope="col">PO line</th>
-                  <th scope="col">Shipment</th>
-                  <th scope="col">Date</th>
-                  <th scope="col" className="num">Quantity</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Source and observation</th>
-                  <th scope="col">Evidence</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.milestones.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      {milestoneTypeLabel(m.type)}
-                      <div className="muted small">{m.scope.replace('_', ' ')}</div>
-                    </td>
-                    <td>{m.poLineId ?? 'Not attributed'}</td>
-                    <td>{m.shipmentId ?? '-'}</td>
-                    <td>
-                      {m.date ? formatDay(m.date) : '-'}
-                      {m.time ? `, ${m.time}` : ''}
-                    </td>
-                    <td className="num">{m.quantity === null ? '-' : formatNumber(m.quantity)}</td>
-                    <td>{m.status}</td>
-                    <td>
-                      {claimSourceLabel(m.source)}
-                      <div className="muted small">{m.observedAt ? `observed ${formatStamp(m.observedAt)}` : 'observation time unknown'}</div>
-                    </td>
-                    <td>
-                      <EvidenceRefs ids={m.evidenceIds} byId={evidenceById} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        )}
-
-        <h3>Allocation status and installments</h3>
-        {detail.allocations.length === 0 ? (
-          <p className="muted">No allocations for this material.</p>
-        ) : (
-          detail.allocations.map((a) => (
-            <article className="card" key={a.id} aria-labelledby={domId('alloc', a.id)}>
-              <h4 id={domId('alloc', a.id)}>
-                {a.poLineId}
-                {a.shipmentId ? ` · ${a.shipmentId}` : ''}
-              </h4>
-              <dl className="facts compact">
-                <Field label="Status">{allocationStatusLabel(a.status)}</Field>
-                <Field label="Allocated">{formatNumber(a.quantity)} units</Field>
-                <Field label="Unconfirmed">{formatNumber(a.unconfirmedUnits)} units</Field>
-                <Field label="Reason">{a.reason}</Field>
-              </dl>
-              <EvidenceRefs ids={a.evidenceIds} byId={evidenceById} />
-              {a.installments.length > 0 && (
-                <TableScroll label={`Installments for ${a.poLineId}`}>
-                  <table className="data-table">
-                    <caption className="sr-only">Installments for {a.poLineId}</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Dock ETA</th>
-                        <th scope="col">Credited date</th>
-                        <th scope="col" className="num">Quantity</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {a.installments.map((i) => (
-                        <tr key={i.id}>
-                          <td>{formatEta(i.dockEta)}</td>
-                          <td>{i.creditedDate ? formatDay(i.creditedDate) : 'Not credited in this window'}</td>
-                          <td className="num">{formatNumber(i.quantity)}</td>
-                          <td>{i.status}</td>
-                          <td>{i.reason}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableScroll>
-              )}
-            </article>
-          ))
-        )}
-      </Section>
-
-      <Section
-        id="chase-title"
-        title="Supplier chase"
-        note={
+        {forecast ? (
           <>
-            Drafts are reviewed and approved by a person before anything is sent. Approval sends the exact saved text once.{' '}
-            {mode === 'replay' && <Badge tone="replay">{REPLAY_SEND_TAG}</Badge>}
+            <WeekBoard forecast={forecast} max={max} label={showingLate ? lateLabel : 'With booked deliveries'} />
+            <p className="board-note">
+              {sameViews
+                ? 'No unconfirmed deliveries, so both views match.'
+                : showingLate
+                ? 'This board leaves out deliveries nobody has confirmed. The supplier’s reply decides whether it or the other board is real.'
+                : forecast.deficitUnits > 0
+                  ? `Short ${formatNumber(forecast.deficitUnits)} from ${formatDayLong(forecast.firstShortDay)}.`
+                  : 'Every day is covered if the booked deliveries arrive.'}{' '}
+              {comparisonShort && !showingLate && !sameViews && detail.comparison && (
+                <button type="button" className="link-btn" onClick={() => setScenario('late')}>
+                  Show the late case: short {formatNumber(detail.comparison.deficitUnits)} on {formatDayLong(detail.comparison.firstShortDay)}
+                </button>
+              )}
+            </p>
+            <p className="board-note muted small">
+              Starting stock: {forecast.stockBasis}.
+            </p>
+            <p className="board-note source-links">
+              <SourceLink ids={forecast.stockEvidenceIds} title="Starting stock" label="Source for starting stock" />
+              <SourceLink ids={forecast.demandEvidenceIds} title="Daily use" label="Source for daily use" />
+            </p>
           </>
-        }
-      >
-        <ChaseSection detail={detail} mode={mode} busy={busy} perform={perform} reload={load} />
-      </Section>
-
-      <Section id="replies-title" title="Supplier replies" note="A reply changes the working forecast only after a preview and a reviewed acceptance.">
-        <ProposalsSection detail={detail} mode={mode} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} />
-      </Section>
-
-      <Section id="conflicts-title" title="Shipment status conflicts" note="Choosing a status records a decision. It does not change credited supply.">
-        <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
-      </Section>
-
-      <Section id="events-title" title="History" note="Each decision records who acted, why, and the projection revision before and after.">
-        {detail.events.length === 0 ? (
-          <p className="muted">No decisions recorded yet.</p>
         ) : (
-          <TableScroll label="History, scrolls sideways on narrow screens">
-            <table className="data-table">
-              <caption className="sr-only">Audit events for this case</caption>
-              <thead>
-                <tr>
-                  <th scope="col">When</th>
-                  <th scope="col">Event</th>
-                  <th scope="col">Actor</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Projection revision</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.events.map((e) => (
-                  <tr key={e.id}>
-                    <td>{formatStamp(e.at)}</td>
-                    <td>
-                      {e.type}
-                      <div className="muted small">target {e.targetId}</div>
-                    </td>
-                    <td>{e.actor}</td>
-                    <td>{e.reason}</td>
-                    <td>
-                      {e.beforeProjectionRevision ?? '-'} → {e.afterProjectionRevision ?? '-'}
-                      {e.beforeProjectionRevision !== null && e.beforeProjectionRevision === e.afterProjectionRevision && (
-                        <div className="muted small">status only, same revision</div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+          <p className="muted">There is no forecast for this part.</p>
         )}
-      </Section>
+      </section>
 
-      <Section id="evidence-title" title="Evidence" note="Each entry shows the original locator and the excerpt that supports it.">
-        {detail.evidence.length === 0 ? (
-          <p className="muted">No evidence rows are linked to this case.</p>
-        ) : (
-          <ol className="evidence-list">
-            {detail.evidence.map((e) => (
-              <li key={e.id} id={evidenceAnchor(e.id)} tabIndex={-1}>
-                <p>
-                  <code className="locator">{e.locator}</code>
-                </p>
-                <p className="muted small">
-                  {e.sourceType} · observed {e.observedAt ? formatStamp(e.observedAt) : 'time unknown'} · origin {e.origin}
-                </p>
-                <blockquote className="excerpt">{e.excerpt}</blockquote>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Section>
-    </>
+      <section className="steps-section" aria-labelledby="steps-title">
+        <h2 id="steps-title">What to do next</h2>
+        <NoticeBanner notice={notice?.scope === 'steps' ? notice : null} />
+        <Stepper detail={detail} mode={mode} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} />
+      </section>
+
+      {detail.conflicts.length > 0 && (
+        <section className="conflict-section" aria-labelledby="conflict-heading">
+          <h2 id="conflict-heading" className="sr-only">
+            Sources disagree
+          </h2>
+          <NoticeBanner notice={notice?.scope === 'conflict' ? notice : null} />
+          <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
+        </section>
+      )}
+
+      <Details detail={detail} evidenceById={evidenceById} />
+    </SourcesProvider>
   );
 }

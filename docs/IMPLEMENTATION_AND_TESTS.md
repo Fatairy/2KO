@@ -43,8 +43,8 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **123 passed** in about 2.2 s |
-| `… pytest -q tests/test_radar.py` | 34 passed |
+| `.venv/bin/python -m pytest -q` | **124 passed** in about 2.4 s |
+| `… pytest -q tests/test_radar.py` | 35 passed |
 | `… pytest -q tests/test_api.py` | 24 passed |
 | `… pytest -q tests/test_adapters.py` | 15 passed |
 | `… pytest -q tests/test_flows.py` | 14 passed |
@@ -58,7 +58,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (section 5) |
 | Browser runs in Chrome against `127.0.0.1:8000` (replay and live) | Completed (section 8) |
 
-Test count by file: radar 34, API and workflow 24, flows 14, fixes 28, adapters 15, real-snapshot 8. Total 123.
+Test count by file: radar 35, API and workflow 24, flows 14, fixes 28, adapters 15, real-snapshot 8. Total 124.
 
 ## 3. Observed forecast numbers (authorized local snapshot)
 
@@ -291,3 +291,37 @@ A code review of the branch against `main` found ten bugs. All ten are fixed, wi
 | 10 | `nextDockEta` could show an overdue or superseded booking | It is taken from credited or scheduled installments after the overdue and review rules |
 
 After the fixes, the replay walkthrough still passes on the real snapshot, and the frontend typecheck and build pass. The contract fixtures were regenerated: they gain `retired: false`, and the reload fixture's `nextDockEta` becomes `2026-12-18T05:30:00`. Their timestamps and generated IDs changed as well.
+
+## 12. Frontend redesign
+
+The UI was redesigned for planners, following [FRONTEND_PLAN.md](FRONTEND_PLAN.md). Every feature, API call, approval gate and demo label is unchanged.
+
+- **Home:** "This week at Hamburg" lists the parts that need attention first. Each has a one-sentence risk story and a small week chart. Covered parts are folded away.
+- **Case page:** a plain-language headline and a "Next:" line with a button to the current step. The week board shows the stock left at the end of each day; a short day shows the word "Short", the amount and a hatched mark. A toggle switches between "With booked deliveries" and "If unconfirmed deliveries are late".
+- **Four numbered steps** follow the real state of the case: ask the supplier, approve and send, supplier reply, update the forecast. Each action updates in place and moves keyboard focus to the next control. The review step frames the decision in one sentence ("Friday ends with 400 left, instead of 14,400 if the booking held or short 5,600 if it is late") above before-and-after boards.
+- **Sources** open in a side panel from the numbers that cite them. Deliveries, dates, sources and history sit in collapsed sections.
+- **Look and feel:** Barlow Condensed for display and Source Sans 3 for body text, both bundled through `@fontsource`. Light and dark themes; `?theme=light` or `?theme=dark` overrides the OS setting.
+- **Backend:** case summaries and details gain `materialName`, the component description from master data, so the UI shows real part names. One test was added and the contract fixtures were regenerated.
+
+The redesign went through three review rounds in the browser. Two flows broke and were fixed:
+- After a reply was rejected, the demo reply picker disappeared, leaving the planner stuck.
+- The slip reply's sentence contradicted itself.
+
+Checks on the final build (replay mode, real local snapshot, Chrome at 1512×797):
+
+| Check | Result |
+|---|---|
+| `npm --prefix frontend ci` from clean, `typecheck`, `build` | Pass, 0 vulnerabilities |
+| `.venv/bin/python -m pytest -q` | 124 passed |
+| Carton: booked, late, after the split | Friday 14,400 left; short 5,600; 400 left after Accept |
+| Slip, then Reject, then Split | The slip sentence is correct. After the Reject, focus goes to the reply picker, which offers only split and pending. Accepting the split gives 400. |
+| Chase again, then a pending reply | The manual correction form appears, pre-filled from the quote |
+| ProRotor status conflict | Plain-language sources side by side; the saved choice shows who and when after a reload |
+| Keyboard | "Go to this step" is the 4th Tab stop and "Ask the supplier" the 11th; focus is visible |
+| Restart persistence | After a server restart on the same database, forecast version 2, the accepted reply and the waiting pending reply all remain |
+| 390px width, light theme | No page-level horizontal scroll, checked in a 390px iframe because the browser window could not be resized; the light theme reads well |
+
+Not checked in a browser:
+- **Live-mode controls:** the paste form and Check Gmail replies show only in live mode, confirmed in code.
+- **Reduced motion:** set in CSS, not exercised.
+
