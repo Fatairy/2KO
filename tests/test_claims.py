@@ -203,6 +203,100 @@ def test_unknown_ids_are_404(loaded):
     assert client.get("/api/messages/nope").status_code == 404
 
 
+def test_oc_fixture_page_box_resolves_and_serves_pdf(loaded):
+    client, _, data_dir, _ = loaded
+    rel = "suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf"
+    pdf_path = data_dir / rel
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pdf_bytes = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+    pdf_path.write_bytes(pdf_bytes)
+    ev_id = "ev:361f58237bab:p1:0.7988,0.1613"
+    r = client.get(f"/api/evidence/{ev_id}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["evidence"]["id"] == ev_id
+    assert body["evidence"]["locator"]["kind"] == "page_box"
+    assert body["document"]["kind"] == "pdf"
+    assert body["document"]["path"] == rel
+    file_resp = client.get(f"/api/documents/{body['document']['id']}/file")
+    assert file_resp.status_code == 200
+    assert file_resp.headers["content-type"] == "application/pdf"
+    assert file_resp.content == pdf_bytes
+
+
+def test_loop_reply_message_span_resolves_via_evidence_api(loaded):
+    from backend import supplier_loop
+
+    client, conn, _, _ = loaded
+    supplier_loop.init(conn)
+    msg_id = "msg-loop-1"
+    body_text = "We confirm 19,000 pcs for 2027-02-01."
+    ev_id = "ev:loopreply123:m11-36"
+    with write_txn(conn):
+        claims.store_message(
+            conn,
+            message_id=msg_id,
+            source="gmail",
+            sender="supplier@example.com",
+            recipient="buyer@example.com",
+            date="2026-12-12T10:50:31Z",
+            subject="Re: PO 4500318980/1",
+            body=body_text,
+        )
+        conn.execute(
+            "INSERT INTO loop_replies(message_id, case_id, send_id, sender, received_at, subject, body, origin, "
+            "summary, evidence_json, claims_json, cost_usd, read_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                msg_id,
+                "po_date:4500318980/1",
+                None,
+                "supplier@example.com",
+                "2026-12-12T10:50:31Z",
+                "Re: PO 4500318980/1",
+                body_text,
+                "gmail_metadata",
+                "Confirmed 2027-02-01",
+                json.dumps([
+                    {
+                        "id": ev_id,
+                        "sourceType": "email",
+                        "file": f"gmail:{msg_id}",
+                        "fileHash": "sha256:" + "0" * 64,
+                        "locator": {"kind": "message_span", "messageId": msg_id, "charStart": 11, "charEnd": 36},
+                        "excerpt": body_text[11:36],
+                        "observedAt": "2026-12-12T10:50:31Z",
+                        "capturedAt": "2026-12-12T10:50:49Z",
+                        "origin": "gmail_metadata",
+                    }
+                ]),
+                json.dumps([
+                    {
+                        "id": "clm:po_line:4500318980/1:confirmed_date:mail:msg-loop-1:0",
+                        "subject": {"type": "po_line", "id": "4500318980/1"},
+                        "field": "confirmed_date",
+                        "value": "2027-02-01",
+                        "valueType": "date",
+                        "unit": None,
+                        "milestone": "confirmed",
+                        "quote": body_text[11:36],
+                        "evidenceIds": [ev_id],
+                        "extractedBy": {"method": "llm", "model": "test", "promptVersion": "v1", "costUsd": 0.0},
+                        "verification": "verified",
+                        "meaning": "supplier confirmed date",
+                    }
+                ]),
+                0.0,
+                "2026-12-12T10:50:49Z",
+            ),
+        )
+    r = client.get(f"/api/evidence/{ev_id}")
+    assert r.status_code == 200
+    out = r.json()
+    assert out["evidence"]["locator"] == {"kind": "message_span", "messageId": msg_id, "charStart": 11, "charEnd": 36}
+    assert out["document"]["kind"] == "email"
+    assert len(out["claims"]) == 1 and out["claims"][0]["value"] == "2027-02-01"
+
+
 # ---------------------------------------------------------------- real snapshot
 
 

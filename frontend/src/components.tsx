@@ -121,27 +121,47 @@ export function describeLocator(item: Evidence) {
     replay_fixture: 'demo reply, simulated',
   };
   const raw = item.locator as unknown;
-  const loc = typeof raw === 'string' ? raw : (raw && typeof raw === 'object' && 'messageId' in raw ? `gmail:${String((raw as { messageId: unknown }).messageId)}` : JSON.stringify(raw ?? ''));
-  let file = loc;
+  const itemFile = (item as { file?: string }).file;
+  const baseFile = itemFile ? itemFile.split('/').pop() ?? itemFile : '';
+  let file = '';
   let where = '';
-  if (loc.startsWith('gmail:')) {
-    file = 'Gmail message';
-    where = loc.slice('gmail:'.length);
-  } else if (loc.startsWith('paste:')) {
-    file = 'Pasted reply';
-    where = loc.slice('paste:'.length);
-  } else if (loc.startsWith('replay:')) {
-    file = 'Demo reply';
-    where = loc.slice('replay:'.length);
-  } else if (loc.includes('!')) {
-    const [path, sheet, row] = loc.split('!');
-    file = path.split('/').pop() ?? path;
-    where = row ? `sheet ${sheet}, row ${row}` : `sheet ${sheet}`;
+  if (raw && typeof raw === 'object' && 'kind' in raw) {
+    const structured = raw as { kind?: unknown; page?: unknown; sheet?: unknown; row?: unknown; messageId?: unknown };
+    if (structured.kind === 'page_box') {
+      file = baseFile || 'PDF';
+      where = structured.page != null ? `page ${String(structured.page)}` : '';
+    } else if (structured.kind === 'table_row') {
+      file = baseFile || 'Table';
+      const row = structured.row != null ? `row ${String(structured.row)}` : '';
+      where = structured.sheet ? `sheet ${String(structured.sheet)}${row ? `, ${row}` : ''}` : row;
+    } else if (structured.kind === 'message_span') {
+      file = 'Gmail message';
+      where = structured.messageId != null ? String(structured.messageId) : '';
+    } else {
+      file = baseFile || String(structured.kind ?? 'Source');
+    }
   } else {
-    const m = /^(.*?):(\d+)$/.exec(loc);
-    const path = m ? m[1] : loc;
-    file = path.split('/').pop() ?? path;
-    where = m ? `row ${m[2]}` : '';
+    const loc = typeof raw === 'string' ? raw : raw && typeof raw === 'object' && 'messageId' in raw ? `gmail:${String((raw as { messageId: unknown }).messageId)}` : JSON.stringify(raw ?? '');
+    file = loc;
+    if (loc.startsWith('gmail:')) {
+      file = 'Gmail message';
+      where = loc.slice('gmail:'.length);
+    } else if (loc.startsWith('paste:')) {
+      file = 'Pasted reply';
+      where = loc.slice('paste:'.length);
+    } else if (loc.startsWith('replay:')) {
+      file = 'Demo reply';
+      where = loc.slice('replay:'.length);
+    } else if (loc.includes('!')) {
+      const [path, sheet, row] = loc.split('!');
+      file = path.split('/').pop() ?? path;
+      where = row ? `sheet ${sheet}, row ${row}` : `sheet ${sheet}`;
+    } else {
+      const m = /^(.*?):(\d+)$/.exec(loc);
+      const path = m ? m[1] : loc;
+      file = path.split('/').pop() ?? path;
+      where = m ? `row ${m[2]}` : '';
+    }
   }
   const kind = how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ');
   const provenance = origin[item.origin] ?? item.origin.replace(/_/g, ' ');

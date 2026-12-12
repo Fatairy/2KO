@@ -17,6 +17,7 @@ Gmail / pasted / replayed replies to message_span. Errors are {"error": code, "c
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -183,9 +184,45 @@ class EvidenceReader:
 
     # -------------------------------------------------------------- evidence
 
+    def _supplier_loop_evidence(self, evidence_id: str) -> dict[str, Any] | None:
+        """Resolve evidence attached dynamically by the supplier loop (OC fixture PDFs and reply spans)."""
+        from . import supplier_loop
+
+        fx = supplier_loop._oc_fixture()
+        ev = next((item for item in fx.get("evidence", []) if item.get("id") == evidence_id), None)
+        if ev is not None and ev.get("file"):
+            doc = self._document_for_path(ev["file"])
+            cited = [c for c in fx.get("claims", []) if evidence_id in (c.get("evidenceIds") or [])]
+            return {"evidence": ev, "document": _document_out(doc), "claims": cited, "claimColumns": {}, "siblings": []}
+
+        try:
+            rows = self.conn.execute(
+                "SELECT message_id, evidence_json, claims_json FROM loop_replies WHERE evidence_json LIKE ?",
+                (f"%{evidence_id}%",),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = []
+
+        for r in rows:
+            ev_list = json.loads(r["evidence_json"] or "[]")
+            ev = next((item for item in ev_list if item.get("id") == evidence_id), None)
+            if ev is None:
+                continue
+            msg = self.conn.execute("SELECT document_id FROM messages WHERE id = ?", (r["message_id"],)).fetchone()
+            if msg is None or not msg["document_id"]:
+                continue
+            doc = self.document(msg["document_id"])
+            claims_list = json.loads(r["claims_json"] or "[]")
+            cited = [c for c in claims_list if evidence_id in (c.get("evidenceIds") or [])]
+            return {"evidence": ev, "document": _document_out(doc), "claims": cited, "claimColumns": {}, "siblings": []}
+        return None
+
     def evidence(self, evidence_id: str) -> dict[str, Any]:
         row = self.conn.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
         if row is None:
+            loop_ev = self._supplier_loop_evidence(evidence_id)
+            if loop_ev is not None:
+                return loop_ev
             raise EvidenceError(404, "not_found", f"no evidence {evidence_id}")
         if row["document_id"] and row["locator_json"]:
             doc = self.document(row["document_id"])
