@@ -1,0 +1,661 @@
+/* Evidence viewer: one frame (claim · source · how it was read), one adapter in the middle.
+   Only the app's tokens from styles.css. Paper stays white in dark mode: it is the original. */
+
+.ev {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ev-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ev-head .ev-claim {
+  flex: 1;
+}
+
+.ev-kind {
+  flex: none;
+  display: inline-flex;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+.ev-state {
+  display: inline-flex;
+  align-self: center;
+}
+
+.ev-state-ok {
+  color: var(--ok);
+}
+
+.ev-state-warn {
+  color: var(--warn);
+}
+
+/* Source links carry their source type as an icon. */
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.source-link svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+/* Details: Karim E's Disclosure, tightened for the panel. */
+.ev > .disclosure {
+  border-top: 0;
+  margin-top: -4px;
+}
+
+.ev > .disclosure summary {
+  padding: 2px 0;
+  justify-content: flex-start;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ev > .disclosure summary:hover {
+  background: none;
+  color: var(--ink-2);
+}
+
+.ev > .disclosure .disclosure-title {
+  flex: none;
+  font-weight: 500;
+}
+
+.ev > .disclosure .disclosure-body {
+  padding: 4px 0 0;
+}
+
+.ev-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.ev-details dt {
+  color: var(--muted);
+}
+
+.ev-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+.ev-claim {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.ev-claim-quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ev-claim-subject {
+  color: var(--muted);
+}
+
+.ev-claim-value {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-claim-value.is-struck {
+  text-decoration: line-through;
+  text-decoration-color: var(--short);
+}
+
+.ev-claim .badge {
+  align-self: center;
+}
+
+.ev-body {
+  min-width: 0;
+}
+
+/* Tool row: page, zoom, rows */
+
+.ev-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.ev-tools-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.ev-tool {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ev-tool:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.ev-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ev-tool[aria-pressed='true'] {
+  border-color: var(--blue);
+  color: var(--blue-ink);
+  background: var(--blue-tint);
+}
+
+.ev-tool-text {
+  font-size: 12px;
+}
+
+.ev-tool-value {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-enlarge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ev-tool svg {
+  display: block;
+  margin: auto;
+}
+
+/* Page and scan */
+
+.ev-scroll {
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+}
+
+.ev-scroll:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.ev-scroll-page {
+  max-height: min(62vh, 560px);
+  position: relative;
+}
+
+.ev-page {
+  position: relative;
+  background: #fff;
+  margin: 0;
+}
+
+.ev-canvas,
+.ev-img {
+  display: block;
+  width: 100%;
+}
+
+.ev-boxes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.ev-page .textLayer {
+  z-index: 2;
+}
+
+.ev-box {
+  position: absolute;
+  border-radius: 2px;
+  box-sizing: content-box;
+  margin: -3px 0 0 -3px;
+  padding: 3px;
+}
+
+.ev-box-main {
+  outline: 2px solid var(--marker-rule);
+  background: color-mix(in srgb, #fbbf24 28%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, #d97706 18%, transparent);
+}
+
+.ev-box-other {
+  outline: 1px dashed color-mix(in srgb, #64748b 70%, transparent);
+  background: color-mix(in srgb, #64748b 8%, transparent);
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* A superseded value: struck through in red, never the same yellow as the cited one. */
+.ev-box-struck {
+  outline: 1.5px solid #b91c1c;
+  background: linear-gradient(transparent calc(50% - 1px), #b91c1c calc(50% - 1px), #b91c1c calc(50% + 1px), transparent calc(50% + 1px)),
+    color-mix(in srgb, #dc2626 10%, transparent);
+}
+
+/* Sheet: drawn like Excel */
+
+.ev-grid-scroll {
+  background: var(--panel);
+}
+
+.ev-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  width: max-content;
+  min-width: 100%;
+}
+
+.ev-grid th,
+.ev-grid td {
+  padding: 3px 8px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  color: var(--ink-2);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-grid thead th,
+.ev-grid .ev-rn {
+  background: var(--sunken);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: center;
+}
+
+.ev-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.ev-grid .ev-rn {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  padding: 3px 4px;
+  box-sizing: border-box;
+}
+
+/* Column A stays in view, like Excel's frozen first column, so the lit row's key (the PO, the shipment) is always visible. */
+.ev-grid .ev-frozen {
+  position: sticky;
+  left: 44px;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--rule-2);
+}
+
+.ev-grid thead .ev-frozen {
+  z-index: 3;
+  background: var(--sunken);
+}
+
+.ev-grid tr.is-lit td.ev-frozen {
+  background: color-mix(in srgb, var(--marker) 55%, var(--panel));
+}
+
+.ev-grid thead .ev-rn {
+  z-index: 3;
+}
+
+.ev-header-row td {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ev-gap td,
+.ev-gap th {
+  padding: 0 8px;
+  line-height: 12px;
+  color: var(--muted);
+}
+
+.ev-grid .ev-colhead.is-lit,
+.ev-grid tr.is-lit .ev-rn {
+  background: var(--marker);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.ev-grid tr.is-lit td {
+  background: color-mix(in srgb, var(--marker) 55%, var(--panel));
+  color: var(--ink);
+}
+
+.ev-grid td.is-lit-col {
+  background: color-mix(in srgb, var(--marker) 25%, transparent);
+}
+
+.ev-grid td.is-cell {
+  outline: 2px solid var(--marker-rule);
+  outline-offset: -2px;
+  font-weight: 650;
+}
+
+.ev-grid td.is-cell .marker {
+  outline: none;
+  padding: 0;
+  background: transparent;
+}
+
+.ev-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: -1px;
+  padding-left: 44px;
+}
+
+.ev-tab {
+  padding: 2px 10px 3px;
+  border: 1px solid var(--rule);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--sunken);
+}
+
+.ev-tab.is-active {
+  color: var(--ok-ink);
+  background: var(--panel);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--ok);
+}
+
+/* Message */
+
+.ev-mail-head {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+
+.ev-mail-head > div {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.ev-mail-head dt {
+  color: var(--muted);
+}
+
+.ev-mail-head dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ev-mail-body {
+  max-height: min(50vh, 420px);
+  padding: 10px 12px;
+  background: var(--panel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+/* Warnings, problems, loading */
+
+.ev-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 6px;
+  padding: 3px 8px;
+  cursor: help;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.4;
+  max-width: none;
+}
+
+.ev-warn svg {
+  flex: none;
+}
+
+.ev-warn-warn {
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  border: 1px solid var(--warn-rule);
+}
+
+.ev-warn-short {
+  background: var(--short-tint);
+  color: var(--short-ink);
+  border: 1px solid var(--short-rule);
+}
+
+.ev-quote {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--rule-2);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.ev-quote-claimed {
+  border-left-color: var(--warn-rule);
+}
+
+.ev-person p {
+  margin: 0 0 4px;
+}
+
+.ev-loading {
+  animation: ev-appear 0s linear 0.15s both;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.ev-scroll-page > .ev-loading {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  background: color-mix(in srgb, var(--sunken) 75%, transparent);
+}
+
+.ev-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--rule-2);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: ev-spin 0.8s linear infinite;
+}
+
+@keyframes ev-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes ev-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-spinner {
+    animation: none;
+  }
+}
+
+/* Caption: how it was read, one line; the rest behind Details */
+
+.ev-how {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ev-how-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.ev-how-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+}
+
+.ev-how-file {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ev-mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+/* Larger: the same frame over the page */
+
+.ev-large {
+  position: fixed;
+  z-index: 60;
+  inset: 24px max(24px, calc((100vw - 1100px) / 2));
+  padding: 16px;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  align-content: start;
+}
+
+.ev-large .ev-scroll-page {
+  max-height: calc(100vh - 220px);
+}
+
+.ev-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+@media (max-width: 640px) {
+  .ev-large {
+    inset: 8px;
+    padding: 12px;
+  }
+}
+
+/* pdf.js text layer (from pdfjs-dist/web/pdf_viewer.css, only what the viewer needs) */
+
+.textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+}
+
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+
+.textLayer ::selection {
+  background: rgba(37, 99, 235, 0.25);
+}
+
+.textLayer br::selection {
+  background: transparent;
+}
+
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}

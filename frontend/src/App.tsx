@@ -20,7 +20,7 @@ function parseRoute(hash: string): Route {
       return { page: 'parts', caseId: null };
     }
   }
-  const name = hash.replace(/^#\//, '') as Page;
+  const name = hash.replace(/^#\//, '').split('?')[0] as Page;
   return { page: PAGES.includes(name) ? name : 'home', caseId: null };
 }
 
