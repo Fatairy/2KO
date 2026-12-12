@@ -89,6 +89,9 @@ interface SourcesApi {
 
 const SourcesContext = createContext<SourcesApi | null>(null);
 
+/** Opens the docked source panel from any element (a day block, an icon, a number). Null outside a SourcesProvider. */
+export const useSources = () => useContext(SourcesContext);
+
 /** File name, the place in it, and how the value was read, from an evidence locator such as "acme/erp/open_shipments.csv:22". */
 export function describeLocator(item: Evidence): { file: string; where: string; how: string } {
   const how: Record<string, string> = {

@@ -1,24 +1,23 @@
 import type { ReactNode } from 'react';
 import './timeline.css';
-import type { DayState, Delivery, PartDay, PartSupply } from '../api';
-import { SourceLink } from '../components';
-import { formatDayLong, formatDayShort, formatNumber, partName } from '../format';
+import type { DayState, Delivery, MailInfo, PartSupply } from '../api';
+import { useSources } from '../components';
+import { formatDayShort, formatNumber, partName } from '../format';
 
-// The supply bar (design/ux v8): one column per production day. The top row is the required bar: the day's
-// verdict for every pump that uses this part (green certain, amber hatched only if an unconfirmed delivery comes,
-// red short). The row under it puts stock and each delivery on the day it reaches the plant. The left icon says
-// what it is; the right icon is the action: ? open question, envelope waiting for a reply, tick decided.
+// The supply bar (design/ux v8): the required bar on top (one block per day, the colour is the verdict), and
+// under it stock and each delivery on the day it reaches the plant. Icons carry the meaning; every block, icon
+// and number opens its source in one click; the action icon goes straight to the decision or the mail.
 
-export type SupplyAction = 'question' | 'waiting' | 'decided';
+export type SupplyAction = 'question' | 'draft' | 'waiting' | 'reminder' | 'replied' | 'decided';
 
-const STATE_WORD: Record<DayState, string> = {
-  certain: 'Covered by certain supply',
-  unconfirmed: 'Covered only if an unconfirmed delivery comes',
-  short: 'Short',
-};
+const STATE_WORD: Record<DayState, string> = { certain: 'certain', unconfirmed: 'only if an unconfirmed delivery comes', short: 'short' };
+const shortShip = (s: string) => s.replace('SHP-2026-', 'SHP-');
 
-function SourceIcon({ kind }: { kind: 'stock' | 'truck' | 'ship' | 'plane' | 'failed' }) {
-  const common = { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+type Kind = 'stock' | 'truck' | 'ship' | 'plane' | 'failed';
+const KIND_WORD: Record<Kind, string> = { stock: 'In stock', truck: 'Truck', ship: 'Sea container', plane: 'Air freight', failed: 'Failed lot, not counted' };
+
+export function SourceIcon({ kind }: { kind: Kind }) {
+  const common = { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   switch (kind) {
     case 'truck':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
@@ -33,55 +32,90 @@ function SourceIcon({ kind }: { kind: 'stock' | 'truck' | 'ship' | 'plane' | 'fa
   }
 }
 
-function ActionIcon({ action }: { action: SupplyAction }) {
-  const label = action === 'question' ? 'Open question' : action === 'waiting' ? 'Waiting for a reply' : 'Decided';
+/** Envelope with an arrow: up = sent (waiting for a reply), down = reply received. */
+export function MailIcon({ direction }: { direction: 'sent' | 'received' }) {
   return (
-    <span className={`sb-action is-${action}`} title={label}>
-      {action === 'question' ? '?' : action === 'waiting' ? '✉' : '✓'}
-      <span className="sr-only">{label}</span>
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="1.5" y="5" width="10" height="8" rx="1.2" />
+      <path d="m2 5.6 4.5 3.4L11 5.6" />
+      {direction === 'sent' ? <path d="M13.5 7V1.8M11.8 3.4l1.7-1.6 1.7 1.6" /> : <path d="M13.5 1.8V7M11.8 5.4l1.7 1.6 1.7-1.6" />}
+    </svg>
+  );
+}
+
+const ACTION_WORD: Record<SupplyAction, string> = {
+  question: 'Open question: decide',
+  draft: 'Email drafted: approve it',
+  waiting: 'Email sent, waiting for a reply',
+  reminder: 'No reply yet: reminder due',
+  replied: 'Reply received',
+  decided: 'Decided',
+};
+
+function ActionGlyph({ action }: { action: SupplyAction }) {
+  if (action === 'waiting' || action === 'reminder' || action === 'draft') return <MailIcon direction="sent" />;
+  if (action === 'replied') return <MailIcon direction="received" />;
+  return <>{action === 'question' ? '?' : '✓'}</>;
+}
+
+/** A hover-only (i): extra facts stay off the screen until asked for. */
+export function Info({ text }: { text: string }) {
+  return (
+    <span className="tl-info" tabIndex={0} title={text} aria-label={text} role="note">
+      i
     </span>
   );
 }
 
-function kindOf(d: Delivery): 'truck' | 'ship' | 'plane' {
+function kindOf(d: Delivery): Kind {
   const mode = d.mode.toLowerCase();
   if (mode === 'air') return 'plane';
   if (mode === 'sea' && !/truck slot/.test(d.how)) return 'ship';
   return 'truck';
 }
 
-/** The required bar alone: one block per day, the colour is the verdict. Also used for a pump's runway rows. */
-export function RequiredBar({ days, label, quiet }: { days: { day: string; state: DayState; note?: string }[]; label: string; quiet?: boolean }) {
+export interface BlockDay {
+  day: string;
+  state: DayState;
+  /** One short hover line. */
+  hover: string;
+  /** Evidence opened by a click on the block. */
+  evidenceIds?: string[];
+}
+
+/** The required bar: one block per day, the colour is the verdict, a click opens the sources behind it. */
+export function RequiredBar({ days, label, quiet, tall, onBlock }: { days: BlockDay[]; label: string; quiet?: boolean; tall?: boolean; onBlock?: (d: BlockDay) => void }) {
+  const sources = useSources();
   return (
-    <ol className={`sb-required${quiet ? ' is-quiet' : ''}`} aria-label={label}>
-      {days.map((d) => (
-        <li key={d.day} className={`sb-block is-${d.state}`} title={`${formatDayShort(d.day)}: ${STATE_WORD[d.state]}${d.note ? `. ${d.note}` : ''}`}>
-          <span className="sr-only">
-            {formatDayLong(d.day)}: {STATE_WORD[d.state]}
-            {d.note ? `. ${d.note}` : ''}
-          </span>
-        </li>
-      ))}
+    <ol className={`sb-required${quiet ? ' is-quiet' : ''}${tall ? ' is-tall' : ''}`} aria-label={label}>
+      {days.map((d) => {
+        const click = onBlock ? () => onBlock(d) : d.evidenceIds?.length && sources ? () => sources.show(d.evidenceIds!, d.hover) : undefined;
+        return (
+          <li key={d.day}>
+            <button type="button" className={`sb-block is-${d.state}`} title={d.hover} onClick={click} disabled={!click} aria-label={`${formatDayShort(d.day)}: ${STATE_WORD[d.state]}. ${d.hover}`} />
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-function dayNote(d: PartDay): string {
-  if (d.state === 'short') return `${formatNumber(d.short)} of ${formatNumber(d.demand)} missing`;
-  if (d.state === 'unconfirmed') return `${formatNumber(d.certain)} of ${formatNumber(d.demand)} certain`;
-  return `${formatNumber(d.demand)} needed`;
-}
-
 interface SupplyBarProps {
   supply: PartSupply;
-  /** Per shipment: the action icon on the right. Unconfirmed deliveries without one show "?". */
+  /** Action per shipment from the cases (sends, accepted replies). */
   actions?: Record<string, SupplyAction>;
-  /** Called with a decision id when the person opens the "?" of an allocation. */
+  /** Mail state per shipment from the supplier loop (GET /api/loop/mail-state). Wins over `actions`. */
+  mail?: Record<string, MailInfo>;
+  /** The part's case, for the mail and question icons. */
+  caseHref?: string | null;
   onOpenDecision?: (decisionId: string) => void;
   heading?: ReactNode;
 }
 
-export function SupplyBar({ supply, actions = {}, onOpenDecision, heading }: SupplyBarProps) {
+const MAIL_ACTION: Record<string, SupplyAction> = { draft: 'draft', waiting: 'waiting', reminder_due: 'reminder', replied: 'replied' };
+
+export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDecision, heading }: SupplyBarProps) {
+  const sources = useSources();
   const days = supply.days.map((d) => d.day);
   const inHorizon = supply.deliveries.filter((d) => d.day !== null);
   const later = supply.deliveries.filter((d) => d.day === null);
@@ -89,14 +123,63 @@ export function SupplyBar({ supply, actions = {}, onOpenDecision, heading }: Sup
   const held = supply.bookStock - supply.usableStock;
   const decision = supply.decisions[0];
   const title = partName(supply.materialId, supply.name);
+  const open = (ids: string[], what: string) => sources?.show(ids, what);
+  const info = [
+    `${formatNumber(supply.usableStock)} usable${held > 0 ? ` (SAP ${formatNumber(supply.bookStock)})` : ''}`,
+    `needs ${formatNumber(supply.demandPerDay)} a day`,
+    supply.usedBy.length > 1 ? `shared by ${supply.usedBy.map((p) => p.replace('FG-', '')).join(', ')}` : '',
+    later.length ? `later: ${later.map((d) => `${shortShip(d.shipmentId)} ${formatNumber(d.qty)} (${formatDayShort(d.arrives)})`).join(', ')}` : '',
+    ...supply.notes.map((n) => n.text),
+  ].filter(Boolean).join('\n');
+
+  const blockDays: BlockDay[] = supply.days.map((d) => {
+    const arrived = inHorizon.filter((x) => x.day! <= d.day);
+    const unsure = arrived.filter((x) => !x.certain).map((x) => shortShip(x.shipmentId));
+    return {
+      day: d.day,
+      state: d.state,
+      hover:
+        d.state === 'certain'
+          ? `${formatDayShort(d.day)} · ${formatNumber(d.demand)} covered`
+          : `${formatDayShort(d.day)} · ${formatNumber(d.certain)} / ${formatNumber(d.demand)} certain${d.state === 'unconfirmed' && unsure.length ? ` · needs ${unsure.join(', ')}` : ''}`,
+      evidenceIds: [...supply.stockEvidenceIds, ...arrived.flatMap((x) => x.evidenceIds)],
+    };
+  });
+
+  const actionFor = (d: Delivery): SupplyAction | null => {
+    const m = mail[d.shipmentId];
+    if (m && MAIL_ACTION[m.state]) return MAIL_ACTION[m.state];
+    return actions[d.shipmentId] ?? (d.certain ? null : 'question');
+  };
+
+  const actionButton = (d: Delivery, action: SupplyAction) => {
+    const word = `${ACTION_WORD[action]} · ${shortShip(d.shipmentId)}`;
+    const toDecision = action === 'question' && decision && decision.dependsOn.includes(d.shipmentId) && onOpenDecision;
+    const href = mail[d.shipmentId]?.caseId ? `#/cases/${encodeURIComponent(mail[d.shipmentId].caseId)}` : caseHref;
+    if (toDecision)
+      return (
+        <button type="button" className={`sb-action is-${action}`} title={word} aria-label={word} onClick={() => onOpenDecision!(decision.id)}>
+          <ActionGlyph action={action} />
+        </button>
+      );
+    if (href)
+      return (
+        <a className={`sb-action is-${action}`} href={href} title={word} aria-label={word}>
+          <ActionGlyph action={action} />
+        </a>
+      );
+    return (
+      <span className={`sb-action is-${action}`} title={word} role="img" aria-label={word}>
+        <ActionGlyph action={action} />
+      </span>
+    );
+  };
+
   return (
     <section className="sb" aria-label={`Supply for ${title}`}>
       <header className="sb-head">
         <h3>{heading ?? title}</h3>
-        <p className="muted small">
-          {formatNumber(supply.usableStock)} usable{held > 0 ? ` (SAP ${formatNumber(supply.bookStock)})` : ''} · needs {formatNumber(supply.demandPerDay)} a day
-          {supply.usedBy.length > 1 ? ` · shared by ${supply.usedBy.map((p) => p.replace('FG-', '')).join(', ')}` : ''}
-        </p>
+        <Info text={info} />
       </header>
       <div className="sb-grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
         {supply.days.map((d) => (
@@ -104,48 +187,45 @@ export function SupplyBar({ supply, actions = {}, onOpenDecision, heading }: Sup
             {formatDayShort(d.day).replace(/ [A-Z][a-z]{2}$/, '')}
           </span>
         ))}
-        <div className="sb-row-required" style={{ gridColumn: `1 / span ${days.length}` }}>
-          <RequiredBar days={supply.days.map((d) => ({ day: d.day, state: d.state, note: dayNote(d) }))} label={`Required: ${title}`} />
+        <div style={{ gridColumn: `1 / span ${days.length}` }}>
+          <RequiredBar days={blockDays} label={`Required: ${title}`} />
         </div>
-        {/* Supply row: stock (and any failed lot) on the first day, each delivery on its day. */}
         {days.map((day, i) => {
           const here = inHorizon.filter((d) => d.day === day);
           return (
-            <ul key={`s-${day}`} className="sb-cell" aria-label={`Arrives ${formatDayLong(day)}`}>
+            <ul key={`s-${day}`} className="sb-cell" aria-label={`Arrives ${formatDayShort(day)}`}>
               {i === 0 && (
                 <li className="sb-item is-certain">
-                  <SourceIcon kind="stock" />
-                  <span className="sb-qty">{formatNumber(supply.usableStock)}</span>
-                  <span className="sb-what">in stock</span>
-                  <SourceLink ids={supply.stockEvidenceIds} title={`${title}: stock`} />
+                  <button type="button" className="sb-chip" title={`${KIND_WORD.stock}: ${formatNumber(supply.usableStock)}`} onClick={() => open(supply.stockEvidenceIds, `${title}: stock`)}>
+                    <SourceIcon kind="stock" />
+                    <span className="sb-qty">{formatNumber(supply.usableStock)}</span>
+                  </button>
                 </li>
               )}
               {i === 0 &&
                 failed.map((n) => (
-                  <li key={n.text} className="sb-item is-failed" title={n.text}>
-                    <SourceIcon kind="failed" />
-                    <span className="sb-qty">−{formatNumber(held)}</span>
-                    <span className="sb-what">failed lot, not counted</span>
-                    <SourceLink ids={n.evidenceIds} title={`${title}: failed lot`} />
+                  <li key={n.text} className="sb-item is-failed">
+                    <button type="button" className="sb-chip" title={`${KIND_WORD.failed}: ${formatNumber(held)}`} onClick={() => open(n.evidenceIds, `${title}: failed lot`)}>
+                      <SourceIcon kind="failed" />
+                      <span className="sb-qty">−{formatNumber(held)}</span>
+                    </button>
                   </li>
                 ))}
               {here.map((d) => {
-                const action = actions[d.shipmentId] ?? (d.certain ? null : 'question');
-                const isAllocation = decision && decision.dependsOn.includes(d.shipmentId);
+                const action = actionFor(d);
+                const kind = kindOf(d);
                 return (
-                  <li key={d.shipmentId} className={`sb-item ${d.certain ? 'is-certain' : 'is-unconfirmed'}`} title={`${d.shipmentId}: ${formatNumber(d.qty)}, ${d.how}${d.poLines.length ? ` · PO ${d.poLines.join(', ')}` : ''}`}>
-                    <SourceIcon kind={kindOf(d)} />
-                    <span className="sb-qty">{formatNumber(d.qty)}</span>
-                    <span className="sb-what">{d.shipmentId.replace('SHP-2026-', 'SHP-')}</span>
-                    <SourceLink ids={d.evidenceIds} title={`${d.shipmentId} for ${title}`} />
-                    {action &&
-                      (isAllocation && onOpenDecision && action === 'question' ? (
-                        <button type="button" className="sb-action-btn" onClick={() => onOpenDecision(decision.id)} aria-label={`Open the decision on ${title}`}>
-                          <ActionIcon action="question" />
-                        </button>
-                      ) : (
-                        <ActionIcon action={action} />
-                      ))}
+                  <li key={d.shipmentId} className={`sb-item ${d.certain ? 'is-certain' : 'is-unconfirmed'}`}>
+                    <button
+                      type="button"
+                      className="sb-chip"
+                      title={`${KIND_WORD[kind]} ${shortShip(d.shipmentId)} · ${d.how}`}
+                      onClick={() => open(d.evidenceIds, `${d.shipmentId} for ${title}`)}
+                    >
+                      <SourceIcon kind={kind} />
+                      <span className="sb-qty">{formatNumber(d.qty)}</span>
+                    </button>
+                    {action && actionButton(d, action)}
                   </li>
                 );
               })}
@@ -153,11 +233,6 @@ export function SupplyBar({ supply, actions = {}, onOpenDecision, heading }: Sup
           );
         })}
       </div>
-      {later.length > 0 && (
-        <p className="muted small sb-later">
-          Later: {later.map((d) => `${d.shipmentId.replace('SHP-2026-', 'SHP-')} ${formatNumber(d.qty)} (${formatDayShort(d.arrives)})`).join(' · ')}
-        </p>
-      )}
     </section>
   );
 }

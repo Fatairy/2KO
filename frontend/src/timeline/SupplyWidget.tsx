@@ -1,25 +1,55 @@
 import { useEffect, useMemo, useState } from 'react';
-import { pumpsApi, type CaseDetail, type Evidence, type PartSupply } from '../api';
+import { pumpsApi, type CaseDetail, type Evidence, type MailInfo, type PartSupply } from '../api';
 import { SourcesProvider } from '../components';
-import { errorText, partName } from '../format';
+import { partName } from '../format';
 import { SupplyBar, type SupplyAction } from './SupplyBar';
 
 const shipOf = (allocationId: string | null | undefined) => (allocationId ? allocationId.split('@')[1] ?? null : null);
 
-/** The action icon per shipment from a part's case: ✓ when a reply was accepted, ✉ while a sent email waits. */
+/** Action per shipment from the cases: ✓ when a reply was accepted, sent mail while an email waits. */
 export function supplyActions(details: Iterable<CaseDetail>): Record<string, SupplyAction> {
   const out: Record<string, SupplyAction> = {};
   for (const d of details) {
+    for (const x of d.drafts) {
+      const ship = shipOf(x.allocationId);
+      if (ship && x.state === 'draft') out[ship] = 'draft';
+    }
     for (const s of d.recordedSends) {
       const ship = shipOf(s.allocationId);
       if (ship && s.status !== 'failed') out[ship] = 'waiting';
     }
     for (const p of d.proposals) {
       const ship = p.shipmentId ?? shipOf(p.allocationId);
-      if (ship && p.state === 'accepted') out[ship] = 'decided';
+      if (!ship) continue;
+      if (p.state === 'accepted') out[ship] = 'decided';
+      else if (p.state !== 'rejected') out[ship] = 'replied';
     }
   }
   return out;
+}
+
+// Module caches: going back to a page shows what is already loaded at once, then refreshes quietly.
+let supplyCache: PartSupply[] | null = null;
+const supplyOfCache = new Map<string, PartSupply>();
+let mailCache: Record<string, MailInfo> = {};
+
+/** Mail state per shipment from the supplier loop; empty when that route is not there yet. */
+export function useMailState(): Record<string, MailInfo> {
+  const [mail, setMail] = useState(mailCache);
+  useEffect(() => {
+    let live = true;
+    pumpsApi
+      .mailState()
+      .then((m) => {
+        mailCache = m.shipments ?? {};
+        if (live) setMail(mailCache);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return mail;
 }
 
 const problemFirst = (a: PartSupply, b: PartSupply) => {
@@ -30,15 +60,18 @@ const problemFirst = (a: PartSupply, b: PartSupply) => {
 
 /** Shipments page: a supply bar for every part with a delivery or a problem in the horizon, problems first. */
 export function ShipmentsSupply({ details }: { details: Map<string, CaseDetail> }) {
-  const [supply, setSupply] = useState<PartSupply[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [supply, setSupply] = useState<PartSupply[] | null>(supplyCache);
   const [showAll, setShowAll] = useState(false);
+  const mail = useMailState();
   useEffect(() => {
     let live = true;
     pumpsApi
       .supply()
-      .then((s) => live && setSupply(s))
-      .catch((err) => live && setError(errorText(err)));
+      .then((s) => {
+        supplyCache = s;
+        if (live) setSupply(s);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -49,51 +82,52 @@ export function ShipmentsSupply({ details }: { details: Map<string, CaseDetail> 
     return m;
   }, [supply]);
   const actions = useMemo(() => supplyActions(details.values()), [details]);
-  const caseOf = (materialId: string) => [...details.values()].find((d) => d.materialId === materialId)?.id;
-  if (error) return <p className="muted small">Supply by day is not available: {error}</p>;
   if (!supply) return null;
+  const caseOf = (materialId: string) => [...details.values()].find((d) => d.materialId === materialId)?.id;
   const relevant = supply.filter((s) => s.deliveries.some((d) => d.day) || s.days.some((d) => d.state !== 'certain')).sort(problemFirst);
   const problems = relevant.filter((s) => s.days.some((d) => d.state !== 'certain'));
   const shown = showAll ? relevant : problems.length > 0 ? problems : relevant.slice(0, 3);
   return (
-    <section className="panel sb-section" aria-labelledby="sb-section-title">
-      <header className="panel-head">
-        <h2 id="sb-section-title">Supply by day</h2>
-        <span className="muted small">Stock and each delivery on the day it reaches the plant · hatched: only if an unconfirmed delivery comes</span>
-      </header>
+    <section className="panel sb-section" aria-label="Supply by day">
       <SourcesProvider evidence={evidence}>
         {shown.map((s) => {
           const id = caseOf(s.materialId);
+          const href = id ? `#/cases/${encodeURIComponent(id)}` : null;
           return (
             <SupplyBar
               key={s.materialId}
               supply={s}
               actions={actions}
-              heading={id ? <a href={`#/cases/${encodeURIComponent(id)}`}>{partName(s.materialId, s.name)}</a> : undefined}
+              mail={mail}
+              caseHref={href}
+              heading={href ? <a href={href}>{partName(s.materialId, s.name)}</a> : undefined}
             />
           );
         })}
       </SourcesProvider>
       {relevant.length > shown.length || showAll ? (
         <button type="button" className="link-btn pp-fold" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-          {showAll ? 'Show only parts with a problem' : `Show all ${relevant.length} parts with deliveries`}
+          {showAll ? 'Only parts with a problem' : `All ${relevant.length} parts`}
         </button>
       ) : null}
     </section>
   );
 }
 
-/** Case page: the part's supply bar, under the part. The page merges its evidence into its own source panel. */
+/** Case page: the part's supply bar data (cached per part). */
 export function useSupplyOf(materialId: string | null | undefined): PartSupply | null {
-  const [supply, setSupply] = useState<PartSupply | null>(null);
+  const [supply, setSupply] = useState<PartSupply | null>(materialId ? supplyOfCache.get(materialId) ?? null : null);
   useEffect(() => {
     if (!materialId) return;
     let live = true;
-    setSupply(null);
+    setSupply(supplyOfCache.get(materialId) ?? null);
     pumpsApi
       .supplyOf(materialId)
-      .then((s) => live && setSupply(s))
-      .catch(() => live && setSupply(null));
+      .then((s) => {
+        supplyOfCache.set(materialId, s);
+        if (live) setSupply(s);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };

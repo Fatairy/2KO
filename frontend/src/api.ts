@@ -539,7 +539,24 @@ export interface PartSupply {
   evidence: Evidence[];
 }
 
+/** Supplier loop mail state (GET /api/loop/mail-state, branch cp-e-loop-mcp). Absent until that branch merges. */
+export interface MailInfo {
+  caseId: string;
+  state: 'draft' | 'waiting' | 'reminder_due' | 'replied' | string;
+  lastSentAt: string | null;
+  lastReplyAt: string | null;
+  lastReplyMessageId: string | null;
+  reminderDueAt: string | null;
+  pendingUpdateId: string | null;
+}
+
+export interface MailState {
+  poLines: Record<string, MailInfo>;
+  shipments: Record<string, MailInfo>;
+}
+
 export const pumpsApi = {
+  mailState: () => request<MailState>('GET', '/loop/mail-state'),
   list: () => request<PumpSummary[]>('GET', '/pumps'),
   get: (productId: string, allocate?: string) =>
     request<PumpDetail>('GET', `/pumps/${enc(productId)}${allocate ? `?allocate=${enc(allocate)}` : ''}`),

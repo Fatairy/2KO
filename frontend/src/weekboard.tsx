@@ -59,7 +59,7 @@ export function WeekBoard({ forecast, max, label, against, reserveWas, ghost, un
         const level = Math.max(0, Math.min(1, day.closing / max)) * 0.85;
         const gap = short ? Math.max(0.5, Math.min(0.9, (day.unmet / max) * 4)) : 0;
         return (
-          <li key={day.date} className={`board-day${short ? ' is-short' : ''}${changed ? ' is-changed' : ''}${unconfirmed ? ' is-unconfirmed' : ''}`}>
+          <li key={day.date} className={`board-day${short ? ' is-short' : ''}${changed ? ' is-changed' : ''}${unconfirmed ? ' is-unconfirmed' : ''}`} title={unconfirmed ? 'Only if an unconfirmed delivery comes' : undefined}>
             <p className="board-dayname">
               <span className="board-weekday">{names.short.split(' ')[0]}</span> <span className="board-date">{names.short.split(' ')[1]}</span>
             </p>
@@ -95,7 +95,6 @@ export function WeekBoard({ forecast, max, label, against, reserveWas, ghost, un
               </p>
             )}
             <p className="board-small">uses {formatNumber(day.demand)}</p>
-            {unconfirmed && <p className="board-small board-unconfirmed">only if an unconfirmed delivery comes</p>}
             {reserveWas && !against && (
               <p className="board-was" aria-hidden="true" style={{ visibility: 'hidden' }}>
                 was 00,000

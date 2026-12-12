@@ -20,7 +20,7 @@ import { nextStepLine, Stepper } from './steps';
 import { riskSentence } from './story';
 import { boardMax, WeekBoard } from './weekboard';
 import { SupplyBar } from './timeline/SupplyBar';
-import { supplyActions, useSupplyOf } from './timeline/SupplyWidget';
+import { supplyActions, useMailState, useSupplyOf } from './timeline/SupplyWidget';
 
 interface CasePageProps {
   caseId: string;
@@ -103,6 +103,7 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
   };
 
   const supply = useSupplyOf(detail?.materialId);
+  const mail = useMailState();
   const evidenceById = useMemo(() => new Map([...(supply?.evidence ?? []), ...(detail?.evidence ?? [])].map((e) => [e.id, e])), [detail, supply]);
   const unconfirmedDays = useMemo(() => new Set((supply?.days ?? []).filter((d) => d.state === 'unconfirmed').map((d) => d.day)), [supply]);
 
@@ -259,7 +260,7 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
         </section>
       )}
 
-      {supply && <SupplyBar supply={supply} actions={supplyActions([detail])} heading="Supply by day, all pumps" />}
+      {supply && <SupplyBar supply={supply} actions={supplyActions([detail])} mail={mail} heading="Supply by day" />}
 
       <ShipmentRails detail={detail} />
 
