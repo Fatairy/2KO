@@ -1,0 +1,226 @@
+"""Forecast rules from HACKATHON_PLAN.md §3 and the baseline acceptance tests in §6.
+
+These run on the synthetic snapshot, which mirrors the W51 carton arithmetic.
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+from backend import radar
+from tests import synthetic_acme as synth
+from tests.conftest import CAPTURED, CARTON_ALLOC, CARTON_ID, ROTOR_ID, installment_decision, load_inputs
+
+
+def compute(data: Path, decisions=(), **overrides):
+    return radar.compute(load_inputs(data, **overrides), list(decisions), captured_at=CAPTURED)
+
+
+def days_by_date(forecast):
+    return {d["date"]: d for d in forecast["days"]}
+
+
+def rewrite_csv(path: Path, mutate) -> None:
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    header, body = rows[0], rows[1:]
+    body = mutate(header, body)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(header)
+        writer.writerows(body)
+
+
+def test_booked_carton_arithmetic_on_time(data_dir):
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    days = days_by_date(carton["working"])
+    monday = days["2026-12-14"]
+    assert (monday["opening"], monday["inbound"], monday["demand"], monday["closing"], monday["unmet"]) == (51000, 20000, 7320, 43680, 0)
+    assert days["2026-12-18"]["closing"] == 14400
+    assert carton["working"]["firstShortDay"] is None
+    assert carton["risk"] == "conditional"
+
+
+def test_delay_scenario_is_the_comparison_shortage(data_dir):
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["comparison"]["firstShortDay"] == "2026-12-18"
+    assert carton["comparison"]["deficitUnits"] == 5600
+    assert carton["riskScenario"] and "Delay scenario" in carton["riskScenario"]
+
+
+def test_approved_slip_to_21_december_gives_5600_friday_unmet(data_dir):
+    decision = installment_decision(CARTON_ALLOC, [{"date": "2026-12-21", "time": None, "quantity": 20000}])
+    carton = compute(data_dir, [decision])["cases"][CARTON_ID]
+    assert carton["working"]["firstShortDay"] == "2026-12-18"
+    assert carton["working"]["deficitUnits"] == 5600
+    assert carton["risk"] == "shortage"
+
+
+def test_reviewed_split_6000_before_shift_closes_friday_at_400(data_dir):
+    decision = installment_decision(CARTON_ALLOC, [
+        {"date": "2026-12-18", "time": "05:30", "quantity": 6000},
+        {"date": "2026-12-21", "time": None, "quantity": 14000},
+    ])
+    carton = compute(data_dir, [decision])["cases"][CARTON_ID]
+    friday = days_by_date(carton["working"])["2026-12-18"]
+    assert friday["closing"] == 400
+    assert friday["unmet"] == 0
+    statuses = {i["dockEta"]: i["status"] for i in carton["allocations"][0]["installments"]}
+    assert statuses == {"2026-12-18T05:30:00": "credited", "2026-12-21": "scheduled"}
+    assert carton["allocations"][0]["unconfirmedUnits"] == 0
+
+
+def test_six_thousand_only_leaves_fourteen_thousand_unconfirmed(data_dir):
+    decision = installment_decision(CARTON_ALLOC, [{"date": "2026-12-18", "time": "05:30", "quantity": 6000}])
+    allocation = compute(data_dir, [decision])["cases"][CARTON_ID]["allocations"][0]
+    assert allocation["status"] == "unconfirmed"
+    assert allocation["unconfirmedUnits"] == 14000
+
+
+def test_friday_cutoff_boundary_5600_and_5599(data_dir):
+    """Before Friday's 06:00 cutoff: 5,600 clears Friday, 5,599 leaves one unit short."""
+    for quantity, expected_unmet in ((5600, 0), (5599, 1)):
+        decision = installment_decision(CARTON_ALLOC, [{"date": "2026-12-18", "time": "05:59", "quantity": quantity}])
+        friday = days_by_date(compute(data_dir, [decision])["cases"][CARTON_ID]["working"])["2026-12-18"]
+        assert friday["unmet"] == expected_unmet
+
+
+def test_date_only_friday_delivery_gets_no_friday_credit(data_dir):
+    decision = installment_decision(CARTON_ALLOC, [{"date": "2026-12-18", "time": None, "quantity": 5600}])
+    friday = days_by_date(compute(data_dir, [decision])["cases"][CARTON_ID]["working"])["2026-12-18"]
+    assert friday["inbound"] == 0
+    assert friday["unmet"] == 7320 - 1720
+
+
+def test_two_active_days_each_missing_demand_give_14640(data_dir):
+    """Zero carton stock and a two-day horizon: each active day misses 7,320 cartons."""
+
+    def zero_carton(header, body):
+        return [[*r[:4], "0", *r[5:]] if r[2] == synth.CARTON else r for r in body]
+
+    rewrite_csv(data_dir / "acme/erp/stock_snapshot.csv", zero_carton)
+    carton = compute(data_dir, plan_end="2026-12-15")["cases"][CARTON_ID]
+    assert carton["comparison"]["deficitUnits"] == 14640  # delay scenario: no booked supply
+    assert carton["comparison"]["firstShortDay"] == "2026-12-14"
+
+
+def test_same_snapshot_gives_the_same_forecast(data_dir):
+    first = compute(data_dir)["cases"][CARTON_ID]
+    second = compute(data_dir)["cases"][CARTON_ID]
+    assert first["working"] == second["working"]
+    assert first["comparison"] == second["comparison"]
+
+
+def test_overdue_booking_is_excluded_with_reason(data_dir):
+    shipments = data_dir / "acme/erp/open_shipments.csv"
+
+    def late_update(header, body):
+        col = header.index("updated_at")
+        for row in body:
+            if row[0] == "SHP-S-287":
+                row[col] = "2026-12-14T10:00:00+01:00"
+        return body
+
+    rewrite_csv(shipments, late_update)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "excluded"
+    assert carton["working"]["creditedInstallments"][0]["status"] == "excluded"
+    assert "overdue" in carton["working"]["creditedInstallments"][0]["reason"]
+
+
+def test_missing_current_stock_row_is_unavailable(data_dir):
+    def drop_carton(header, body):
+        return [r for r in body if r[2] != synth.CARTON]
+
+    rewrite_csv(data_dir / "acme/erp/stock_snapshot.csv", drop_carton)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["risk"] == "unavailable"
+    assert carton["working"] is None and carton["comparison"] is None
+    assert carton["firstShortDay"] is None and carton["deficitUnits"] is None
+    assert "no current stock row" in carton["unavailableReason"]
+
+
+def test_blank_bom_validity_is_unknown_and_unavailable(data_dir):
+    def blank_valid_to(header, body):
+        col = header.index("valid_to")
+        for row in body:
+            if row[1] == synth.CARTON:
+                row[col] = ""
+        return body
+
+    rewrite_csv(data_dir / "acme/master/bom.csv", blank_valid_to)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["risk"] == "unavailable"
+    assert "BOM validity is blank" in carton["unavailableReason"]
+
+
+def test_identical_duplicate_stock_lot_counts_once(data_dir):
+    synth.build(data_dir.parent / "dup", duplicate_stock="same")
+    carton = compute(data_dir.parent / "dup")["cases"][CARTON_ID]
+    assert carton["working"]["days"][0]["opening"] == 51000
+
+
+def test_conflicting_duplicate_stock_lot_is_unavailable(data_dir):
+    synth.build(data_dir.parent / "conflict", duplicate_stock="conflict")
+    carton = compute(data_dir.parent / "conflict")["cases"][CARTON_ID]
+    assert carton["risk"] == "unavailable"
+    assert "conflicting quantities" in carton["unavailableReason"]
+
+
+def test_status_conflict_is_attached_to_rotor_and_leaves_supply_unchanged(data_dir):
+    out = compute(data_dir)
+    rotor = out["cases"][ROTOR_ID]
+    assert rotor["risk"] == "clear"
+    (conflict,) = rotor["conflicts"]
+    assert conflict["shipmentId"] == "SHP-S-234"
+    tracker, export = conflict["claims"]
+    assert (tracker["source"], tracker["status"], tracker["observedAt"]) == ("tracker", "in_transit", None)
+    assert (export["source"], export["status"]) == ("shipment_export", "arrived_port")
+    assert export["observedAt"] == "2026-12-11T15:00:00"
+
+
+def test_selecting_a_status_claim_changes_no_supply(data_dir):
+    baseline = compute(data_dir)["cases"][ROTOR_ID]
+    conflict = baseline["conflicts"][0]
+    selected = [{"id": "sel", "target_type": "conflict", "decision": "select_status",
+                 "target_id": conflict["id"], "selected_claim_id": conflict["claimIds"][1]}]
+    after = compute(data_dir, selected)["cases"][ROTOR_ID]
+    assert after["conflicts"][0]["status"] == "selected"
+    assert after["working"] == baseline["working"]
+
+
+def test_port_arrival_gives_no_dock_credit(data_dir):
+    rotor = compute(data_dir)["cases"][ROTOR_ID]
+    assert rotor["allocations"][0]["status"] == "excluded"
+    assert "port or airport" in rotor["allocations"][0]["reason"]
+
+
+def test_later_po_outside_the_reference_set_is_excluded(data_dir):
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    later = [a for a in carton["allocations"] if a["poLineId"].startswith(synth.PO_LATER)]
+    assert later and later[0]["status"] == "excluded"
+    assert "not in the W51 Inbound set" in later[0]["reason"]
+
+
+def test_fitted_magnet_has_zero_standalone_demand(data_dir):
+    out = compute(data_dir)
+    assert f"{synth.PLANT}:{synth.MAGNET}:2026-W51" not in out["cases"]
+    parts_checks = [d for d in out["diagnostics"] if d["kind"] == "parts_cross_check"]
+    assert any(synth.MAGNET in d["detail"] for d in parts_checks)
+
+
+def test_unattributed_receipt_is_a_diagnostic_not_a_balance(data_dir):
+    out = compute(data_dir)
+    assert any(d["kind"] == "unattributed_receipts" for d in out["diagnostics"])
+    carton = out["cases"][CARTON_ID]
+    assert carton["allocations"][0]["quantity"] == 20000
+
+
+def test_evidence_ids_are_deterministic_and_resolve(data_dir):
+    out = compute(data_dir)
+    again = compute(data_dir)
+    assert set(out["evidence"]) == set(again["evidence"])
+    carton = out["cases"][CARTON_ID]
+    assert all(eid in out["evidence"] for eid in carton["evidenceIds"])

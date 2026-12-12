@@ -1,0 +1,26 @@
+{
+  "description": "Synthetic supplier replies for replay mode only. Each quote appears verbatim in its body. Replay replies are labelled simulated and are never live evidence.",
+  "scenarios": {
+    "split": {
+      "label": "Reviewed split: 6,000 before Friday's shift, 14,000 on Monday 21 December",
+      "body": "Hello planner,\n\nThank you for the chase. The booked load is delayed at our side.\n\nWe can confirm 6,000 cartons for Friday 18 December before 06:00 and the remaining 14,000 for Monday 21 December.\n\nBest regards,\nSupplier planning (synthetic)",
+      "quote": "We can confirm 6,000 cartons for Friday 18 December before 06:00 and the remaining 14,000 for Monday 21 December.",
+      "milestone": "dock_eta",
+      "commitment": "confirmed",
+      "allocations": [
+        {"date": "2026-12-18", "time": "05:30", "quantity": 6000},
+        {"date": "2026-12-21", "time": null, "quantity": 14000}
+      ]
+    },
+    "slip": {
+      "label": "Slip: all 20,000 cartons on Monday 21 December",
+      "body": "Hello planner,\n\nThank you for the chase. The booked load is delayed at our side.\n\nAll 20,000 cartons can reach the Hamburg dock on Monday 21 December.\n\nBest regards,\nSupplier planning (synthetic)",
+      "quote": "All 20,000 cartons can reach the Hamburg dock on Monday 21 December.",
+      "milestone": "dock_eta",
+      "commitment": "confirmed",
+      "allocations": [
+        {"date": "2026-12-21", "time": null, "quantity": 20000}
+      ]
+    }
+  }
+}

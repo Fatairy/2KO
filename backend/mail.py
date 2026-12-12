@@ -1,0 +1,103 @@
+"""Gmail adapter. The only module that talks to Gmail.
+
+Live delivery needs an OAuth grant for the registered mailbox. This module refuses to dispatch
+unless GMAIL_TOKEN_FILE points to a grant whose account matches GMAIL_ACCOUNT_ID, so an
+unconfigured demo records `failed` before any provider call. Reading uses a separate grant
+scope (gmail.readonly) and this adapter exposes no send path for the Reply Reader.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+from dataclasses import dataclass
+from email.message import EmailMessage
+from pathlib import Path
+from typing import Any
+
+SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+LIST_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
+
+
+class MailNotConfigured(RuntimeError):
+    """No verified Gmail grant is configured. Raised before any provider call."""
+
+
+class DispatchUnknown(RuntimeError):
+    """The provider may have accepted the message but no conclusive acknowledgement arrived."""
+
+
+@dataclass
+class SendResult:
+    message_id: str
+    thread_id: str
+
+
+@dataclass
+class SentMatch:
+    message_id: str
+    thread_id: str
+
+
+class GmailAdapter:
+    def __init__(self, *, token_file: str | None, account_id: str | None, transport: Any = None):
+        self.token_file = token_file
+        self.account_id = account_id
+        self.transport = transport
+
+    @classmethod
+    def from_env(cls) -> "GmailAdapter":
+        return cls(token_file=os.environ.get("GMAIL_TOKEN_FILE"), account_id=os.environ.get("GMAIL_ACCOUNT_ID"))
+
+    def _grant(self) -> dict[str, Any]:
+        if not self.token_file or not self.account_id:
+            raise MailNotConfigured("Gmail is not configured (GMAIL_TOKEN_FILE and GMAIL_ACCOUNT_ID); live delivery is pending")
+        path = Path(self.token_file)
+        if not path.exists():
+            raise MailNotConfigured("Gmail grant file is missing; complete the OAuth authorization first")
+        grant = json.loads(path.read_text(encoding="utf-8"))
+        if grant.get("account_id") != self.account_id or not grant.get("access_token"):
+            raise MailNotConfigured("Gmail grant does not match the registered account")
+        return grant
+
+    def _client(self):
+        import httpx
+
+        return httpx.Client(timeout=10.0, transport=self.transport)
+
+    def send(self, *, to: str, subject: str, body: str) -> SendResult:
+        grant = self._grant()
+        message = EmailMessage()
+        message["To"] = to
+        message["Subject"] = subject
+        message.set_content(body)
+        raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+        try:
+            with self._client() as client:
+                resp = client.post(SEND_URL, headers={"Authorization": f"Bearer {grant['access_token']}"}, json={"raw": raw})
+        except Exception as exc:  # the request may have reached Gmail: never retry the send
+            raise DispatchUnknown(f"no acknowledgement from Gmail: {type(exc).__name__}") from exc
+        if resp.status_code == 200:
+            data = resp.json()
+            return SendResult(message_id=data["id"], thread_id=data.get("threadId", ""))
+        if resp.status_code in (400, 401, 403, 404):
+            raise MailNotConfigured(f"Gmail rejected the request before delivery (HTTP {resp.status_code})")
+        raise DispatchUnknown(f"Gmail returned HTTP {resp.status_code}; outcome unknown")
+
+    def find_sent(self, *, chase_reference: str, recipient: str, subject: str) -> SentMatch | None:
+        grant = self._grant()
+        query = f'in:sent to:{recipient} subject:"{subject}"'
+        with self._client() as client:
+            resp = client.get(LIST_URL, headers={"Authorization": f"Bearer {grant['access_token']}"},
+                              params={"q": query, "maxResults": 5})
+        if resp.status_code != 200:
+            raise MailNotConfigured(f"Sent lookup failed (HTTP {resp.status_code})")
+        matches = resp.json().get("messages", [])
+        if len(matches) != 1:
+            return None  # zero or several matches keep the outcome unknown
+        return SentMatch(message_id=matches[0]["id"], thread_id=matches[0].get("threadId", ""))
+
+
+def gmail() -> GmailAdapter:
+    return GmailAdapter.from_env()

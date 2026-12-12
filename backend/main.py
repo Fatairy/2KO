@@ -1,0 +1,345 @@
+"""FastAPI app: routes, local operator guard, and mode-specific startup.
+
+Modes
+- fixture: read-only responses from contracts/ (no credentials, no database writes).
+- replay:  labelled simulation with a random startup token; sends and replies are simulated.
+- live:    one named operator; Gmail and portal adapters are used when configured.
+"""
+
+from __future__ import annotations
+
+import hmac
+import os
+import secrets
+import sys
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
+
+from . import chaser
+from .db import ConfigMismatch, connect, pin_configuration, write_txn
+from .service import ApiError, Service, Settings
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTRACTS = ROOT / "contracts"
+FRONTEND_DIST = ROOT / "frontend" / "dist"
+
+
+def load_dotenv(path: Path) -> None:
+    """Read KEY=VALUE lines from the repo .env without overriding variables already set."""
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+
+
+def settings_from_env() -> Settings:
+    load_dotenv(ROOT / ".env")
+    mode = os.environ.get("APP_MODE", "fixture")
+    if mode not in ("fixture", "live", "replay"):
+        raise SystemExit(f"APP_MODE must be fixture, live or replay (got {mode!r})")
+    origins = [o.strip() for o in os.environ.get("APP_ORIGIN", "http://127.0.0.1:8000,http://127.0.0.1:5173").split(",") if o.strip()]
+    if mode == "replay":
+        token = secrets.token_urlsafe(24)
+        print(f"[2KO] replay write token (enter it in the app): {token}", file=sys.stderr, flush=True)
+        operator, operator_token = "Replay operator", token
+    else:
+        operator = os.environ.get("APP_OPERATOR_NAME", "")
+        operator_token = os.environ.get("APP_OPERATOR_TOKEN", "")
+        if mode == "live" and (not operator or len(operator_token) < 24):
+            raise SystemExit("live mode needs APP_OPERATOR_NAME and a random APP_OPERATOR_TOKEN of at least 24 characters")
+    data_dir = os.environ.get("ACME_DATA_DIR")
+    return Settings(
+        mode=mode,
+        db_path=os.environ.get("APP_DB_PATH", str(ROOT / ".local" / f"{mode}.sqlite")),
+        data_dir=str(Path(data_dir)) if data_dir else None,
+        plan_file=os.environ.get("ACME_PLAN_FILE", "acme/context/weekly_plan_2026-W51.xlsx"),
+        plant=os.environ.get("ACME_PLANT_ID", "PLT-HAM"),
+        plan_start=os.environ.get("ACME_PLAN_START", "2026-12-14"),
+        plan_end=os.environ.get("ACME_PLAN_END", "2026-12-18"),
+        workweek=[0, 1, 2, 3, 4],
+        operator_name=operator,
+        operator_token=operator_token,
+        origins=origins,
+        openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
+        openai_model=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+    )
+
+
+# ---------------------------------------------------------------- request bodies
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class RefreshBody(Strict):
+    source: Literal["local", "portal"]
+
+
+class DraftCreate(Strict):
+    allocationId: str
+
+
+class DraftPatch(Strict):
+    expectedRevision: int
+    subject: Optional[str] = None
+    body: Optional[str] = None
+
+
+class RevisionReason(Strict):
+    expectedRevision: int
+    reason: str
+
+
+class Approve(Strict):
+    expectedRevision: int
+
+
+class ReplySync(Strict):
+    sendId: str
+
+
+class PasteReply(Strict):
+    sendId: Optional[str] = None
+    sender: str
+    receivedAt: str
+    body: str
+    pastedMessageReference: Optional[str] = None
+
+
+class ReplayReply(Strict):
+    sendId: str
+    scenario: str = "split"
+
+
+class Allocation(Strict):
+    date: str
+    time: Optional[str] = None
+    quantity: int
+
+
+class ManualCorrection(Strict):
+    allocationId: str
+    sendId: str
+    sender: str
+    senderAttested: bool
+    sourceEvidenceId: Optional[str] = None
+    sourceQuote: str
+    milestone: str
+    commitment: str
+    associationReason: str
+
+
+class PreviewBody(Strict):
+    expectedRevision: int
+    proposalId: str
+    allocations: list[Allocation]
+    evidenceIds: list[str] = []
+    manualCorrection: Optional[ManualCorrection] = None
+
+
+class ReviewBody(Strict):
+    expectedRevision: int
+    reason: str
+    targetType: Literal["proposal", "conflict"]
+    decision: Literal["accept", "reject", "select_status"]
+    targetId: str
+    previewId: Optional[str] = None
+    allocations: Optional[list[Allocation]] = None
+    selectedClaimId: Optional[str] = None
+
+
+# ---------------------------------------------------------------- app
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or settings_from_env()
+    app = FastAPI(title="2KO Shortage Radar", version="0.1.0")
+    state: dict[str, Any] = {"settings": settings, "service": None}
+
+    if settings.mode != "fixture":
+        conn = connect(settings.db_path)
+        try:
+            pin_configuration(conn, settings.pin_config)
+        except ConfigMismatch as exc:
+            raise SystemExit(f"[2KO] {exc}") from exc
+        with write_txn(conn):
+            # A single backend process resolves reservations abandoned by a previous run.
+            conn.execute("UPDATE sends SET status = 'delivery_unknown' WHERE status = 'sending'")
+        state["service"] = Service(conn, settings)
+
+    def service() -> Service:
+        if state["service"] is None:
+            raise ApiError(409, "fixture_read_only", "fixture mode has no database")
+        return state["service"]
+
+    @app.exception_handler(ApiError)
+    async def api_error(_req: Request, exc: ApiError):
+        return JSONResponse(status_code=exc.status, content={"code": exc.code, "message": exc.message})
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_req: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"code": "invalid_request", "message": str(exc.errors()[0]["msg"])})
+
+    def guard(request: Request) -> None:
+        """Every mutating route: bearer token first, then the configured origin, before any write."""
+        if settings.mode == "fixture":
+            raise ApiError(403, "fixture_read_only", "fixture mode is read-only")
+        auth = request.headers.get("authorization", "")
+        if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], settings.operator_token):
+            raise ApiError(401, "unauthenticated", "a valid operator token is required")
+        if request.headers.get("origin") not in settings.origins:
+            raise ApiError(403, "origin_rejected", "request origin is not allowed")
+
+    # ---------------------------------------------------- reads
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True, "mode": settings.mode}
+
+    @app.get("/api/cases")
+    def list_cases() -> dict[str, Any]:
+        if settings.mode == "fixture":
+            return _fixture("cases.json")
+        return service().list_cases()
+
+    @app.get("/api/cases/{case_id}")
+    def case_detail(case_id: str, variant: str = "baseline") -> dict[str, Any]:
+        if settings.mode == "fixture":
+            return _fixture_case(case_id, variant)
+        return service().case_detail(case_id)
+
+    @app.get("/api/spend")
+    def spend() -> dict[str, Any]:
+        if settings.mode == "fixture" or state["service"] is None:
+            return {"attempts": 0, "settledUsd": 0.0, "reservedUsd": 0.0, "ceilingUsd": chaser.BUDGET_USD}
+        return chaser.spend_summary(state["service"].conn)
+
+    # ---------------------------------------------------- writes
+
+    @app.post("/api/data/refresh")
+    def refresh(body: RefreshBody, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().refresh(body.source)
+
+    @app.post("/api/cases/{case_id}/drafts")
+    def create_draft(case_id: str, body: DraftCreate, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().create_draft(case_id, body.allocationId)
+
+    @app.patch("/api/drafts/{draft_id}")
+    def patch_draft(draft_id: str, body: DraftPatch, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().update_draft(draft_id, body.expectedRevision, body.subject, body.body)
+
+    @app.post("/api/drafts/{draft_id}/reject")
+    def reject_draft(draft_id: str, body: RevisionReason, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().reject_draft(draft_id, body.expectedRevision, body.reason)
+
+    @app.post("/api/drafts/{draft_id}/approve-send")
+    def approve_send(draft_id: str, body: Approve, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().approve_send(draft_id, body.expectedRevision)
+
+    @app.post("/api/sends/{send_id}/reconcile")
+    def reconcile(send_id: str, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().reconcile_send(send_id)
+
+    @app.post("/api/cases/{case_id}/replies/sync")
+    def sync_replies(case_id: str, body: ReplySync, request: Request) -> dict[str, Any]:
+        guard(request)
+        if settings.mode != "live":
+            raise ApiError(409, "live_only", "reply sync is available in live mode")
+        service()._case_row(case_id)
+        raise ApiError(409, "mailbox_unavailable", "Gmail reading is not configured; use paste intake")
+
+    @app.post("/api/cases/{case_id}/replies")
+    def paste_reply(case_id: str, body: PasteReply, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().paste_reply(
+            case_id, send_id=body.sendId, sender=body.sender, received_at=body.receivedAt,
+            body=body.body, pasted_reference=body.pastedMessageReference,
+        )
+
+    @app.post("/api/cases/{case_id}/replay-reply")
+    def replay_reply(case_id: str, body: ReplayReply, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().replay_reply(case_id, body.sendId, body.scenario)
+
+    @app.post("/api/cases/{case_id}/reviews/preview")
+    def preview(case_id: str, body: PreviewBody, request: Request) -> dict[str, Any]:
+        guard(request)
+        manual = body.manualCorrection.model_dump() if body.manualCorrection else None
+        return service().preview(
+            case_id,
+            expected_revision=body.expectedRevision,
+            proposal_id=body.proposalId,
+            allocations=[a.model_dump() for a in body.allocations],
+            manual=manual,
+        )
+
+    @app.post("/api/cases/{case_id}/reviews")
+    def review(case_id: str, body: ReviewBody, request: Request) -> dict[str, Any]:
+        guard(request)
+        return service().review(case_id, body.model_dump())
+
+    # ---------------------------------------------------- static frontend
+
+    if FRONTEND_DIST.exists():
+        app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
+
+    return app
+
+
+def _fixture(name: str) -> dict[str, Any]:
+    import json
+
+    path = CONTRACTS / name
+    if not path.exists():
+        raise ApiError(404, "fixture_missing", f"contracts/{name} is not present")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _fixture_case(case_id: str, variant: str) -> dict[str, Any]:
+    """Serve contracts/case-<variant>.json, checking that it holds the requested case."""
+    import json
+
+    if not variant.replace("-", "").isalnum():
+        raise ApiError(422, "invalid_variant", "variant must be a short name")
+    path = CONTRACTS / f"case-{variant}.json"
+    if not path.exists():
+        raise ApiError(404, "case_not_found", f"no fixture variant {variant}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("id") != case_id:
+        raise ApiError(404, "case_not_found", f"fixture {variant} holds another case")
+    return data
+
+
+_app: FastAPI | None = None
+
+
+def __getattr__(name: str):
+    """Build the ASGI app on first access so importing this module has no side effects.
+
+    `uvicorn backend.main:app` reads the attribute, which triggers the mode-specific startup.
+    """
+    global _app
+    if name == "app":
+        if _app is None:
+            _app = create_app()
+        return _app
+    raise AttributeError(name)

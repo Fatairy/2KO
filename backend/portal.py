@@ -1,0 +1,118 @@
+"""Portal refresh: list, verify and stage the Acme portal files, then reuse the local importer.
+
+The team token stays on the backend. Download URLs are built from validated relative paths on the
+configured origin, redirects are refused, and every staged file must match the listing's SHA-256.
+A checksum mismatch triggers one fresh listing. If verification still fails the prior snapshot stays.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path, PurePosixPath
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+from . import import_acme
+
+DEFAULT_BASE_URL = "https://start-hack-portal-cxh3crbdaef2f8gt.westeurope-01.azurewebsites.net"
+
+
+class PortalError(RuntimeError):
+    def __init__(self, code: str, message: str = ""):
+        super().__init__(message or code)
+        self.code = code
+
+
+def _safe_relative(path: str) -> str:
+    parts = PurePosixPath(path)
+    if parts.is_absolute() or ".." in parts.parts or not path.strip():
+        raise PortalError("invalid_manifest", f"unsafe path in listing: {path!r}")
+    return parts.as_posix()
+
+
+class PortalClient:
+    def __init__(self, base_url: str, token: str, transport: Any = None):
+        self.base_url = base_url.rstrip("/")
+        self.origin = urlsplit(self.base_url).netloc
+        self.token = token
+        self.transport = transport
+
+    def _client(self):
+        import httpx
+
+        return httpx.Client(timeout=15.0, follow_redirects=False, transport=self.transport)
+
+    def _get(self, client, url: str):
+        resp = client.get(url, headers={"Authorization": f"Bearer {self.token}"})
+        if resp.status_code in (401, 403):
+            raise PortalError("unauthorized", "portal rejected the team token")
+        if 300 <= resp.status_code < 400:
+            raise PortalError("redirect_refused", "portal redirect refused")
+        if resp.status_code != 200:
+            raise PortalError("portal_unavailable", f"portal returned HTTP {resp.status_code}")
+        return resp
+
+    def list_files(self) -> list[dict[str, Any]]:
+        with self._client() as client:
+            data = self._get(client, f"{self.base_url}/api/v1/files").json()
+        items = data["files"] if isinstance(data, dict) and "files" in data else data
+        out = []
+        for item in items:
+            out.append({"path": _safe_relative(item["path"]), "sha256": item["sha256"].lower(), "size": int(item["size"])})
+        return out
+
+    def download(self, path: str, dest: Path, expected_sha: str) -> None:
+        url = f"{self.base_url}/api/v1/files/{quote(path)}"
+        if urlsplit(url).netloc != self.origin:
+            raise PortalError("redirect_refused", "download host differs from the configured portal")
+        with self._client() as client:
+            resp = self._get(client, url)
+        digest = hashlib.sha256(resp.content).hexdigest()
+        if digest != expected_sha:
+            raise PortalError("checksum_mismatch", f"{path} changed after listing")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(resp.content)
+
+
+def fetch_snapshot(settings) -> dict[str, Any]:
+    """Stage a complete snapshot from the portal and load it through the local importer."""
+    import os
+
+    token = os.environ.get("ACME_API_KEY", "")
+    if not token:
+        raise PortalError("not_configured", "ACME_API_KEY is not set")
+    base = os.environ.get("ACME_PORTAL_BASE_URL", DEFAULT_BASE_URL)
+    cache = Path(settings.db_path).parent / "portal-cache"
+    client = PortalClient(base, token)
+    last_error: PortalError | None = None
+    for _attempt in range(2):  # one fresh listing after a checksum mismatch
+        try:
+            listing = client.list_files()
+            stage = Path(settings.db_path).parent / "portal-stage"
+            if stage.exists():
+                shutil.rmtree(stage)
+            for entry in listing:
+                target = stage / entry["path"]
+                cached = cache / entry["path"]
+                if cached.exists() and hashlib.sha256(cached.read_bytes()).hexdigest() == entry["sha256"]:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(cached.read_bytes())
+                    continue
+                client.download(entry["path"], target, entry["sha256"])
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                cached.write_bytes(target.read_bytes())
+            return import_acme.load_inputs(
+                stage,
+                plan_file=settings.plan_file,
+                plant=settings.plant,
+                plan_start=settings.plan_start,
+                plan_end=settings.plan_end,
+                workweek=settings.workweek,
+            )
+        except PortalError as exc:
+            last_error = exc
+            if exc.code != "checksum_mismatch":
+                break
+    raise last_error or PortalError("portal_unavailable")
