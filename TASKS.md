@@ -69,7 +69,7 @@ Folder: `frontend/`.
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |
-| Raj: shipment timeline | ⬜ | | | |
+| Raj: shipment timeline | 🔧 | shipments-ui | `ui/shipments-view` | Refine the existing Shipments workspace; build and check with read-only fixtures. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
