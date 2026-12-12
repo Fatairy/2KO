@@ -11,6 +11,6 @@ Every change to [`../index.html`](../index.html) first saves the current page he
 | [v5](v5-flow-from-bars.html) | Flow inside the timeline: ribbons drop from each bar into the days at the bottom of the group | `ff5bcdc` |
 | [v6](v6-steps-in-bar.html) | Shipment steps shown inside the bar's own row (no extra rows) | `3df0ffa` |
 | [v7](v7-two-bars.html) | Two bars per part: Required (coloured per day) and Supply (stock and trucks, ribbons into the days); bell on the right; shipments & issues on demand | `5fba01a` |
-| current | v7 with a slim decision panel: who and by when, one headline, the sources, one effect line, the action; the rest under Details | — |
+| [v8](v8-slim-panel.html) | **Current UX design (agreed 12 Dec).** v7 with a slim decision panel: who and by when, one headline, the sources, one effect line, the action; the rest under Details | `b64a6a9` |
 
 Open them through the local server: `http://127.0.0.1:8771/ux/versions/v3-question-marks.html`.
