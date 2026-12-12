@@ -29,7 +29,7 @@ A draft for the test case could use the subject **[Chase C-123] Dock ETA confirm
 
 **Evidence companion.** ProRotor shipment `SHP-2026-04234` appears as `in transit` in the tracker and `arrived_port` in the shipment export. The tracker row lacks its own observation timestamp, so show both records and queue the status discrepancy for verification. A separate housing shipment, `SHP-2026-04246`, shows an 18 December port ETA and a 20 December PO promise. Display both dates with their milestone labels. Neither supplies a dock ETA. Raj confirmed by email that "the carrier is right", so the tracker is stale. This shipment feeds both Felix's conflicts view and Raj's timeline (section 8). A second confirmed conflict is PO `4500318980`: Felix says the order confirmation is the current promise and SAP is stale.
 
-**Data note.** A parse of every OC PDF finds **14 lines** that confirm a later date than SAP (Boise 7, Hwaseong 4, Dongguan 2, Karton Nowak 1), not the 3 that `Karim/DATA_ANALYSIS.md` reports.
+**Data note.** A parse of every OC PDF finds **3 lines** that confirm a later date than SAP `promised_date`: 4500318980/1 (Hwaseong, open), 4500318726/1 (Boise, delivered) and 4500318822/1 (Karton Nowak, delivered). This matches `Karim/DATA_ANALYSIS.md`. An earlier count of 14 came from a matching bug (it matched on material instead of PO line), so ignore it. The answer key is `contracts/core/fixtures/oc-later-than-sap.json`.
 
 ## 2. Architecture and ownership
 
@@ -77,7 +77,7 @@ The team chose one FastAPI backend, SQLite, and a React/TypeScript frontend. Vit
 |---|---|---|---|
 | **Import + evidence records** | Portal import, file hash, path/row/sheet, timestamps (section 3) | A | The case fixture is published |
 | **Document tracing** | PDF word index, OCR of scans, locating a quote → page + box (section 10) | A, backend: `backend/core/tracing/` | `GET /evidence/{claim_id}` answers the 3 proven examples |
-| **Claims extraction with quote** | OpenAI reads OCs, contracts, scans and replies → value + exact quote; unverified when the quote isn't found | B | Felix's 14 later-date OC lines come out as claims with quotes |
+| **Claims extraction with quote** | OpenAI reads OCs, contracts, scans and replies → value + exact quote; unverified when the quote isn't found | B | the 3 later-date OC lines come out as claims with quotes |
 | **Claims, conflicts, decisions, history** | Claims linked to order/shipment/batch/supplier; two disagreeing claims → a conflict; a person's decision and the before/after are kept | A | `SHP-2026-04234` and PO `4500318980` show up as conflicts |
 | **Approval card + EvidenceViewer** | One card (claim, highlighted evidence, proposed action, approve/edit/reject) and one viewer (page + overlay, or a table row) | C | The card renders the fixture with a highlight |
 
@@ -284,7 +284,7 @@ Their own numbers:
 
 | Person | View | What it shows |
 |---|---|---|
-| Felix, Senior Buyer | **Conflicts** | Two sources side by side; he picks one. Starts with `SHP-2026-04234`, PO `4500318980` and the 14 later-date OC lines. |
+| Felix, Senior Buyer | **Conflicts** | Two sources side by side; he picks one. Starts with `SHP-2026-04234`, PO `4500318980` and the 3 later-date OC lines. |
 | Raj, Logistics Planner | **Shipment timeline** | Booked → departed → stopover → arrived → unloaded → picked up → dock → received, each with a date and a source. Orange when stale or overdue, red when sources disagree. Built from `open_shipments.csv` plus each stored portal sync, not from the carrier portals. No new portal and no long daily email for him. |
 | Clara, Quality & Compliance | **Rule check** | 3 rules that the agent **extracts from the PDFs**, not hardcoded: (1) Dongguan confirms drawing rev C, but rev B is released; (2) Pune's 90-day release has expired, and the Hwaseong (31 Dec 2026) and Dongguan (28 Feb 2027) contracts are ending; (3) the failed Pune lot GR `5000413585` is still unrestricted with no concession. Unmatched findings stay open until a person closes them. |
 
@@ -334,7 +334,7 @@ Each card and view above needs "show me where it says that". Trace a claim to it
 
 The live status of every task is in [`TASKS.md`](TASKS.md). People and agents update it as they work (rules in [`CLAUDE.md`](CLAUDE.md)).
 
-**Step 0 comes first: the contract.** Every stream passes claims around, so the shapes are fixed once before anyone builds. That means one `Claim` record (value, exact quote, source file, page + box or row, linked order/shipment/batch/supplier, extracted-by), plus `Conflict` and `Decision`. The fixtures are cases we already know: the 3 located examples, `SHP-2026-04234`, PO `4500318980`, and Felix's 14 later-date OC lines. These live in `contracts/core/`.
+**Step 0 comes first: the contract.** Every stream passes claims around, so the shapes are fixed once before anyone builds. That means one `Claim` record (value, exact quote, source file, page + box or row, linked order/shipment/batch/supplier, extracted-by), plus `Conflict` and `Decision`. The fixtures are cases we already know: the 3 located examples, `SHP-2026-04234`, PO `4500318980`, and the 3 later-date OC lines. These live in `contracts/core/`.
 
 **Then four streams run in parallel.** They touch different folders and meet only at the contract.
 

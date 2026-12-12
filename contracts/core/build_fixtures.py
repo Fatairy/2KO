@@ -118,3 +118,24 @@ dump("decisions.json", {"decisions": [
      "selectedClaimId": c_po_b["id"], "actor": "Felix Brunner", "reason": "Felix by email, 11 Dec: the OC is the current promise; SAP is stale",
      "at": "2026-12-11T22:58:00+01:00", "evidenceIds": [s4["id"]]},
 ]})
+
+# ---------- 4. answer key: OC confirms a later date than SAP promised_date ----------
+# Method (agreed with client-liaison, 12 Dec): OC item 000N0 -> po_line N, material must match,
+# OC "Confirmed" column vs SAP promised_date; one OC PDF per PO. Result: exactly 3 lines.
+KEY = [
+    ("4500318980", "1", "suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf", "2027-02-01", [0.7988, 0.1613, 0.8718, 0.1714]),
+    ("4500318726", "1", "suppliers/SUP-0011_Boise_Semi/order_confirmations/OA25451443_4500318726.pdf", "2026-01-19", [0.7988, 0.2028, 0.8718, 0.2167]),
+    ("4500318822", "1", "suppliers/SUP-0028_Karton_Nowak/order_confirmations/OA26467474_4500318822.pdf", "2026-05-18", [0.7988, 0.1725, 0.8718, 0.1864]),
+]
+ev_k, cl_k, cf_k = [], [], []
+for po_n, line, oc_rel, oc_date, box in KEY:
+    row, p = csv_row(po_rel, ["po_number", "po_line"], [po_n, line])
+    es = ev_row(po_rel, "csv", row, f"po_number={po_n}; po_line={line}; material_id={p['material_id']}; promised_date={p['promised_date']}; status={p['status']}", column="promised_date")
+    eo = ev_page(oc_rel, "pdf_text", 1, box, "pdf-text-layer", oc_date)
+    subj = {"type": "po_line", "id": f"{po_n}/{line}"}
+    a = claim(f"clm:po_line:{po_n}/{line}:date:sap", subj, "date", p["promised_date"], "date", None, "promised", p["promised_date"], [es], "deterministic", verification="disputed", meaning=f"SAP promised date; PO status {p['status']}")
+    b = claim(f"clm:po_line:{po_n}/{line}:date:oc", subj, "date", oc_date, "date", None, "confirmed", oc_date, [eo], "deterministic", verification="disputed", meaning="supplier OC 'Confirmed' column")
+    ev_k += [es, eo]; cl_k += [a, b]
+    cf_k.append({"id": f"cnf:po_line:{po_n}/{line}:date", "kind": "date", "subject": subj, "field": "date", "claimIds": [a["id"], b["id"]],
+                 "status": "open", "selectedClaimId": None, "reason": f"SAP promised {p['promised_date']}; OC confirms {oc_date}", "evidenceIds": [es["id"], eo["id"]]})
+dump("oc-later-than-sap.json", {"evidence": ev_k, "claims": cl_k, "conflicts": cf_k})

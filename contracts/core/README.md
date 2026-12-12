@@ -11,6 +11,7 @@ Every stream reads and writes these shapes. Don't invent your own claim format: 
 | `fixtures/located-examples.json` | The 3 located examples: OC price 6.46 (row 00020), handwritten 8,000 vs crossed-out 80,000, and 24,000 under the stamp. **Acceptance test for stream 2 (tracing).** |
 | `fixtures/conflicts.json` | `SHP-2026-04234` (ERP `arrived_port` vs tracker `in transit`) and PO `4500318980/1` (SAP 2027-01-25 vs OC 2027-02-01), both open. **Acceptance test for stream 3; first screen data for stream 4.** |
 | `fixtures/decisions.json` | Example decisions that mirror what Raj and Felix told us by email. Used for the history and UI states. |
+| `fixtures/oc-later-than-sap.json` | **Answer key for stream 1:** the 3 OC lines that confirm a later date than SAP `promised_date` (4500318980/1, 4500318726/1, 4500318822/1), as open date conflicts with located evidence. Method: OC item 000N0 → po_line N, material must match, OC "Confirmed" vs SAP `promised_date`. (The earlier "14" was a matching bug.) |
 
 ## The model in one picture
 
@@ -40,5 +41,3 @@ python -I contracts/core/validate.py           # needs: pip install jsonschema
 ```
 
 **Data note:** the fixtures contain a few short real excerpts (values and row cells), and the repo is private to the team. Raw files stay local.
-
-**Open:** the answer key of OC lines that confirm a later date than SAP. The current parse finds **3** against SAP `promised_date` (4500318980/1, 4500318726/1, 4500318822/1). The "14" from round one is being checked with the client-liaison session; see `TASKS.md`.
