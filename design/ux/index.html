@@ -113,6 +113,11 @@ main{flex:1;min-height:0;position:relative;overflow:auto}
 .laterchip{display:flex;flex-direction:column;gap:3px;cursor:pointer}
 svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .foot{margin:0 18px 30px;font-size:12px;color:var(--ink2)}
+.nb.quiet span{display:none}
+.sline{position:absolute;top:26px;height:3px;border-radius:2px;z-index:3}
+.sline.dash{height:0;border-top:2px dashed;top:27px}
+.sstep{position:absolute;font-size:10.5px;white-space:nowrap;color:var(--ink2);transform:translateX(-50%);z-index:4;cursor:pointer;line-height:1.2}
+.sstep.up{top:4px} .sstep.dn{top:36px}
 .bar.stk{background:#ECEEF1;color:var(--ink);border-color:var(--rule2);cursor:default}
 .bkrow{background:#FCFCFD}
 .bkt{position:absolute;top:8px;height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--rule2);z-index:2;background:#fff}
@@ -893,12 +898,12 @@ function renderGantt(){
       const hasSteps = !isAdj && B.ms && B.ms.length>1;
       const click = it?`onclick="openItem('${it.id}')"`:'';
       h+=`<div class="row"><div class="lab">
-          ${hasSteps?`<button class="chev" onclick="S.open['${r.key}']=!S.open['${r.key}'];render()" title="Show steps">${ic(S.open[r.key]?'down':'right')}</button>`:'<span style="width:16px"></span>'}
+          ${hasSteps?`<button class="chev" onclick="S.open['${r.key}']=!S.open['${r.key}'];render()" title="Show the shipment's steps in its bar">${ic(S.open[r.key]?'down':'right')}</button>`:'<span style="width:16px"></span>'}
           ${ic(isAdj?(r.key==='gr585'?'alert':'scan'):MODEI[B.mode]||'ship','color:var(--ink2)')}
           <span class="id" ${click} style="${it?'cursor:pointer':''}">${esc(B.id.replace('SHP-2026-','SHP-'))}</span>
           <span class="q">${isAdj?fmt(B.qty):'+'+fmt(B.qty)}</span><span class="sp"></span>
           ${av?`<span class="av ${open?'need':''}" title="${open?'Needs a decision from ':'Decided by '}${PEOPLE[av]}">${open?av:ic('check','width:12px;height:12px')}</span>`:''}
-        </div><div class="track" style="height:38px">${axisBg()}`;
+        </div><div class="track" style="height:${hasSteps&&S.open[r.key]?56:38}px">${axisBg()}`;
       if(isAdj){
         const dec=approved(r.item); const x=xc(B.d);
         h+=`<div class="dia ${dec?'ok':'ds'}" id="src-${r.key}" style="left:${x}%" ${click}></div>
@@ -906,7 +911,8 @@ function renderGantt(){
             ${qmHTML(r.key,`left:calc(${x}% + ${r.key==='gr585'?160:128}px)`)}`;
       } else {
         const first=B.ms.find(m=>m.d);
-        const SG=segs(r.key);
+        const SG=(hasSteps&&S.open[r.key])?[]:segs(r.key);
+        if(hasSteps&&S.open[r.key]) h+=stepsInBar(r.key, it, click);
         SG.forEach((s,si)=>{
           const a=xc(s.a), z=xc(s.z); if(s.a==='<' && first && dayIdx(first.d)<0) s.t=`◂ ${dShort(first.d)} · ${s.t}`;
           const narrow = (z-a) < 3/ND*100 + 0.1;
@@ -914,21 +920,11 @@ function renderGantt(){
           const side = narrow ? s.t + (s.after?' · '+s.after:'') : s.after;
           if(side) h+=`<span class="blab" style="left:calc(${z}% + ${QM[r.key]&&qmHTML(r.key,'')?18:8}px)" ${click}>${esc(side)}</span>`;
         });
-        if(QM[r.key] && QM[r.key].d) h+=qmHTML(r.key, `left:${xc(QM[r.key].d)}%`);
+        if(QM[r.key] && QM[r.key].d && !(hasSteps&&S.open[r.key])) h+=qmHTML(r.key, `left:${xc(QM[r.key].d)}%`);
         const nb = it && needBy(p);
-        if(nb) h+=`<div class="nb" style="left:${dayIdx(SLOTS[nb.slot].d)/ND*100}%"><span>${nb.txt}</span></div>`;
+        if(nb) h+=`<div class="nb ${hasSteps&&S.open[r.key]?'quiet':''}" style="left:${dayIdx(SLOTS[nb.slot].d)/ND*100}%"><span>${nb.txt}</span></div>`;
       }
       h+=`</div><div class="later">${laterHTML(r.key)}</div></div>`;
-      if(hasSteps && S.open[r.key]) B.ms.forEach(m=>{
-        const dec = it && approved(it.id);
-        const st = dec && m.st==='disputed' ? 'ok' : ({confirmed:'ok',estimate:'es',disputed:'ds',stale:'st',missing:'ms'}[m.st]||'es');
-        h+=`<div class="row step"><div class="lab">${esc(m.m)}${m.src?` · <span class="faint">${esc(m.src)}</span>`:''}</div><div class="track" style="height:30px">${axisBg()}`;
-        if(!m.d) h+=`<span class="slab" style="left:8px;color:var(--ms);font-weight:600">no date from any source${m.note?' · '+esc(m.note):''}</span>`;
-        else if(!inAxis(m.d)) h+=`<span class="slab" style="${dayIdx(m.d)<0?'left:8px':'right:8px'}">${dayIdx(m.d)<0?'◂ ':''}${dShort(m.d)}${dayIdx(m.d)>=ND?' ▸':''} · ${esc(m.note||m.src||'')}</span>`;
-        else { const x=xc(m.d); h+=`<div class="sdot ${st}" style="left:${x}%"></div><span class="slab" style="left:calc(${x}% + 10px)">${dShort(m.d)}${m.note?' · '+esc(m.note):''}</span>`;
-          if(m.alt && !dec) h+=`<div class="sdot st" style="left:calc(${x}% + 0px);top:9px;margin-left:96px"></div><span class="slab" style="left:calc(${x}% + 110px);color:var(--st);font-weight:600">${esc(m.alt.label)} · no timestamp</span>`; }
-        h+=`</div><div class="later"></div></div>`;
-      });
     });
     if(S.flow[p.key]) h+=bucketRow(p, fl);
   });
@@ -939,6 +935,34 @@ function renderGantt(){
 }
 
 /* ---- flow inside the timeline: stock row on top, day buckets at the bottom, ribbons from each bar's end ---- */
+/* the shipment's steps drawn inside its own row: one line, a dot per milestone, open questions as ? */
+function stepsInBar(key, it, click){
+  const B=INB[key], dec=it&&approved(it.id), cw=100/ND;
+  const pos=B.ms.map(m=>m.d ? (dayIdx(m.d)<0?0.6:dayIdx(m.d)>=ND?99.4:xc(m.d)) : null);
+  pos.forEach((x,i)=>{ if(x!==null) return; const pv=pos.slice(0,i).reverse().find(v=>v!==null), nx=pos.slice(i+1).find(v=>v!==null);
+    pos[i] = pv!==undefined && nx!==undefined ? (pv+nx)/2 : pv!==undefined ? Math.min(99,pv+cw*1.5) : Math.max(1,(nx??cw)-cw*1.5); });
+  // missing step between two dates that are one day apart: nudge it so the dots don't sit on each other
+  let h='';
+  const COL={ok:'var(--ok)',es:'var(--es)',ds:'var(--ds)',st:'var(--st)',ms:'var(--ms)'};
+  const stOf=m=> dec && m.st==='disputed' ? 'ok' : ({confirmed:'ok',estimate:'es',disputed:'ds',stale:'st',missing:'ms'}[m.st]||'es');
+  for(let i=1;i<pos.length;i++){ const a=pos[i-1], z=pos[i], st=stOf(B.ms[i]);
+    h+=`<div class="sline ${st==='ms'?'dash':''}" ${i===pos.length-1?`id="src-${key}"`:''} style="left:${Math.min(a,z)}%;width:${Math.abs(z-a)}%;background:${st==='ms'?'none':COL[st]};border-color:${COL[st]}"></div>`; }
+  if(pos.length===1) h+=`<div class="sline" id="src-${key}" style="left:${pos[0]}%;width:0"></div>`;
+  /* put each label above or below the line, wherever it doesn't run into the previous one */
+  const tw=($('#gantt .axis .track')?.getBoundingClientRect().width)||690, laneEnd={up:-1e9,dn:-1e9};
+  const lanes=B.ms.map((m,i)=>{ const txt=m.m+' '+(m.d?dShort(m.d):'no date')+(m.src&&m.src!=='—'?' · '+m.src:'')+(m.alt&&!dec?' · '+m.alt.label:'');
+    const wpx=txt.length*5.6, x0=pos[i]/100*tw-wpx/2, x1=x0+wpx;
+    const ln = laneEnd.up < x0-6 ? 'up' : laneEnd.dn < x0-6 ? 'dn' : (laneEnd.up<=laneEnd.dn?'up':'dn');
+    const shift = Math.max(0, laneEnd[ln]+6-x0);          /* both lanes taken: slide it right, past the previous label */
+    laneEnd[ln]=x1+shift; return {ln, shift}; });
+  B.ms.forEach((m,i)=>{ const st=stOf(m), up=lanes[i].ln==='up', x=pos[i], sh=lanes[i].shift;
+    const when = m.d ? (inAxis(m.d)? dShort(m.d) : (dayIdx(m.d)<0?'◂ ':'')+dShort(m.d)+(dayIdx(m.d)>=ND?' ▸':'')) : 'no date';
+    const extra = m.alt && !dec ? ` · <span style="color:var(--st)">${esc(m.alt.label)}</span>` : '';
+    h+= m.d ? `<div class="sdot ${st}" style="left:${x}%;top:22px" ${click}></div>`
+            : `<span class="qm ms" style="left:${x}%;top:18px;width:17px;height:17px;font-size:10.5px;line-height:13px" ${click}>?</span>`;
+    h+=`<span class="sstep ${up?'up':'dn'}" style="left:calc(${x}% + ${sh}px);${x>80&&!sh?'transform:translateX(-100%)':x<8?'transform:none':''}" ${click}><b style="color:${st==='ms'?'var(--ms)':'var(--ink)'}">${esc(m.m)}</b> ${when}${m.src&&m.src!=='—'?` <span class="faint">· ${esc(m.src)}</span>`:''}${extra}</span>`; });
+  return h;
+}
 function stockRow(p){
   const st=p.stock+p.adj.reduce((t,a)=>t+ADJ[a].qty,0), x1=dayIdx(SLOTS[0].d)/ND*100;
   return `<div class="row"><div class="lab"><span style="width:16px"></span>${ic('box','color:var(--ink2)')}<span class="id">In stock</span><span class="q">${fmt(st)}</span></div>
