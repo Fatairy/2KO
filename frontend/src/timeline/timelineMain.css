@@ -227,13 +227,17 @@
 .tlm-ambw { color: var(--tl-amb-ink); }
 
 /* ---------------------------------------------------------------- the problem panel */
-.tlm-scrim { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.12); opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 40; }
+/* A pop-up in the middle of the screen over a dimmed page (like the part page's sources): nothing behind it moves. */
+.tlm-scrim { position: fixed; inset: 0; background: rgba(10, 16, 28, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 40; }
 .tlm-scrim.on { opacity: 1; pointer-events: auto; }
 .tlm-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(1080px, 86vw); background: var(--panel); border-left: 1px solid var(--rule-2);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.1); transform: translateX(105%); transition: transform 0.18s ease; z-index: 41; display: flex; flex-direction: column;
+  position: fixed; top: 50%; left: 50%; width: min(1080px, calc(100vw - 32px)); height: min(86dvh, 820px);
+  background: var(--panel); border: 1px solid var(--rule-2); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28); z-index: 41; display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -48%) scale(0.98);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
 }
-.tlm-drawer.on { transform: none; }
+.tlm-drawer.on { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%); transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s; }
 .tlm-x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; color: var(--muted); z-index: 2; cursor: pointer; padding: 4px; border-radius: 6px; }
 .tlm-x:hover { background: var(--sunken); color: var(--ink); }
 .tlm-dp { display: grid; grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); flex: 1; min-height: 0; }

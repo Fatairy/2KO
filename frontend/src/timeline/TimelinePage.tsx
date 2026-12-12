@@ -1000,7 +1000,8 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   return (
     <>
       <div className={`tlm-scrim${issue ? ' on' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`tlm-drawer${issue ? ' on' : ''}`} aria-hidden={!issue} aria-label="Problem">
+      <aside className={`tlm-drawer${issue ? ' on' : ''}`} aria-hidden={!issue} aria-label="Problem"
+        role={issue ? 'dialog' : undefined} aria-modal={issue ? true : undefined}>
         <button type="button" className="tlm-x" onClick={onClose} title="Close (Esc)" aria-label="Close">
           <G n="x" />
         </button>
