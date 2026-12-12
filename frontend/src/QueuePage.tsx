@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, ApiError, type CaseDetail, type CaseList, type CaseSummary, type Mode, type RefreshSource } from './api';
 import { CasePage } from './CasePage';
+import { TimelinePage } from './timeline/TimelinePage';
 import { NoticeBanner, type NoticeState } from './components';
 import { describeError, formatDayShort, formatNumber, formatStampShort, partName } from './format';
 
@@ -136,6 +137,10 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
           </div>
         )}
       </section>
+      {!showActions && list && !noData && (
+        <TimelinePage key={`${selected}:${last?.lastSuccessfulAt}`} view="parts" list={list}
+          materialId={cases.find(c => c.id === selected)?.materialId} />
+      )}
       {selected && (
         <div className="case-col">
           <CasePage key={selected} caseId={selected} mode={mode} showActions={showActions} onChanged={() => void onListChanged()} />

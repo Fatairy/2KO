@@ -4,6 +4,7 @@ import {
   ApiError,
   pumpsApi,
   type AllocationDecision,
+  type CaseList,
   type ClaimConflict,
   type DayState,
   type Delivery,
@@ -12,7 +13,8 @@ import {
   type PumpDetail,
   type PumpSummary,
 } from '../api';
-import { EvidencePage, MailIcon, SourcesProvider, useSources, type MailState } from '../components';
+import { Disclosure, EvidencePage, MailIcon, SourcesProvider, useSources, type MailState } from '../components';
+import { PumpDetails } from '../PumpsPage';
 import { EvidenceViewer } from '../evidence/EvidenceViewer';
 import { describeError } from '../format';
 import { loopApi, type LoopCase, type LoopCaseSummary, type MailStateInfo } from '../loopApi';
@@ -258,11 +260,15 @@ function peg(s: PartSupply, srcs: Src[]): Piece[][] {
 
 /* ------------------------------------------------------------------ page */
 
-export function TimelinePage() {
+export function TimelinePage({ view, list, materialId }: {
+  view: 'parts' | 'pumps'; list: CaseList | null; materialId?: string;
+}) {
+  const [allParts, setAllParts] = useState(false);
   const [board, setBoard] = useState<Board | null>(boardCache);
   const [error, setError] = useState<string | null>(null);
   const { conflicts } = useClaimConflicts();
-  const [pump, setPump] = useState<string | null>(null);
+  const [pump, setPump] = useState(() => view === 'pumps'
+    ? new URLSearchParams(window.location.hash.split('?')[1]).get('pump') : null);
   const [alloc, setAlloc] = useState<Record<string, string>>({});
   const [openIssue, setOpenIssue] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -276,7 +282,7 @@ export function TimelinePage() {
       boardCache = b;
       setBoard(b);
       // Keep the pump on screen; the first load picks the first pump with an open day.
-      setPump((p) => p ?? b.pumps.find((x) => x.firstOpenDay)?.productId ?? b.pumps[0]?.productId ?? null);
+      setPump(p => b.pumps.find(x => x.productId === p)?.productId ?? b.pumps.find(x => x.firstOpenDay)?.productId ?? b.pumps[0]?.productId ?? null);
       setRev((n) => n + 1);
       setError(null);
     } catch (err) {
@@ -295,7 +301,8 @@ export function TimelinePage() {
   }, [board]);
 
   // The first part with a problem opens by default, as in the design.
-  const firstHot = board?.supply.find((s) => s.days.some((d) => d.state !== 'certain'))?.materialId;
+  const selected = board?.supply.find(s => s.materialId === materialId);
+  const firstHot = selected?.materialId ?? board?.supply.find((s) => s.days.some((d) => d.state !== 'certain'))?.materialId;
   const isExpanded = (m: string) => expanded[m] ?? m === firstHot;
 
   if (error && !board) return <p className="tlm-error">{error}</p>;
@@ -305,16 +312,22 @@ export function TimelinePage() {
   const found = issues.find((i) => i.id === openIssue) ?? null;
   if (found) stuck.current = found;
   const issue = found ?? (openIssue && stuck.current?.id === openIssue ? stuck.current : null);
-  const currentPump = pump ?? board.pumps.find((p) => p.firstOpenDay)?.productId ?? board.pumps[0]?.productId;
+  const currentPump = board.pumps.find(p => p.productId === pump)?.productId ?? board.pumps.find((p) => p.firstOpenDay)?.productId ?? board.pumps[0]?.productId;
 
   return (
     <SourcesProvider evidence={evidence}>
       <div className="tlm">
-        {currentPump && (
+        {view === 'pumps' && !currentPump && <p>No pumps in this production plan.</p>}
+        {currentPump && (view === 'pumps' || alloc[currentPump]) && (
           <Runway
+            list={list}
+            reset={() => setAlloc({})}
             pumps={board.pumps}
             pump={currentPump}
-            setPump={setPump}
+            setPump={id => {
+              setPump(id);
+              if (view === 'pumps') window.history.replaceState(null, '', `#/pumps?pump=${encodeURIComponent(id)}`);
+            }}
             allocate={alloc[currentPump]}
             issues={issues}
             board={board}
@@ -322,9 +335,21 @@ export function TimelinePage() {
             rev={rev}
           />
         )}
-        <div className="tlm-scroll" role="region" aria-label="Part and delivery timeline" tabIndex={0}>
-          <Grid board={board} issues={issues} isExpanded={isExpanded} toggle={(m) => setExpanded((x) => ({ ...x, [m]: !isExpanded(m) }))} onIssue={setOpenIssue} />
-        </div>
+        {view === 'parts' && board.supply.length > 0 && (
+          <section className="part-timeline">
+            <header className="supply-heading">
+              <h2>Parts timeline{selected && !allParts && <span className="timeline-part-name"> · {partLabel(selected.name)}</span>}</h2>
+              {selected && board.supply.length > 1 && (
+                <button type="button" className="btn small-btn" aria-expanded={allParts} onClick={() => setAllParts(!allParts)}>
+                  {allParts ? 'Selected part only' : `Show all ${board.supply.length} parts`}
+                </button>
+              )}
+            </header>
+            <div className="tlm-scroll" role="region" aria-label="Part and delivery timeline" tabIndex={0}>
+              <Grid board={board} selected={selected} allParts={allParts} issues={issues} isExpanded={isExpanded} toggle={(m) => setExpanded((x) => ({ ...x, [m]: !isExpanded(m) }))} onIssue={setOpenIssue} />
+            </div>
+          </section>
+        )}
         {error && <p className="tlm-error">{error}</p>}
       </div>
       <Drawer
@@ -336,6 +361,7 @@ export function TimelinePage() {
         preview={issue?.decision ? alloc[currentPump ?? ''] : undefined}
         onPreview={(order) => {
           if (!issue?.decision) return;
+          if (view === 'parts') setPump(issue.decision.pumps[0]);
           const value = `${issue.decision.materialId}:${order.join(',')}`;
           setAlloc((a) => Object.fromEntries(issue.decision!.pumps.map((p) => [p, value]).concat(Object.entries(a).filter(([p]) => !issue.decision!.pumps.includes(p)))));
         }}
@@ -346,20 +372,25 @@ export function TimelinePage() {
 
 /* ------------------------------------------------------------------ pump runway */
 
-function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }: {
+function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev, list, reset }: {
+  list: CaseList | null; reset: () => void;
   pumps: PumpSummary[]; pump: string; setPump: (p: string) => void; allocate?: string; issues: Issue[]; board: Board; onIssue: (id: string) => void; rev: number;
 }) {
   const key = `${pump}|${allocate ?? ''}`;
+  const [loadedKey, setLoadedKey] = useState(key);
   const [detail, setDetail] = useState<PumpDetail | null>(pumpCache.get(key) ?? null);
   const sources = useSources();
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
+    setError(null);
     const hit = pumpCache.get(key);
-    if (hit) setDetail(hit);
+    setLoadedKey(key);
+    setDetail(hit ?? null);
     pumpsApi.get(pump, allocate).then((d) => {
       pumpCache.set(key, d);
       if (live) setDetail(d);
-    }, () => undefined);
+    }, err => { if (live) setError(describeError(err)); });
     // Warm the other pumps so a tab switch is instant.
     pumps.filter((p) => p.productId !== pump && !pumpCache.has(`${p.productId}|`)).forEach((p) => pumpsApi.get(p.productId).then((d) => pumpCache.set(`${p.productId}|`, d), () => undefined));
     return () => {
@@ -369,10 +400,12 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
 
   const wrap = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<ReactNode>(null);
-  const d = detail && detail.productId === pump ? detail : null;
+  const d = loadedKey === key ? detail : null;
   const stop = d ? d.days.findIndex((x) => x.state !== 'certain') : -1;
-  const hot = d ? d.parts.filter((p) => p.days.some((x) => x.state !== 'certain')) : [];
-  const cool = d ? d.parts.filter((p) => !hot.includes(p)) : [];
+  const firstGap = (p: PumpDetail['parts'][number]) => p.days.findIndex(x => x.state !== 'certain');
+  const sorted = [...(d?.parts ?? [])].sort((a, b) => (a.daysOfCover ?? Infinity) - (b.daysOfCover ?? Infinity));
+  const hot = sorted.filter(p => firstGap(p) >= 0).sort((a, b) => firstGap(a) - firstGap(b));
+  const cool = sorted.filter(p => firstGap(p) < 0);
   const shown = [...hot, ...cool.slice(0, Math.max(0, 3 - hot.length))];
   const rest = cool.slice(Math.max(0, 3 - hot.length));
 
@@ -438,16 +471,16 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
   return (
     <section className="tlm-pp" aria-label="Pump runway">
       <div className="tlm-ptop">
-        <div className="tlm-psw" role="tablist" aria-label="Pump">
+        <div className="tlm-psw" role="group" aria-label="Pump">
           {pumps.map((p) => (
-            <button key={p.productId} type="button" role="tab" aria-selected={p.productId === pump} className={p.productId === pump ? 'on' : ''} onClick={() => setPump(p.productId)}>
+            <button key={p.productId} type="button" aria-pressed={p.productId === pump} className={p.productId === pump ? 'on' : ''} onClick={() => setPump(p.productId)}>
               {p.shortName}
               {p.firstOpenDay && <span className="tlm-dot" aria-label="has an open day" />}
             </button>
           ))}
         </div>
         {d ? (
-          <div className="tlm-phead">
+          <div className="tlm-phead" aria-live="polite">
             <button type="button" className="tlm-big" onClick={() => sources?.show(d.evidenceIds, `${d.shortName}: plan and stock`)} title="Open the sources">
               {fmt(d.certainUnits)}
             </button>
@@ -464,6 +497,8 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
           <div className="tlm-phead"><span className="tlm-big tlm-ghost">—</span></div>
         )}
       </div>
+      {error && <p role="alert" className="tlm-error">{error}</p>}
+      {allocate && <div className="notice">Allocation preview <button type="button" className="link-btn" onClick={reset}>Reset preview</button></div>}
       {d && (
         <div className="tlm-rw" ref={wrap}>
           {lines}
@@ -489,13 +524,15 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
           </div>
           {shown.map((p) => {
             const isHot = hot.includes(p);
-            const its = issues.filter((x) => x.materialId === p.materialId && x.day);
+            const its = issues.filter((x) => x.materialId === p.materialId && x.day && (!x.decision || x.decision.pumps.includes(pump)));
+            const partCase = list?.cases.find(c => c.materialId === p.materialId);
             return (
-              <div key={p.materialId} className="tlm-rwr tlm-rw-feed" data-hot={isHot ? '1' : '0'}>
+              <div key={p.materialId} className="tlm-rwr tlm-rw-feed" data-hot={stop >= 0 && firstGap(p) === stop ? '1' : '0'}>
                 <div className="tlm-rl" title={`${p.name} · ×${p.qtyPer} per pump · ${fmt(p.usableStock)} usable${p.usableStock !== p.bookStock ? ` (SAP ${fmt(p.bookStock)})` : ''}${p.sharedWith.length ? ` · shared with ${p.sharedWith.map((x) => x.replace('FG-', '')).join(', ')}` : ''}`}>
-                  {partLabel(p.name)} <span className="tlm-mono tlm-faint">{p.materialId.replace('CMP-ECP-', '')}</span>
+                  {partCase ? <a href={`#/cases/${encodeURIComponent(partCase.id)}`}>{partLabel(p.name)}</a> : partLabel(p.name)}
+                  <span className="tlm-mono tlm-faint">{p.materialId.replace('CMP-ECP-', '')}</span>
                   {p.sharedWith.length > 0 && <span className="tlm-shared" title={`Shared with ${p.sharedWith.map((x) => x.replace('FG-', '')).join(', ')}`}><G n="split" size={12} /></span>}
-                  {isHot && its.map((x) => <Pin key={x.id} issue={x} board={board} onOpen={onIssue} inline />)}
+                  {its.filter(x => isHot || x.decision).map((x) => <Pin key={x.id} issue={x} board={board} onOpen={onIssue} inline />)}
                 </div>
                 <div className="tlm-rt" style={{ gridTemplateColumns: `repeat(${d.days.length},1fr)` }}>
                   {isHot ? (
@@ -505,7 +542,7 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
                       (i) => `${dayLabel(p.days[i].day)}: ${fmt(p.days[i].certain)} of ${fmt(p.days[i].demand)} certain`,
                     )
                   ) : (
-                    <div className="tlm-rb gr past" style={{ gridColumn: '1 / -1' }} title={`Certain past ${dayLabel(d.days[d.days.length - 1].day)}`} />
+                    <button type="button" className="tlm-rb gr past" style={{ gridColumn: '1 / -1' }} title={`${p.name}: covered through ${dayLabel(d.days[d.days.length - 1].day)}`} onClick={() => sources?.show(p.stockEvidenceIds, `${p.name}: stock`)} />
                   )}
                 </div>
               </div>
@@ -530,6 +567,9 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
         </div>
       )}
       <SupplyLegend />
+      {d && <Disclosure title="Part details and sources" hint={`${d.parts.length} parts`}>
+        <div className="pp-table"><PumpDetails detail={d} /></div>
+      </Disclosure>}
     </section>
   );
 }
@@ -574,7 +614,7 @@ function Pin({ issue, board, onOpen, inline, style }: { issue: Issue; board: Boa
 
 /* ------------------------------------------------------------------ part grid */
 
-function Grid({ board, issues, isExpanded, toggle, onIssue }: { board: Board; issues: Issue[]; isExpanded: (m: string) => boolean; toggle: (m: string) => void; onIssue: (id: string) => void }) {
+function Grid({ board, selected, allParts, issues, isExpanded, toggle, onIssue }: { board: Board; selected?: PartSupply; allParts: boolean; issues: Issue[]; isExpanded: (m: string) => boolean; toggle: (m: string) => void; onIssue: (id: string) => void }) {
   const horizon = board.supply[0]?.days.map((d) => d.day) ?? [];
   const todayIso = board.asOf ? board.asOf.slice(0, 10) : horizon[0];
   const ax0 = addDays(todayIso, -((at(todayIso).getUTCDay() + 6) % 7));
@@ -586,11 +626,22 @@ function Grid({ board, issues, isExpanded, toggle, onIssue }: { board: Board; is
     const i = s.days.findIndex((d) => d.state !== 'certain');
     return (i < 0 ? 99 : i) * 100 - issues.filter((x) => x.materialId === s.materialId).length;
   };
-  const parts = [...board.supply].sort((a, b) => order(a) - order(b) || a.materialId.localeCompare(b.materialId));
+  const parts = selected && !allParts ? [selected] : [...board.supply].sort((a, b) =>
+    Number(b === selected) - Number(a === selected) || order(a) - order(b) || a.materialId.localeCompare(b.materialId));
   const last = horizon[horizon.length - 1];
+  const grid = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const viewport = grid.current?.parentElement;
+    const firstDay = grid.current?.querySelector('.tlm-cellwrap');
+    if (!viewport || !firstDay) return;
+    // In the single-part view, start narrow screens at the first production day.
+    // In the full list, start at the names so the rows can be identified.
+    const start = firstDay.getBoundingClientRect().left - viewport.getBoundingClientRect().left + viewport.scrollLeft;
+    viewport.scrollLeft = selected && !allParts && viewport.clientWidth < 760 ? start - 12 : 0;
+  }, [selected?.materialId, allParts, horizon[0]]);
 
   return (
-    <section className="tlm-gantt" aria-label="Parts over the days" style={{ ['--nd' as string]: nd }}>
+    <section ref={grid} className="tlm-gantt" aria-label="Parts over the days" style={{ ['--nd' as string]: nd }}>
       <div className="tlm-row tlm-axis">
         <div className="tlm-lab">Part</div>
         <div className="tlm-track">
