@@ -74,7 +74,7 @@ main{flex:1;min-height:0;position:relative;overflow:auto}
 .part{background:#FAFBFC;min-height:50px}
 .part .lab{flex-wrap:wrap;row-gap:2px}
 .part .nm{font-weight:650;font-size:13.5px}
-.part .meta{width:100%;padding-left:27px;font-size:11.5px;color:var(--ink2);font-family:var(--mono)}
+.part .meta{width:100%;padding-left:51px;font-size:11.5px;color:var(--ink2);font-family:var(--mono)}
 .pico{width:19px;height:19px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;background:#EEF0F3;color:var(--ink2)}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
 .p-ok{background:var(--ok-bg);color:var(--ok)} .p-es{background:var(--es-bg);color:var(--es)} .p-ds{background:var(--ds-bg);color:var(--ds)}
@@ -113,6 +113,24 @@ main{flex:1;min-height:0;position:relative;overflow:auto}
 .laterchip{display:flex;flex-direction:column;gap:3px;cursor:pointer}
 svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .foot{margin:0 18px 30px;font-size:12px;color:var(--ink2)}
+.flowrow{background:#FCFCFD}
+.flowlab{font-size:11.5px;color:var(--ink2);line-height:1.45;padding:4px 0 4px 24px} .flowlab b{color:var(--ink)}
+.fsvg{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.fsvg path{transition:opacity .15s}
+.fb{position:absolute;top:6px;height:24px;border-radius:5px;z-index:3;font-size:11px;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:visible;cursor:default}
+.fb>span{overflow:hidden;text-overflow:ellipsis}
+.fb[onclick]{cursor:pointer}
+.fb.stock{background:#E6E8EB;color:var(--ink)} .fb.ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.fb.es,.fb.hatchpour{background:var(--es-bg);color:var(--es);border:1px solid var(--es-bd)}
+.fb.hatch{background:repeating-linear-gradient(135deg,var(--ds-bg) 0 4px,#fff 4px 7px);color:var(--ds);border:1.5px dashed var(--ds-bd)}
+.fb.later{background:#fff;color:var(--ink2);border:1px dashed var(--rule2)}
+.fb.gone{background:#fff;color:var(--ink3);border:1px dashed var(--rule2);text-decoration:line-through}
+.fb .qm{top:2px}
+.fcap{position:absolute;top:32px;font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:3;padding-left:2px}
+.bk{position:absolute;top:112px;height:20px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--rule2);z-index:2;overflow:hidden}
+.bk.sh{background:repeating-linear-gradient(135deg,var(--ds-bg) 0 4px,#fff 4px 7px);box-shadow:inset 0 0 0 1.5px var(--ds)}
+.fill{position:absolute;top:112px;height:20px;opacity:.6;z-index:3}
+.bkl{position:absolute;top:133px;text-align:center;font:700 10.5px var(--mono);color:var(--ds)}
 /* "?" = something we have, but nobody has confirmed it. Hover for why, click to decide. */
 .qm{position:absolute;top:10px;width:19px;height:19px;margin-left:-9px;border-radius:50%;background:var(--panel);border:2px solid var(--ds);color:var(--ds);
     font:700 11.5px/15px var(--sans);text-align:center;z-index:6;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .1s}
@@ -801,6 +819,76 @@ function axisBg(){
   return s;
 }
 
+/* =====================================================================================
+   FLOW (pegging): which delivery fills which day. Supply on top, sized by quantity;
+   each production day below as a bucket of one day's demand; ribbons pour supply into
+   days in the order it becomes available (stock first, then deliveries by date).
+   Uncertain supply (a ? on it) is hatched and pours nothing; hover it to see the days
+   it would fill if the ? goes the right way.
+   ===================================================================================== */
+S.flow = {'009':true};
+function flowBlocks(p){
+  const B=[]; const adjSum=p.adj.reduce((t,a)=>t+ADJ[a].qty,0);
+  B.push({id:'stock', l:'In stock', qty:p.stock+adjSum, slot:0, kind:'stock'});
+  p.adj.forEach(a=>{ const A=ADJ[a], dec=approved(A.item);
+    B.push({id:a, l:dec?(a==='gr585'?'blocked':'corrected away'):(a==='gr585'?'failed lot':'80,000 or 8,000?'), qty:-A.qty, slot:null, kind:dec?'gone':'hatch', ghostSlot:0}); });
+  p.inb.map(b=>({b, d:inbDate(b,'worst')})).sort((x,y)=>(x.d||'9')<(y.d||'9')?-1:1).forEach(({b,d})=>{
+    const I=INB[b], sl=slotOf(d), q=QM[b] && I.item && !(approved(I.item) && I.afterApprove!==undefined);
+    const nm=I.id.replace('SHP-2026-','SHP-').replace('PO 4500318980/1','PO …980');
+    if(!d)               B.push({id:b, l:nm, qty:I.qty, slot:null, kind:'hatch', ghostSlot:slotOf(I.exp)});
+    else if(sl===null)   B.push({id:b, l:nm, qty:I.qty, slot:null, kind:'later', sub:dShort(d)});
+    else                 B.push({id:b, l:nm, qty:I.qty, slot:sl, kind:q?'hatchpour':(I.conf==='confirmed'?'ok':'es')});
+  });
+  return B;
+}
+/* FIFO pegging over the slots; extra = one more block counted from slot ghostSlot */
+function peg(p, blocks, extra){
+  const left=Object.fromEntries(blocks.map(b=>[b.id,(b.slot!==null||b.id===extra)?b.qty:0]));
+  const from=Object.fromEntries(blocks.map(b=>[b.id,b.id===extra?b.ghostSlot:b.slot]));
+  const flows=[], short=[];
+  SLOTS.forEach((s,i)=>{ let need=p.demand;
+    blocks.forEach(b=>{ if(need<=0||from[b.id]===null||from[b.id]===undefined||from[b.id]>i||left[b.id]<=0) return;
+      const t=Math.min(left[b.id],need); left[b.id]-=t; need-=t; flows.push({id:b.id,slot:i,q:t}); });
+    short[i]=need; });
+  return {flows, short, left};
+}
+const FCOL = {stock:'var(--ink3)', ok:'var(--ok)', es:'var(--es)', hatchpour:'var(--es)', hatch:'var(--ds)'};
+function flowRow(p){
+  const blocks=flowBlocks(p), base=peg(p,blocks);
+  const H=150, Y1=30, Y2=112, GAP=0.6;
+  const tot=blocks.reduce((t,b)=>t+b.qty,0), MINW=7;
+  let w=blocks.map(b=>Math.max(b.qty/tot*100,MINW)); const sw=w.reduce((a,b)=>a+b,0)+GAP*(blocks.length-1); w=w.map(x=>x*(100-GAP*(blocks.length-1))/sw);
+  let x=0; const pos={}; blocks.forEach((b,i)=>{pos[b.id]={x, w:w[i], cur:x}; x+=w[i]+GAP;});
+  const bx=i=>dayIdx(SLOTS[i].d)/ND*100+0.35, bw=100/ND-0.7;
+  const bcur=SLOTS.map((s,i)=>bx(i));
+  const rib=(x1,w1,x2,w2,fill,extra='')=>{const m=(Y1+Y2)/2; return `<path d="M${x1} ${Y1} C${x1} ${m},${x2} ${m},${x2} ${Y2} L${x2+w2} ${Y2} C${x2+w2} ${m},${x1+w1} ${m},${x1+w1} ${Y1} Z" fill="${fill}" ${extra}/>`;};
+  let svg='', html='';
+  base.flows.forEach(f=>{ const b=blocks.find(q=>q.id===f.id), P=pos[f.id], w1=f.q/b.qty*P.w, w2=f.q/p.demand*bw;
+    svg+=rib(P.cur,w1,bcur[f.slot],w2,FCOL[b.kind],'opacity=".3"'); 
+    html+=`<div class="fill" style="left:${bcur[f.slot]}%;width:${w2}%;background:${FCOL[b.kind]}"></div>`;
+    P.cur+=w1; bcur[f.slot]+=w2; });
+  // ghost ribbons for uncertain blocks
+  blocks.filter(b=>b.kind==='hatch' && b.ghostSlot!==null && b.ghostSlot!==undefined).forEach(b=>{
+    const g=peg(p,blocks,b.id), P=pos[b.id]; let cur=P.x; const gc=SLOTS.map((s,i)=>bx(i)+ (p.demand-base.short[i])/p.demand*bw);
+    g.flows.filter(f=>f.id===b.id).forEach(f=>{ const w1=f.q/b.qty*P.w, w2=Math.min(f.q,base.short[f.slot]||f.q)/p.demand*bw;
+      if(base.short[f.slot]>0) svg+=rib(cur,w1,gc[f.slot],w2,'var(--ds)',`opacity="0" class="ghost" data-g="${p.key}-${b.id}"`); cur+=w1; });
+  });
+  blocks.forEach(b=>{ const P=pos[b.id], used=b.qty-(base.left[b.id]||0);
+    const it = INB[b.id]?.item || ADJ[b.id]?.item;
+    const hov = b.kind==='hatch' ? `onmouseenter="ghost('${p.key}-${b.id}',1)" onmouseleave="ghost('${p.key}-${b.id}',0)"` : '';
+    const left = b.slot!==null && b.kind!=='gone' ? base.left[b.id] : 0;
+    const cap = b.kind==='hatch' ? (ADJ[b.id]?'not counted':'not counted · no date') : b.kind==='later' ? 'arrives '+b.sub : b.kind==='gone' ? '' : left>0 ? `${k(left)} left after Wed 23` : '';
+    html+=`<div class="fb ${b.kind}" style="left:${P.x}%;width:${P.w}%" ${hov} ${it?`onclick="openItem('${it}')"`:''} title="${esc(b.l)} · ${fmt(b.qty)}">
+      <span>${esc(b.l)} <b class="mono">${k(b.qty)}</b></span>${b.kind==='hatch'||b.kind==='hatchpour'?qmHTML(b.id,'left:calc(100% - 12px);top:2px'):''}</div>
+      ${cap?`<div class="fcap" style="left:${P.x}%;width:${P.w}%">${cap}</div>`:''}`; });
+  SLOTS.forEach((s,i)=>{ const sh=base.short[i];
+    html+=`<div class="bk ${sh>0?'sh':''}" style="left:${bx(i)}%;width:${bw}%" title="${s.l}: needs ${fmt(p.demand)}${sh>0?' · short '+fmt(sh):''}"></div>`;
+    if(sh>0) html+=`<div class="bkl" style="left:${bx(i)}%;width:${bw}%">−${k(sh)}</div>`; });
+  return `<div class="row flowrow"><div class="lab"><div class="flowlab"><b>Where each delivery goes</b><br>Top: stock and deliveries, sized by quantity. Bottom: each production day, ${fmt(p.demand)} needed. Hatched = has a <span class="qm" style="position:static;display:inline-block;margin:0;width:14px;height:14px;font-size:9px;line-height:10px">?</span>, not counted; hover it to see what it would cover.</div></div>
+    <div class="track" style="height:${H}px">${axisBg()}<svg class="fsvg" viewBox="0 0 100 ${H}" preserveAspectRatio="none">${svg}</svg>${html}</div><div class="later"></div></div>`;
+}
+function ghost(id,on){ document.querySelectorAll(`[data-g="${id}"]`).forEach(e=>e.setAttribute('opacity',on?'.35':'0')); }
+
 function renderGantt(){
   let h=`<svg class="deps" id="deps"></svg>`;
   // axis row
@@ -815,13 +903,14 @@ function renderGantt(){
     if(S.who!=='all' && !rows.length) return;
     if(S.who==='all' && false) return;
     const pr=project(p,S.scen), pe=project(p,'exp'), fl=partFlag(p);
-    h+=`<div class="row part"><div class="lab"><span class="pico">${ic(PICON[p.key])}</span><span class="nm">${esc(p.name)}</span><span class="sp"></span>${partPill(p)}
+    h+=`<div class="row part"><div class="lab"><button class="chev" onclick="S.flow['${p.key}']=!S.flow['${p.key}'];render()" title="Where each delivery goes">${ic(S.flow[p.key]?'down':'right')}</button><span class="pico">${ic(PICON[p.key])}</span><span class="nm" style="cursor:pointer" onclick="S.flow['${p.key}']=!S.flow['${p.key}'];render()">${esc(p.name)}</span><span class="sp"></span>${partPill(p)}
         <div class="meta">${p.id} · ${fmt(pr.start)} in stock · ${fmt(p.demand)}/day · safety ${k(p.safety)}</div></div><div class="track">${axisBg()}`;
     pr.forEach((r,i)=>{ const x=dayIdx(SLOTS[i].d); if(x<0||x>=ND) return;
       const cls = r.unmet ? (pe[i].unmet ? 'short' : 'risk') : r.low ? 'low' : '';
       h+=`<div class="cell ${cls}" style="left:calc(${x/ND*100}% + 2px);width:calc(${100/ND}% - 4px)" title="${SLOTS[i].l}: open ${fmt(r.open)} + in ${fmt(r.qin)} − use ${fmt(r.use)} = ${r.unmet?'short '+fmt(r.unmet):fmt(r.close)}${cls==='risk'?' · only if the open question goes the wrong way':''}">${r.unmet?'−'+k(r.unmet):k(r.close)}</div>`; });
     if(fl) h+=`<div class="flag ${fl.red?'red':'amb'}" id="flag-${p.key}" style="left:${xc(SLOTS[fl.slot].d)}%">${ic('flag')}</div>`;
     h+=`</div><div class="later">${fl?`<span style="color:var(${fl.red?'--ds':'--st'});font-weight:700">${fl.red?(firstShort(p,'exp')?'runs out':'at risk'):'below safety'} ${SLOTS[fl.slot].l}</span>${fl.red?`<div class="mono" style="color:var(--ds)">−${fmt(firstShort(p,S.scen).unmet)}</div>`:''}`:'<span class="faint">to Wed 23</span>'}</div></div>`;
+    if(S.flow[p.key]) h+=flowRow(p);
 
     rows.forEach(r=>{
       const isAdj=r.kind==='adj', B=isAdj?ADJ[r.key]:INB[r.key], it=r.item?IT[r.item]:null;
