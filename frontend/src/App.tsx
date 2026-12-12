@@ -3,8 +3,8 @@ import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
-import { PumpsPage } from './PumpsPage';
 import { TimelinePage } from './timeline/TimelinePage';
+import { PageHead } from './PageHead';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
@@ -25,6 +25,8 @@ function parseRoute(hash: string): Route {
     }
   }
   const name = path.replace(/^#\//, '') as Page;
+  if (name === 'overview') return { page: 'home', caseId: null };
+  if (name === 'timeline') return { page: 'parts', caseId: null };
   return { page: PAGES.includes(name) ? name : 'home', caseId: null };
 }
 
@@ -47,8 +49,8 @@ const TITLES: Record<Page, string> = {
   settings: 'Settings',
 };
 
-const PRIMARY: Page[] = ['home', 'parts', 'shipments', 'emails', 'replies'];
-const RECORDS: Page[] = ['pumps', 'conflicts', 'sources', 'history'];
+const PRIMARY: Page[] = ['home', 'pumps', 'parts', 'shipments', 'replies'];
+const RECORDS: Page[] = ['emails', 'conflicts', 'sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -138,7 +140,7 @@ function Shell() {
   const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
   const { conflicts: claimConflicts } = useClaimConflicts();
-  const morePages: Page[] = [role === 'raj' ? 'overview' : 'timeline', ...RECORDS];
+  const morePages = RECORDS;
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
     emails: { n: counts.emails, tone: 'is-act' },
@@ -150,7 +152,7 @@ function Shell() {
   const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
   const week = list?.cases[0] ? weekOfCaseId(list.cases[0].id) : null;
   const navLink = (page: Page) => {
-    const active = route.page === page || (role === 'raj' && route.page === 'timeline' && page === 'home');
+    const active = route.page === page;
     const b = badge[page];
     return (
       <li key={page}>
@@ -172,15 +174,18 @@ function Shell() {
   };
 
   let body;
-  switch (route.page === 'home' && role === 'raj' ? 'timeline' : route.page) {
-    case 'timeline':
-      body = <TimelinePage />;
-      break;
+  switch (route.page) {
     case 'pumps':
-      body = <PumpsPage list={list} />;
+      body = <>
+        <PageHead title="Pumps" lead="See how long each pump can run and which parts limit production." />
+        <TimelinePage view="pumps" list={list} />
+      </>;
       break;
     case 'conflicts':
-      body = <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />;
+      body = <>
+        <PageHead title="Conflicts" lead="Compare sources that disagree and review the evidence before choosing a value." />
+        <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />
+      </>;
       break;
     case 'parts':
       body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} showActions={route.actions ?? false} details={details} />;

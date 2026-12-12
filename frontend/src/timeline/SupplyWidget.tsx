@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { pumpsApi, type CaseDetail, type Evidence, type MailInfo, type PartSupply } from '../api';
 import { SourcesProvider } from '../components';
 import { partName } from '../format';
-import { SupplyBar, type SupplyAction } from './SupplyBar';
+import { SupplyBar, SupplyLegend, type SupplyAction } from './SupplyBar';
 
 const shipOf = (allocationId: string | null | undefined) => (allocationId ? allocationId.split('@')[1] ?? null : null);
 
@@ -89,12 +89,14 @@ export function ShipmentsSupply({ details }: { details: Map<string, CaseDetail> 
   const shown = showAll ? relevant : problems.length > 0 ? problems : relevant.slice(0, 3);
   return (
     <section className="panel sb-section" aria-label="Supply by day">
+      <header className="supply-heading"><h2>Supply by day</h2><SupplyLegend /></header>
       <SourcesProvider evidence={evidence}>
         {shown.map((s) => {
           const id = caseOf(s.materialId);
           const href = id ? `#/cases/${encodeURIComponent(id)}` : null;
           return (
             <SupplyBar
+              showLegend={false}
               key={s.materialId}
               supply={s}
               actions={actions}

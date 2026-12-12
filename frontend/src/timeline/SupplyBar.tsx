@@ -110,11 +110,12 @@ interface SupplyBarProps {
   caseHref?: string | null;
   onOpenDecision?: (decisionId: string) => void;
   heading?: ReactNode;
+  showLegend?: boolean;
 }
 
 const MAIL_ACTION: Record<string, SupplyAction> = { draft: 'draft', waiting: 'waiting', reminder_due: 'reminder', replied: 'replied' };
 
-export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDecision, heading }: SupplyBarProps) {
+export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDecision, heading, showLegend = true }: SupplyBarProps) {
   const sources = useSources();
   const days = supply.days.map((d) => d.day);
   const inHorizon = supply.deliveries.filter((d) => d.day !== null);
@@ -195,7 +196,7 @@ export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDec
         {days.map((day, i) => {
           const here = inHorizon.filter((d) => d.day === day);
           return (
-            <ul key={`s-${day}`} className="sb-cell" aria-label={`Arrives ${formatDayShort(day)}`}>
+            <ul key={`s-${day}`} className="sb-cell" data-day={formatDayShort(day)} aria-label={`Arrives ${formatDayShort(day)}`}>
               {i === 0 && (
                 <li className="sb-item is-certain">
                   <button type="button" className="sb-chip" title={`${KIND_WORD.stock}: ${formatNumber(supply.usableStock)}`} onClick={() => open(supply.stockEvidenceIds, `${title}: stock`)}>
@@ -235,6 +236,17 @@ export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDec
           );
         })}
       </div>
+      {showLegend && <SupplyLegend />}
     </section>
+  );
+}
+
+export function SupplyLegend() {
+  return (
+    <div className="supply-legend">
+      <span><i className="sb-block is-certain" />Confirmed</span>
+      <span><i className="sb-block is-unconfirmed" />Unconfirmed</span>
+      <span><i className="sb-block is-short" />Shortfall</span>
+    </div>
   );
 }
