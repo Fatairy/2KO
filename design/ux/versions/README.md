@@ -1,0 +1,16 @@
+# Versions of the shortage timeline
+
+Every change to [`../index.html`](../index.html) first saves the current page here, so any earlier design can be opened and compared. Numbered in order; the newest page is always `../index.html`.
+
+| Version | What it is | Commit |
+|---|---|---|
+| [v1](v1-four-directions.html) | Four directions A–D (grid, projection, swimlanes, inbox) | `ac37cb2` |
+| [v2](v2-gantt-arrows.html) | Gantt timeline: a group per part, bars, flags, dashed dependency arrows, hatched "if it slips" | `f880243` |
+| [v3](v3-question-marks.html) | Small `?` on unconfirmed dates with a hover card; no arrows, no scenario toggle; needed-by tick | `b25cdfa` |
+| [v4](v4-flow-row.html) | Separate flow row under a part: supply blocks pour into day buckets | `f740642` |
+| [v5](v5-flow-from-bars.html) | Flow inside the timeline: ribbons drop from each bar into the days at the bottom of the group | `ff5bcdc` |
+| [v6](v6-steps-in-bar.html) | Shipment steps shown inside the bar's own row (no extra rows) | `3df0ffa` |
+| [v7](v7-two-bars.html) | Two bars per part: Required (coloured per day) and Supply (stock and trucks, ribbons into the days); bell on the right; shipments & issues on demand | `5fba01a` |
+| [v8](v8-slim-panel.html) | **Current UX design (agreed 12 Dec).** v7 with a slim decision panel: who and by when, one headline, the sources, one effect line, the action; the rest under Details | `b64a6a9` |
+
+Open them through the local server: `http://127.0.0.1:8771/ux/versions/v3-question-marks.html`.
