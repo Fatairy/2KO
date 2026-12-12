@@ -420,17 +420,34 @@ def _upsert_evidence(conn: sqlite3.Connection, ev: dict[str, Any], document_id: 
     )
 
 
-def _upsert_claim(conn: sqlite3.Connection, c: dict[str, Any], document_id: str | None, loaded_at: str) -> None:
+def source_column(row: dict[str, str], field: str, milestone: str | None, tag: str, quote: str | None) -> str | None:
+    """The header of the cell a table claim was read from: the cell holding the quote,
+    tie-broken by the milestone, the field and the source tag (promised -> promised_date)."""
+    if not quote:
+        return None
+    cands = [h for h, v in row.items() if v == quote]
+    if len(cands) <= 1:
+        return cands[0] if cands else None
+    hints = [milestone or "", field, *field.split("_"), *tag.split("-")[1:]]
+    for hint in hints:
+        hit = [h for h in cands if hint and hint.lower() in h.lower()]
+        if len(hit) == 1:
+            return hit[0]
+    return cands[0]
+
+
+def _upsert_claim(conn: sqlite3.Connection, c: dict[str, Any], document_id: str | None, loaded_at: str,
+                  column: str | None = None) -> None:
     conn.execute(
         "INSERT INTO claims(id, subject_type, subject_id, field, value_json, value_type, unit, milestone, quote, extracted_by_json, "
-        "verification, meaning, document_id, loaded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "verification, meaning, document_id, loaded_at, source_column) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "ON CONFLICT(id) DO UPDATE SET subject_type=excluded.subject_type, subject_id=excluded.subject_id, field=excluded.field, "
         "value_json=excluded.value_json, value_type=excluded.value_type, unit=excluded.unit, milestone=excluded.milestone, "
         "quote=excluded.quote, extracted_by_json=excluded.extracted_by_json, verification=excluded.verification, "
-        "meaning=excluded.meaning, document_id=excluded.document_id, loaded_at=excluded.loaded_at",
+        "meaning=excluded.meaning, document_id=excluded.document_id, loaded_at=excluded.loaded_at, source_column=excluded.source_column",
         (c["id"], c["subject"]["type"], c["subject"]["id"], c["field"], json.dumps(c["value"]), c["valueType"], c["unit"],
          c["milestone"], c["quote"], json.dumps(c["extractedBy"], sort_keys=True), c["verification"], c["meaning"],
-         document_id, loaded_at),
+         document_id, loaded_at, column),
     )
     conn.execute("DELETE FROM claim_evidence WHERE claim_id = ?", (c["id"],))
     conn.executemany(
@@ -505,7 +522,7 @@ def load_tables(conn: sqlite3.Connection, docs: Documents, plan_file: str, stats
                     "unit": unit, "milestone": milestone, "quote": quote or None, "evidenceIds": [ev_id],
                     "extractedBy": {"method": "deterministic", "model": None, "promptVersion": None, "costUsd": None},
                     "verification": "verified", "meaning": meaning,
-                }, did, captured)
+                }, did, captured, source_column(r, field, milestone, tag, quote))
                 stats["claims"]["table_row"] = stats["claims"].get("table_row", 0) + 1
 
 
@@ -589,6 +606,7 @@ def claims_bundle(conn: sqlite3.Connection, subject_type: str | None = None, sub
         ):
             links.setdefault(l["claim_id"], []).append(l["evidence_id"])
     claims = [claim_dict(r, links.get(r["id"], [])) for r in rows]
+    columns = {r["id"]: r["source_column"] for r in rows if r["source_column"]}
     ev_ids = sorted({e for c in claims for e in c["evidenceIds"]})
     evidence = []
     for chunk in range(0, len(ev_ids), 500):
@@ -598,7 +616,7 @@ def claims_bundle(conn: sqlite3.Connection, subject_type: str | None = None, sub
             f"WHERE e.id IN ({','.join('?' * len(part))}) ORDER BY e.id", part
         ):
             evidence.append(evidence_dict(r, {"path": r["d_path"], "sha256": r["d_sha256"]}))
-    return {"claims": claims, "evidence": evidence}
+    return {"claims": claims, "evidence": evidence, "claimColumns": columns}
 
 
 # ---------------------------------------------------------------- messages
@@ -655,6 +673,7 @@ def main(argv: list[str] | None = None) -> int:
     bundle: dict[str, list] = {"evidence": [], "claims": []}
     if not args.subject:
         bundle = claims_bundle(conn)
+        bundle.pop("claimColumns")  # not part of the contracts/core bundle
     for subj in args.subject:
         stype, sid = subj.split(":", 1)
         part = claims_bundle(conn, stype, sid)

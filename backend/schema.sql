@@ -210,7 +210,8 @@ CREATE TABLE IF NOT EXISTS claims (
     verification       TEXT NOT NULL CHECK (verification IN ('verified', 'unverified', 'superseded', 'disputed')),
     meaning            TEXT,
     document_id        TEXT,
-    loaded_at          TEXT NOT NULL
+    loaded_at          TEXT NOT NULL,
+    source_column      TEXT                -- table claims: the header of the cell the value came from
 );
 CREATE INDEX IF NOT EXISTS claims_subject ON claims(subject_type, subject_id);
 

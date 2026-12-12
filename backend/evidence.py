@@ -2,13 +2,14 @@
 
 Contract (agreed with checkpoint B, the evidence viewer):
     GET /api/evidence/{id}            -> {evidence: <contracts/core Evidence, locator object>, document: {id, path, kind, sha256, pages},
-                                         claims: [Claim citing it], siblings: [{evidence, claims}] (same document + page, page_box only)}
+                                         claims: [Claim citing it], claimColumns: {claimId: header},
+                                         siblings: [{evidence, claims}] (same document + page, page_box only)}
     GET /api/documents/{id}/file      -> original bytes; 409 {"error":"hash_mismatch", expected, actual} when the file changed;
                                          403 {"error":"path_outside_data_dir"} for any path outside ACME_DATA_DIR
     GET /api/documents/{id}/rows?sheet=&around=<row>&n=7 -> {sheet, headerRow, header:[...], total, rows:[{row, cells:[...]}]}
                                          (same 409/403/404 errors as /file; total = last data row number)
     GET /api/messages/{id}            -> {id, from, to, date, subject, body}
-    GET /api/claims?subject_type=&subject_id= -> {claims:[...], evidence:[...]}
+    GET /api/claims?subject_type=&subject_id= -> {claims:[...], evidence:[...], claimColumns:{claimId: header}}
 
 Omar's evidence ids ('ev-…', string locators) resolve too: table rows map to table_row,
 Gmail / pasted / replayed replies to message_span. Errors are {"error": code, "code": code, "message": text}.
@@ -162,8 +163,9 @@ class EvidenceReader:
             raise EvidenceError(404, "not_found", f"no evidence {evidence_id}")
         if row["document_id"] and row["locator_json"]:
             doc = self.document(row["document_id"])
+            cited = self.claims_citing([row["id"]]).get(row["id"], [])
             out = {"evidence": claims_mod.evidence_dict(row, doc), "document": _document_out(doc),
-                   "claims": self.claims_citing([row["id"]]).get(row["id"], []), "siblings": []}
+                   "claims": cited, "claimColumns": self.claim_columns([c["id"] for c in cited]), "siblings": []}
             loc = out["evidence"]["locator"]
             if loc["kind"] == "page_box":
                 sibs = self.conn.execute(
@@ -174,8 +176,16 @@ class EvidenceReader:
                 out["siblings"] = [{"evidence": claims_mod.evidence_dict(s, doc), "claims": cited.get(s["id"], [])} for s in sibs]
             return out
         out = self._legacy(row)
-        out.update(claims=[], siblings=[])
+        out.update(claims=[], claimColumns={}, siblings=[])
         return out
+
+    def claim_columns(self, claim_ids: list[str]) -> dict[str, str]:
+        """claimId -> header of the cell it was read from (table claims only)."""
+        if not claim_ids:
+            return {}
+        return {r["id"]: r["source_column"] for r in self.conn.execute(
+            f"SELECT id, source_column FROM claims WHERE id IN ({','.join('?' * len(claim_ids))}) AND source_column IS NOT NULL",
+            claim_ids)}
 
     def claims_citing(self, evidence_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
         """Contract claims per evidence id, for the claims that cite it."""
@@ -247,7 +257,7 @@ def build_router(settings: Any) -> APIRouter:
         finally:
             conn.close()
 
-    @router.get("/api/evidence/{evidence_id}")
+    @router.get("/api/evidence/{evidence_id:path}")
     def get_evidence(evidence_id: str, r: EvidenceReader = Depends(reader)) -> dict[str, Any]:
         return r.evidence(evidence_id)
 

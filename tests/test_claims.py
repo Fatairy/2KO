@@ -234,6 +234,10 @@ def test_row_557_is_po_4500318980(real):
     body = client.get("/api/claims", params={"subject_type": "po_line", "subject_id": "4500318980/1"}).json()
     sap = next(c for c in body["claims"] if c["id"] == "clm:po_line:4500318980/1:date:sap")
     assert sap["value"] == "2027-01-25" and sap["milestone"] == "promised" and sap["evidenceIds"] == [ev_id]
+    cols = body["claimColumns"]
+    assert cols["clm:po_line:4500318980/1:date:sap"] == "promised_date"
+    assert cols["clm:po_line:4500318980/1:date:sap-requested"] == "requested_date"  # same value, told apart by milestone
+    assert out["claimColumns"]["clm:po_line:4500318980/1:quantity:sap"] == "quantity"
     rows = client.get(f"/api/documents/{out['document']['id']}/rows", params={"around": 557}).json()
     mid = next(r for r in rows["rows"] if r["row"] == 557)
     assert mid["cells"][:2] == ["4500318980", "1"]

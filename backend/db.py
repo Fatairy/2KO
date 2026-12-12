@@ -33,6 +33,7 @@ def connect(path: str | Path, *, init_schema: bool = True) -> sqlite3.Connection
 # Columns added after a table first shipped. CREATE TABLE IF NOT EXISTS leaves old tables as they were.
 ADDED_COLUMNS = {
     "evidence": [("document_id", "TEXT"), ("locator_json", "TEXT")],
+    "claims": [("source_column", "TEXT")],
 }
 
 
