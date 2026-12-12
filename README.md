@@ -53,7 +53,7 @@ A database is pinned to its mode and planning settings on first use. Opening it 
 ## Test
 
 ```bash
-.venv/bin/python -m pytest -q                      # 95 tests; 7 use the local snapshot when present
+.venv/bin/python -m pytest -q                      # 94 tests; 7 use the local snapshot when present
 .venv/bin/python tests/replay_walkthrough.py       # scripted real-snapshot walkthrough (needs ./acme-data)
 OPENAI_PRICE_INPUT_PER_MTOK_USD=0.10 OPENAI_PRICE_OUTPUT_PER_MTOK_USD=0.50 \
   .venv/bin/python tests/live_smoke.py --confirm-spend   # three synthetic model calls, under US$10

@@ -44,7 +44,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Command | Result |
 |---|---|
 | `.venv/bin/python -m pytest -q` | **94 passed** in about 1.7 s |
-| `… pytest -q tests/test_radar.py` | 35 passed |
+| `… pytest -q tests/test_radar.py` | 34 passed |
 | `… pytest -q tests/test_api.py` | 24 passed |
 | `… pytest -q tests/test_adapters.py` | 15 passed |
 | `… pytest -q tests/test_flows.py` | 14 passed |
@@ -57,7 +57,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (section 5) |
 | Browser runs in Chrome against `127.0.0.1:8000` (replay and live) | Completed (section 8) |
 
-Test count by file: radar 35, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 95.
+Test count by file: radar 34, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 94.
 
 ## 3. Observed forecast numbers (authorized local snapshot)
 
