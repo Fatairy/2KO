@@ -365,7 +365,8 @@ def load_inputs(
             "pos": _split_tokens(_str(row["POs"]).replace(",", "|") if _str(row["POs"]) else None),
             "eta": _instant(row["ETA"]),
             "status": _str(row["Status"]),
-            "observed_at": None,
+            # Optional column: the tracker has no observation time in the supplied file.
+            "observed_at": _instant(row.get("Observed") or row.get("Observation time")),
             "row": f"acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx:{row['_row']}",
         })
 

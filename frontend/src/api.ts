@@ -277,6 +277,14 @@ export interface SpendSummary {
 
 export type ReplayScenario = 'split' | 'slip';
 
+export interface PasteReplyBody {
+  sendId: string | null;
+  sender: string;
+  receivedAt: string;
+  body: string;
+  pastedMessageReference: string | null;
+}
+
 export interface PreviewRequest {
   expectedRevision: number;
   proposalId: string;
@@ -369,6 +377,9 @@ export const api = {
 
   reconcileSend: (sendId: string, token: string) =>
     request<RecordedSend>('POST', `/sends/${enc(sendId)}/reconcile`, undefined, token),
+
+  pasteReply: (caseId: string, body: PasteReplyBody, token: string) =>
+    request<Proposal>('POST', `/cases/${enc(caseId)}/replies`, body, token),
 
   replayReply: (caseId: string, sendId: string, scenario: ReplayScenario, token: string) =>
     request<Proposal>('POST', `/cases/${enc(caseId)}/replay-reply`, { sendId, scenario }, token),

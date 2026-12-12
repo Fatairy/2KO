@@ -258,3 +258,19 @@ def test_a_shipment_naming_a_closed_po_cannot_credit_supply(data_dir):
     assert not [a for a in carton["allocations"] if a["poLineId"] == f"{synth.PO_CARTON}/1"]
     assert carton["risk"] == "shortage"
     assert carton["working"]["firstShortDay"] == "2026-12-18"
+
+
+def test_earlier_tracker_observation_turns_the_conflict_into_history(data_dir):
+    """Adding a tracker observation time before the export's time makes the conflict history."""
+    import openpyxl
+
+    tracker_path = data_dir / "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx"
+    assert compute(data_dir)["cases"][ROTOR_ID]["conflicts"], "baseline: the conflict is open"
+    wb = openpyxl.load_workbook(tracker_path)
+    ws = wb.active
+    ws.cell(row=1, column=13, value="Observed")
+    ws.cell(row=2, column=13, value="2026-12-11T09:00:00")
+    wb.save(tracker_path)
+    rotor = compute(data_dir)["cases"][ROTOR_ID]
+    assert rotor["conflicts"] == []
+    assert rotor["allocations"][0]["status"] == "excluded"  # ETA, status and quantity are unchanged

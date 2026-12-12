@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, type CaseDetail, type Evidence, type Proposal, type ReviewResponse } from './api';
+import { api, type CaseDetail, type Evidence, type Mode, type Proposal, type ReviewResponse } from './api';
 import { Badge, EvidenceRefs, Field, TableScroll, domId, type Perform } from './components';
 import { PreviewComparison } from './forecast';
 import {
@@ -14,6 +14,7 @@ import {
 
 interface ProposalsProps {
   detail: CaseDetail;
+  mode: Mode | null;
   busy: string | null;
   perform: Perform;
   reload: () => Promise<void>;
@@ -22,15 +23,92 @@ interface ProposalsProps {
 }
 
 export function ProposalsSection(props: ProposalsProps) {
-  if (props.detail.proposals.length === 0) {
-    return <p className="muted">No supplier replies yet. Replies appear here after a send, from Gmail, paste or a replay fixture.</p>;
-  }
   return (
     <>
-      {props.detail.proposals.map((p) => (
-        <ProposalCard key={p.id} proposal={p} {...props} />
-      ))}
+      <PasteReplyForm {...props} />
+      {props.detail.proposals.length === 0 ? (
+        <p className="muted">No supplier replies yet. Replies appear here after a send, from Gmail, paste or a replay fixture.</p>
+      ) : (
+        props.detail.proposals.map((p) => <ProposalCard key={p.id} proposal={p} {...props} />)
+      )}
     </>
+  );
+}
+
+function PasteReplyForm({ detail, mode, busy, perform, reload }: ProposalsProps) {
+  const [sender, setSender] = useState('');
+  const [when, setWhen] = useState('');
+  const [text, setText] = useState('');
+  const [reference, setReference] = useState('');
+  const [sendId, setSendId] = useState('');
+  const idBase = domId('paste', detail.id);
+  const live = mode === 'live';
+  const confirmed = detail.recordedSends.filter((s) => s.status === 'sent');
+  const ready = live && sender.trim() !== '' && when !== '' && text.trim() !== '';
+
+  const submit = async () => {
+    const receivedAt = when.length === 16 ? `${when}:00` : when;
+    const r = await perform(
+      'paste-reply',
+      (t) =>
+        api.pasteReply(
+          detail.id,
+          {
+            sendId: sendId || null,
+            sender: sender.trim(),
+            receivedAt,
+            body: text,
+            pastedMessageReference: reference.trim() || null,
+          },
+          t,
+        ),
+      'Reply recorded. Review it below; nothing changes the forecast until you accept it.',
+    );
+    if (r) {
+      setText('');
+      await reload();
+    }
+  };
+
+  return (
+    <section className="callout" aria-labelledby={`${idBase}-heading`}>
+      <h4 id={`${idBase}-heading`}>Paste a supplier reply</h4>
+      {!live ? (
+        <p className="muted">Paste intake runs in live mode only. In replay, use the simulated reply above.</p>
+      ) : (
+        <>
+          <p className="muted">Enter the reply as the supplier sent it. You attest the sender and time. A reply that names a dock date and quantity is proposed for review; it changes nothing until accepted.</p>
+          <div className="field-block">
+            <label htmlFor={`${idBase}-sender`}>Sender address (attested)</label>
+            <input id={`${idBase}-sender`} type="text" value={sender} onChange={(e) => setSender(e.target.value)} />
+          </div>
+          <div className="field-block">
+            <label htmlFor={`${idBase}-when`}>Time the reply was received</label>
+            <input id={`${idBase}-when`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          </div>
+          <div className="field-block">
+            <label htmlFor={`${idBase}-send`}>Confirmed send it answers</label>
+            <select id={`${idBase}-send`} value={sendId} onChange={(e) => setSendId(e.target.value)}>
+              <option value="">No send (keep for review)</option>
+              {confirmed.map((s) => (
+                <option key={s.id} value={s.id}>{s.chaseReference} to {s.recipient}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field-block">
+            <label htmlFor={`${idBase}-ref`}>Message reference (optional)</label>
+            <input id={`${idBase}-ref`} type="text" value={reference} onChange={(e) => setReference(e.target.value)} />
+          </div>
+          <div className="field-block">
+            <label htmlFor={`${idBase}-text`}>Reply text</label>
+            <textarea id={`${idBase}-text`} rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+          </div>
+          <button type="button" className="btn primary" disabled={!ready || busy !== null} onClick={() => void submit()}>
+            Record reply
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 

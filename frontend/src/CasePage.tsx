@@ -271,7 +271,7 @@ export function CasePage({ caseId, mode }: CasePageProps) {
       </Section>
 
       <Section id="replies-title" title="Supplier replies" note="A reply changes the working forecast only after a preview and a reviewed acceptance.">
-        <ProposalsSection detail={detail} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} />
+        <ProposalsSection detail={detail} mode={mode} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} />
       </Section>
 
       <Section id="conflicts-title" title="Shipment status conflicts" note="Choosing a status records a decision. It does not change credited supply.">

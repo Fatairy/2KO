@@ -22,6 +22,7 @@ from typing import Any, Iterable
 
 PRODUCTION_CUTOFF = time(6, 0)
 ELIGIBLE_STATUSES = {"booked", "in_transit"}
+STATUS_RANK = {"booked": 0, "in_transit": 1, "arrived_port": 2}
 STATUS_ALIASES = {
     "in transit": "in_transit",
     "in_transit": "in_transit",
@@ -397,13 +398,20 @@ def compute(
         tracker_status = normalise_status(tracker["status"])
         if export_status == tracker_status:
             continue
+        # An earlier, consistent tracker observation is chronological history, not an open conflict.
+        if (tracker.get("observed_at") and ship.get("updated_at")
+                and tracker["observed_at"]["value"] < ship["updated_at"]["value"]
+                and STATUS_RANK.get(tracker_status) is not None
+                and STATUS_RANK.get(export_status) is not None
+                and STATUS_RANK[tracker_status] <= STATUS_RANK[export_status]):
+            continue
         version = f"conf-{ship['shipment_id']}-{_sha(f'{tracker_status}|{export_status}|{tracker['observed_at']}')}"
         t_ev = ev.add("tracker", tracker["row"], f"Tracker {ship['shipment_id']}: status '{tracker['status']}', ETA {tracker['eta']['value'] if tracker['eta'] else 'unknown'}, observation time unknown")
         e_ev = ev.add("shipment", ship["row"], f"Shipment export {ship['shipment_id']}: status '{ship['status']}', updated {(ship.get('updated_at') or {}).get('value')}", (ship.get('updated_at') or {}).get('value'))
         claims = [
             {"id": f"{version}#tracker", "scope": "shipment", "poLineId": None, "shipmentId": ship["shipment_id"],
              "type": "shipment_status", "status": tracker_status, "date": None, "time": None, "quantity": None,
-             "evidenceIds": [t_ev], "source": "tracker", "observedAt": None},
+             "evidenceIds": [t_ev], "source": "tracker", "observedAt": (tracker.get("observed_at") or {}).get("value")},
             {"id": f"{version}#export", "scope": "shipment", "poLineId": None, "shipmentId": ship["shipment_id"],
              "type": "shipment_status", "status": export_status, "date": None, "time": None, "quantity": None,
              "evidenceIds": [e_ev], "source": "shipment_export",

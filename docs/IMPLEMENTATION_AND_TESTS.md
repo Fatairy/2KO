@@ -23,11 +23,12 @@ Commits made after this file was first drafted are listed in the final report, n
 | Replay supplier reply, preview, accept, reject, audit events | Working | `tests/test_api.py`; walkthrough; browser run |
 | Restart keeps decisions, audit history and forecast | Working | `test_state_survives_a_restart`; walkthrough step 5; browser reload after restart |
 | React UI (queue, case, chase, review, conflicts) | Working in replay; builds | `npm --prefix frontend run build`; browser run |
+| Paste a supplier reply (UI, live mode) | Working in live mode without Gmail; needs-review path verified in the browser | Section 8 |
 | Portal refresh (live, authenticated listing and staged refresh) | Working against the live portal | Section 5 |
 | OpenAI: Supplier Chaser draft and Reply Reader extraction | Working, live smoke passed | `tests/live_smoke.py`; Section 6 |
 | Gmail: live send, reconcile, Sent lookup, reply reading | **Pending.** No OAuth grant configured | Section 7 |
-| Manual correction form in the UI | **Not built** | Section 9 |
-| Paste reply and Check Gmail replies in the UI | **Not built** (API exists) | Section 9 |
+| Manual correction form in the UI | **Not built.** Its only verifiable path needs a confirmed Gmail send, which is a pending gate | Section 9 |
+| Check Gmail replies in the UI | **Not built**; needs the Gmail gate | Section 9 |
 | Organizer criterion: real-data agent step | **Pending.** Organizer has not confirmed which real fields may leave the machine | Section 6 |
 
 ## 2. Commands run and results
@@ -36,8 +37,8 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **69 passed** in about 1.2 s |
-| `.venv/bin/python -m pytest -q tests/test_radar.py` | 23 passed |
+| `.venv/bin/python -m pytest -q` | **70 passed** in about 1.2 s |
+| `.venv/bin/python -m pytest -q tests/test_radar.py` | 24 passed |
 | `.venv/bin/python -m pytest -q tests/test_api.py` | 24 passed |
 | `.venv/bin/python -m pytest -q tests/test_adapters.py` | 15 passed |
 | `.venv/bin/python -m pytest -q tests/test_real_snapshot.py` | 7 passed (uses ./acme-data; skipped when absent) |
@@ -50,7 +51,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (Section 5) |
 | Browser run in Chrome against `127.0.0.1:8000` in replay mode | Completed; restart verified; GIF exported (Section 8) |
 
-Test counts by area: radar 23, API and workflow 24, adapters 15, real-snapshot 7.
+Test counts by area: radar 24, API and workflow 24, adapters 15, real-snapshot 7.
 
 Test files: `tests/test_radar.py`, `tests/test_api.py`, `tests/test_adapters.py`, `tests/test_real_snapshot.py`, `tests/conftest.py`, `tests/synthetic_acme.py`, `tests/build_contracts.py`, `tests/replay_walkthrough.py`, `tests/live_smoke.py`.
 
@@ -91,7 +92,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | 2. Receipt-to-installment link and post-cut receipt crediting | Not built | The link branch and receipt crediting are not implemented |
 | 3. ProRotor status conflict queued with both claims; selecting a status changes no supply | Covered | `test_status_conflict_is_attached_…`, `test_selecting_a_status_claim_…`; walkthrough step 4 |
 | 3. Housing port ETA with PO promise yields no dock credit | Partial | Port-only rule covered (`test_port_arrival_gives_no_dock_credit`); housing scenario not in the synthetic data |
-| 3. Earlier tracker observation time turns the conflict into history | Not built | Observation time is always unknown for the tracker |
+| 3. Earlier tracker observation time turns the conflict into history; both timestamps stay traceable | Covered (rule read from an optional tracker observation column; the supplied file has none) | `test_earlier_tracker_observation_turns_the_conflict_into_history` |
 | 4. Preview 6,000 and submit 5,600 with that preview returns 409 | Covered | `test_accepting_different_rows_than_previewed_returns_409` |
 | 4. Identical retry returns the saved event; no second event | Covered | `test_split_preview_then_accept_moves_friday_to_400_once` |
 | 4. Stale case revision refuses review | Covered | `test_a_stale_case_revision_refuses_review` |
@@ -171,11 +172,12 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 
 ## 9. Known gaps and follow-ups
 
-- **Not built in the UI:** manual correction form for pending replies (the server supports it; the UI disables preview with an explanation); paste reply; Check Gmail replies; graphical timeline markers (the daily table carries the same information); the keyboard-only pass was not tested.
+- **Not built in the UI:** the manual correction form for pending replies (the server supports it; the UI disables preview with an explanation). It cannot be verified without a confirmed Gmail send, so it waits on that gate. Check Gmail replies waits on the same gate. Graphical timeline markers are not built; the daily table carries the same information. The keyboard-only pass was not tested.
+- **Built since the first draft:** the paste-reply form (live mode only; a reply attaches only to a confirmed send, and the UI offers only confirmed sends).
 - **Origin matching is exact.** `http://127.0.0.1:5173` and `:8000` work; `localhost` origins are refused with 403, by design.
 - **Milestone rows** show the shipment's source status, and allocation milestones have unknown observation times. The plan expects the observation time where the source provides one.
 - **Approving a draft after a reviewed split returns 409 `allocation_changed`.** This is correct: the draft was made against the earlier allocation. A fresh draft is needed.
-- **Not built:** the tracker observation-time rule (history vs open conflict), the receipt-to-installment link branch, and the housing ETA scenario in the synthetic data.
+- **Not built:** the receipt-to-installment link branch and post-cut receipt crediting; the housing ETA scenario in the synthetic data.
 - **Test gaps:** the Wednesday and Thursday cutoff scenarios and the zero-stock receipt example are not tested. The Wednesday case needs timed stock snapshots, which the data model does not hold (stock is date-only), and receipt crediting is not built.
 - **Live gates pending:** Gmail send, reconcile, reading; the organizer's real-field decision and the real-data agent step.
 - **Out of scope for the 24-hour MVP:** PDF and OCR, role views, automatic portal sync, SAP write-back.
