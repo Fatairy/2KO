@@ -4,12 +4,13 @@ import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
 import { PumpsPage } from './PumpsPage';
 import { TokenProvider } from './operatorToken';
+import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, ShipmentsPage, SourcesPage, useDetails, useRole } from './pages';
 
-type Page = 'home' | 'parts' | 'pumps' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
-type Route = { page: Page; caseId: string | null };
+type Page = 'home' | 'parts' | 'pumps' | 'conflicts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
+type Route = { page: Page; caseId: string | null; conflictId?: string | null };
 
-const PAGES: Page[] = ['home', 'parts', 'pumps', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
+const PAGES: Page[] = ['home', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
 
 /** Hash routing keeps the open page across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
@@ -19,6 +20,14 @@ function parseRoute(hash: string): Route {
       return { page: 'parts', caseId: decodeURIComponent(match[1]) };
     } catch {
       return { page: 'parts', caseId: null };
+    }
+  }
+  const conflict = /^#\/conflicts\/(.+)$/.exec(hash);
+  if (conflict) {
+    try {
+      return { page: 'conflicts', caseId: null, conflictId: decodeURIComponent(conflict[1]) };
+    } catch {
+      return { page: 'conflicts', caseId: null };
     }
   }
   const name = hash.replace(/^#\//, '').split('?')[0] as Page;
@@ -37,6 +46,7 @@ const TITLES: Record<Page, string> = {
   home: 'Home',
   parts: 'Parts',
   pumps: 'Pumps',
+  conflicts: 'Conflicts',
   shipments: 'Shipments',
   emails: 'Emails',
   replies: 'Replies',
@@ -47,7 +57,7 @@ const TITLES: Record<Page, string> = {
 
 const NAV: { label: string; items: Page[] }[] = [
   { label: '', items: ['home'] },
-  { label: 'Work', items: ['parts', 'pumps', 'shipments', 'emails', 'replies'] },
+  { label: 'Work', items: ['parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies'] },
   { label: 'Records', items: ['sources', 'history'] },
 ];
 
@@ -60,6 +70,8 @@ function NavIcon({ page }: { page: Page }) {
       return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'pumps':
       return <svg {...common}><circle cx="8" cy="8" r="5.8" /><circle cx="8" cy="8" r="1.4" /><path d="M8 6.6V2.2M9.2 8.7l3.8 2.2M6.8 8.7 3 10.9" /></svg>;
+    case 'conflicts':
+      return <svg {...common}><rect x="1.8" y="4" width="5" height="8" rx="1" /><rect x="9.2" y="4" width="5" height="8" rx="1" /><path d="M8 2.5v11" strokeDasharray="1.6 1.6" /></svg>;
     case 'shipments':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
     case 'emails':
@@ -110,11 +122,13 @@ function Shell() {
 
   const details = useDetails(list, tick);
   const counts = countsOf(list, details);
+  const { conflicts: claimConflicts } = useClaimConflicts();
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
     emails: { n: counts.emails, tone: 'is-act' },
     replies: { n: counts.replies, tone: 'is-act' },
     shipments: { n: counts.disputes, tone: 'is-warn' },
+    conflicts: { n: (claimConflicts ?? []).filter((c) => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
   };
   const mode = list?.mode ?? null;
   const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
@@ -147,6 +161,8 @@ function Shell() {
       break;
     case 'pumps':
       body = <PumpsPage list={list} />;
+    case 'conflicts':
+      body = <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />;
       break;
     case 'shipments':
       body = <ShipmentsPage list={list} details={details} />;

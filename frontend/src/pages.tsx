@@ -7,6 +7,7 @@ import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
 import { PumpsHomeCard } from './PumpsPage';
 import { ShipmentsSupply } from './timeline/SupplyWidget';
+import { conflictHref, isOpen, useClaimConflicts } from './claimConflicts';
 
 // The cross-part pages in the sidebar, the fixed home per role, and the role setting.
 
@@ -220,12 +221,33 @@ function RepliesWaiting({ details }: { details: Map<string, CaseDetail> }) {
 }
 
 function Disputes({ details }: { details: Map<string, CaseDetail> }) {
-  const rows = [...details.values()].flatMap((d) => d.conflicts.filter((c) => c.status === 'open').map((c) => ({ d, c })));
+  const { conflicts } = useClaimConflicts();
+  const claimRows = (conflicts ?? []).filter((c) => isOpen(c) && c.facts.history !== true);
+  // A shipment conflict over claims replaces radar's row for the same shipment.
+  const covered = new Set(claimRows.filter((c) => c.subject.type === 'shipment').map((c) => c.subject.id));
+  const seen = new Set<string>();
+  const rows = [...details.values()]
+    .flatMap((d) => d.conflicts.filter((c) => c.status === 'open').map((c) => ({ d, c })))
+    .filter(({ c }) => !(c.shipmentId && covered.has(c.shipmentId)) && !seen.has(c.id) && seen.add(c.id) !== undefined);
   return (
-    <HomeCard title="Sources that disagree" href="#/shipments" linkText="Shipments" count={rows.length}>
-      {rows.length === 0 ? (
+    <HomeCard title="Sources that disagree" href="#/conflicts" linkText="Conflicts" count={rows.length + claimRows.length}>
+      {claimRows.length > 0 && (
+        <ul className="home-list">
+          {claimRows.map((c) => (
+            <li key={c.id}>
+              <a className="home-row" href={conflictHref(c.id)}>
+                <span className="queue-name">{c.subject.type === 'po_line' ? `PO ${c.subject.id}` : c.subject.id}</span>
+                <span className="muted small">
+                  {c.sides.map((s) => s.label).join(' vs ')} · {c.delta ?? '≠'}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length === 0 ? (claimRows.length > 0 ? null : (
         <EmptyLine text="No open disagreement between sources." />
-      ) : (
+      )) : (
         <ul className="home-list">
           {rows.map(({ d, c }) => (
             <li key={c.id}>

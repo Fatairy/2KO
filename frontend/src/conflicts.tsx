@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, type CaseDetail, type Conflict, type Evidence, type Milestone } from './api';
 import { Badge, SourceLink, domId, type Perform } from './components';
 import { claimSourceLabel, claimStatusLabel, formatStampShort } from './format';
+import { ClaimConflictsFor } from './claimConflicts';
 
 interface ConflictsProps {
   detail: CaseDetail;
@@ -12,12 +13,14 @@ interface ConflictsProps {
 }
 
 export function ConflictsSection(props: ConflictsProps) {
-  if (props.detail.conflicts.length === 0) return null;
+  const ships = props.detail.conflicts.map((c) => c.shipmentId).filter((s): s is string => !!s);
   return (
     <>
       {props.detail.conflicts.map((c) => (
         <ConflictCard key={c.id} conflict={c} {...props} />
       ))}
+      {/* Conflicts over claims (OC vs SAP, scan vs goods receipt) on this part; radar's shipment conflicts stay above. */}
+      <ClaimConflictsFor materialId={props.detail.materialId} caseId={props.detail.id} skipShipments={ships} />
     </>
   );
 }

@@ -62,9 +62,11 @@ CREATE TABLE IF NOT EXISTS evidence (
 );
 
 -- Planner decisions. One row per (case, target) for the lifetime of the case.
+-- Claim conflicts (backend/conflicts.py) are not tied to a case: their rows have case_id NULL,
+-- so UNIQUE does not apply and every decision on a conflict is kept as history.
 CREATE TABLE IF NOT EXISTS decisions (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id             TEXT NOT NULL REFERENCES cases(id),
+    case_id             TEXT REFERENCES cases(id),
     target_type         TEXT NOT NULL CHECK (target_type IN ('proposal', 'conflict')),
     target_id           TEXT NOT NULL,
     decision            TEXT NOT NULL CHECK (decision IN ('accept', 'reject', 'select_status')),
@@ -236,3 +238,28 @@ CREATE TABLE IF NOT EXISTS messages (
     document_id  TEXT,
     captured_at  TEXT NOT NULL
 );
+
+-- Conflicts over claims (checkpoint C, backend/conflicts.py): claims with the same subject and field
+-- whose normalised values differ. id = cnf:<subject type>:<subject id>:<field>. Rebuilt after every
+-- claims load; a conflict that is no longer detected keeps its row with active = 0.
+CREATE TABLE IF NOT EXISTS claim_conflicts (
+    id                 TEXT PRIMARY KEY,
+    kind               TEXT NOT NULL,        -- contracts/core Conflict.kind: date | status | quantity | ...
+    rule               TEXT NOT NULL,        -- oc_vs_sap | tracker_vs_erp | scan_vs_gr
+    subject_type       TEXT NOT NULL,
+    subject_id         TEXT NOT NULL,
+    field              TEXT NOT NULL,
+    claim_ids_json     TEXT NOT NULL,        -- the disagreeing claims, the order side first
+    context_ids_json   TEXT NOT NULL,        -- claims shown beside them but not in conflict (e.g. a crossed-out value)
+    evidence_ids_json  TEXT NOT NULL,
+    reason             TEXT NOT NULL,        -- why it is a conflict
+    delta              TEXT,                 -- the stamped difference: +7 d, x10, -400 pcs, ≠
+    facts_json         TEXT NOT NULL,        -- material, supplier, po line, line status ... for the card
+    fingerprint        TEXT NOT NULL,        -- hash of the claim ids and normalised values
+    status             TEXT NOT NULL CHECK (status IN ('open', 'decided', 'reopened')),
+    selected_claim_id  TEXT,
+    active             INTEGER NOT NULL DEFAULT 1,
+    first_seen_at      TEXT NOT NULL,
+    updated_at         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS claim_conflicts_status ON claim_conflicts(active, status);

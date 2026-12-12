@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import chaser, claims, import_acme, mail, radar
+from . import chaser, claims, conflicts, import_acme, mail, radar
 from .db import get_json_meta, get_meta, set_json_meta, set_meta, write_txn
 from zoneinfo import ZoneInfo
 
@@ -463,6 +463,7 @@ class Service:
             return
         try:
             claims.refresh(self.conn, self.settings.data_dir, plan_file=self.settings.plan_file)
+            conflicts.ensure_built(self.conn)
             with write_txn(self.conn):
                 set_meta(self.conn, "claims_refresh_error", "")
         except Exception as exc:  # recorded, the snapshot refresh already succeeded

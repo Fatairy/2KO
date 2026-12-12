@@ -1,0 +1,77 @@
+/* Felix's conflict card over claims. Few words; the values, icons and the stamp carry it. */
+
+.cc-page { display: grid; gap: 18px; }
+.cc-list { display: grid; gap: 14px; }
+.cc-group { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 8px; }
+.cc-count { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); font-size: 11px; font-weight: 600; text-align: center; }
+
+.cc-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cc-filter { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.cc-filter:hover { background: var(--hover); }
+.cc-filter.is-on { border-color: var(--blue); color: var(--blue-ink); background: var(--blue-tint); }
+.cc-reload { margin-left: auto; font-size: 16px; }
+
+.cc { position: relative; background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--warn); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px 10px; outline: none; transition: box-shadow 0.2s, border-color 0.2s; }
+.cc:focus-visible, .cc:target { box-shadow: 0 0 0 3px var(--blue-tint), var(--shadow-pop); }
+.cc.is-decided { border-left-color: var(--ok); }
+.cc.is-history { border-left-color: var(--level); }
+.cc.is-history .cc-value { color: var(--ink-2); }
+
+.cc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cc-kind { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--warn-tint); color: var(--warn); }
+.cc.is-decided .cc-kind { background: var(--ok-tint); color: var(--ok); }
+.cc.is-history .cc-kind { background: var(--sunken); color: var(--muted); }
+.cc-subject { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cc-chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--sunken); color: var(--muted); }
+.cc-chip.is-warn { background: var(--warn-tint); color: var(--warn-ink); }
+.cc-head-icons { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.cc-mail { display: inline-grid; place-items: center; color: var(--blue); }
+.cc-mail.is-in { color: var(--ok); }
+
+.cc-info { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--rule-2); font: italic 600 11px/1 Georgia, serif; color: var(--muted); cursor: help; }
+.cc-info:hover, .cc-info:focus-visible { color: var(--ink); border-color: var(--ink-2); outline: none; }
+.cc-info::after { content: attr(data-tip); position: absolute; right: -6px; top: 26px; z-index: 5; width: max-content; max-width: 320px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--ink); color: var(--panel); font: 12px/1.4 var(--font); white-space: normal; box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none; transform: translateY(-4px); transition: opacity 0.12s, transform 0.12s; }
+.cc-info:hover::after, .cc-info:focus-visible::after { opacity: 1; transform: none; }
+
+.cc-pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.cc-side { border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px 12px; background: var(--sunken); min-width: 0; transition: opacity 0.2s, border-color 0.2s, background 0.2s; }
+.cc-side.is-chosen { border-color: var(--ok-rule); background: var(--ok-tint); }
+.cc-side.is-dimmed { opacity: 0.55; }
+.cc-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cc-side-label { font-size: 12px; color: var(--muted); }
+.cc-side .source-link { padding: 2px; border-radius: 4px; color: var(--blue); }
+.cc-side .source-link:hover { background: var(--blue-tint); }
+.cc-value { margin: 4px 0 0; font-size: 22px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.cc-tick { color: var(--ok); font-size: 16px; }
+.cc-flag { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--warn-tint); color: var(--warn); font-size: 11px; font-weight: 700; cursor: help; }
+.cc-struck { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cc-struck s { text-decoration-color: var(--short); text-decoration-thickness: 2px; }
+
+.cc-delta { justify-self: center; padding: 4px 10px; border: 2px solid var(--short); border-radius: 6px; color: var(--short-ink); background: var(--short-tint); font: 700 14px/1.2 var(--mono); transform: rotate(-4deg); white-space: nowrap; box-shadow: 0 1px 0 var(--short-rule); }
+.cc-delta.is-neq { font-size: 18px; padding: 2px 10px; }
+.cc.is-decided .cc-delta, .cc.is-history .cc-delta { border-color: var(--rule-2); color: var(--muted); background: var(--sunken); box-shadow: none; }
+
+.cc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cc-btn { flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--blue); border-radius: var(--radius); background: var(--blue); color: var(--on-blue); font: 600 14px var(--font); cursor: pointer; text-decoration: none; transition: filter 0.12s, transform 0.06s; }
+.cc-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.cc-btn:active:not(:disabled) { transform: translateY(1px); }
+.cc-btn:disabled { opacity: 0.5; cursor: default; }
+.cc-btn.is-ghost { background: var(--panel); color: var(--blue-ink); border-color: var(--rule-2); }
+.cc-btn.is-ghost:hover:not(:disabled) { background: var(--blue-tint); filter: none; }
+
+.cc-done { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--ink-2); }
+.cc-done .link-btn { margin-left: auto; }
+.cc-error { margin: 8px 0 0; color: var(--short-ink); font-size: 13px; }
+
+.cc .disclosure { margin-top: 10px; }
+.cc-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 13px; }
+.cc-facts dt { color: var(--muted); }
+.cc-facts dd { margin: 0; color: var(--ink-2); }
+.cc-mono { font-family: var(--mono); font-size: 12px; }
+.cc-history { margin: 8px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 6px; }
+
+@media (max-width: 560px) {
+  .cc-pair { grid-template-columns: 1fr; }
+  .cc-delta { justify-self: start; }
+  .cc-value { font-size: 19px; }
+}
