@@ -70,6 +70,7 @@ Folder: `frontend/`.
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |
 | Raj: shipment timeline | ✅ | shipments-ui | `ui/shipments-view` | Searchable shipment list, responsive milestones and side-by-side disputes using the case API. Build, browser fixture checks, and 145 tests passed. |
+| Simplify Parts and open next actions in a pop-up | 🔧 | parts-ui | `ui/parts-view` | Prioritize the queue and forecast. Check supplier workflow, source review and keyboard access in browser fixtures. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
