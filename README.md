@@ -19,6 +19,8 @@ Acme's data is for this hackathon only. Do not share it outside the team. `acme-
 
 ## Run the demo
 
+**Step-by-step setup of the live demo (Gmail server, data, portal refresh, demo flow): [DEMO.md](DEMO.md).**
+
 Requires Python 3.13 and Node 20+. From the repository root:
 
 ```bash
