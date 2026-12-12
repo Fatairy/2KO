@@ -9,6 +9,14 @@ const noSubject = '(No subject)';
 const maxSubject = 200;
 const maxBody = 20_000;
 
+/** Milliseconds since the epoch, comparable across time zones; a message without a date sorts last. */
+const stamp = (message: ContactMessage) => {
+  const t = message.at ? Date.parse(message.at) : NaN;
+  return Number.isNaN(t) ? -Infinity : t;
+};
+const newestFirst = (a: ContactMessage, b: ContactMessage) => stamp(b) - stamp(a) || b.id.localeCompare(a.id);
+
+/** Conversations newest first, and inside each one the newest message first. */
 function conversations(messages: ContactMessage[]) {
   const grouped = new Map<string, ContactMessage[]>();
   for (const message of messages) {
@@ -17,7 +25,8 @@ function conversations(messages: ContactMessage[]) {
     if (group) group.push(message);
     else grouped.set(id, [message]);
   }
-  return [...grouped.entries()];
+  const threads = [...grouped.entries()].map(([id, group]) => [id, [...group].sort(newestFirst)] as [string, ContactMessage[]]);
+  return threads.sort(([, a], [, b]) => newestFirst(a[0], b[0]));
 }
 
 export function ContactsPage() {
@@ -217,7 +226,7 @@ function SupplierInbox({ contact, mailEnabled }: { contact: SupplierContact; mai
               <span className="muted small">{group.length} {group.length === 1 ? 'message' : 'messages'}{latest.at && ` · ${formatStampShort(latest.at)}`}</span>
             </summary>
             <div className="contacts-thread-content">
-              {[...group].reverse().map(message => <article className="contacts-message" key={message.id}>
+              {group.map(message => <article className="contacts-message" key={message.id}>
                 <header className="small">
                   <strong className={message.direction === 'received' ? 'contacts-received' : undefined}>{message.direction === 'received' ? 'Supplier reply' : 'Sent email'}</strong>
                   {message.at && <time className="muted" dateTime={message.at}>{formatStampShort(message.at)}</time>}
