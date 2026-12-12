@@ -1,8 +1,8 @@
 # Local secrets (matches .env at any depth, e.g. Karim/.env)
 .env
 
-# Local Acme snapshot and app runtime state
-/acme-data/
+# Local Acme snapshot (any acme-data folder, at any depth) and app runtime state
+acme-data/
 /.local/
 
 # macOS and tooling
