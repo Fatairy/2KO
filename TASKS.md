@@ -82,7 +82,7 @@ Folder: `frontend/`.
 | Parts stock graph | ✅ | parts-ui | `ui/parts-view` | Interactive area graph with scenario comparison and evidence. Build, source links and Friday 14,400 left vs 5,600 short checked at 320, 390 and 1440 px. |
 | Sources readability | ✅ | parts-ui | `ui/parts-view` | Evidence list, match highlighting, filters, expandable locations and shared part links. Build and desktop/mobile browser checks passed. |
 | Action workflow refinement | ✅ | parts-ui | `ui/parts-view` | Six steps, progress, preserved edits, evidence, impact graph and decision summary. Build, 145 tests, split/correction/rejection replays and conflict browser checks passed. |
-| Responsive app fit | 🔧 | parts-ui | `ui/parts-view` | Adaptive shell and navigation, compact workflows and small laptop layout. |
+| Responsive app fit | ✅ | parts-ui | `ui/parts-view` | Adaptive sidebar, compact six-step navigation and laptop layout. Build and 10 views at 13 sizes (320–2560px) passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
