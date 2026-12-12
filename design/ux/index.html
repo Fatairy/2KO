@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2KO · Shortage timeline: four directions</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Neutral greyscale + ONE accent. The accent means only "a person must decide here".
+   Tokens can be swapped for design/palettes/PALETTES.md later; every colour is a variable. */
+:root{
+  --bg:#F5F5F4; --panel:#FFFFFF; --ink:#151515; --ink2:#575757; --ink3:#8C8C8C; --rule:#E1E1DE; --rule2:#CDCDC9;
+  --low:#E6E6E3;          /* below safety stock */
+  --short:#151515;        /* unmet demand */
+  --hl:rgba(255,214,0,.0);
+  --accent:#2450C8; --accent-soft:#E7EDFB; --accent-ink:#FFFFFF;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.45 var(--sans);color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)} .faint{color:var(--ink3)}
+.small{font-size:11.5px}
+
+/* ---------- top bar ---------- */
+header{display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.brand{font-weight:700;letter-spacing:.02em}
+.brand span{font-weight:400;color:var(--ink2);margin-left:6px}
+.snap{color:var(--ink2);font-size:12px}
+.dirs{display:flex;gap:2px;margin-left:12px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:2px}
+.dirs button{border:0;background:transparent;padding:5px 12px;border-radius:4px;font-weight:500;color:var(--ink2)}
+.dirs button b{font-family:var(--mono);margin-right:6px;color:var(--ink3)}
+.dirs button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--rule2)}
+.dirs button.on b{color:var(--ink)}
+.spacer{flex:1}
+.count{display:flex;align-items:center;gap:6px;font-weight:600}
+.count .n{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:1px 8px;font-family:var(--mono)}
+.nosend{font-size:12px;color:var(--ink2);border-left:1px solid var(--rule);padding-left:12px}
+
+/* ---------- note strip: the idea + pros/cons of the current direction ---------- */
+.note{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:18px;padding:8px 16px;border-bottom:1px solid var(--rule);background:#FBFBFA;font-size:12px}
+.note h3{margin:0 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);font-weight:600}
+.note ul{margin:0;padding-left:16px} .note li{margin:0}
+.note .idea{font-size:13px}
+.note.closed{grid-template-columns:1fr auto} .note.closed .pc{display:none}
+.note .tgl{align-self:start;border:1px solid var(--rule);background:var(--panel);border-radius:4px;padding:2px 8px;font-size:11px;color:var(--ink2)}
+
+/* ---------- legend ---------- */
+.legend{display:flex;gap:14px;align-items:center;padding:6px 16px;font-size:11.5px;color:var(--ink2);border-bottom:1px solid var(--rule);background:var(--panel);flex-wrap:wrap}
+.legend .it{display:flex;align-items:center;gap:5px}
+.sw{display:inline-block;width:18px;height:12px;border:1px solid var(--rule2);vertical-align:middle}
+.sw.low{background:var(--low)} .sw.short{background:var(--short);border-color:var(--short)} .sw.ok{background:var(--panel)}
+.seg{display:inline-flex;border:1px solid var(--rule2);border-radius:5px;overflow:hidden;margin-left:auto}
+.seg button{border:0;background:var(--panel);padding:3px 10px;font-size:12px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--rule2)}
+.seg button.on{background:var(--ink);color:#fff}
+
+main{flex:1;min-height:0;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow:auto;display:none}
+.view.on{display:block}
+
+/* ---------- glyphs ---------- */
+svg.g{width:13px;height:13px;vertical-align:-2px;flex:none}
+
+/* ---------- A: coverage grid ---------- */
+.grid-wrap{padding:16px}
+table.cov{border-collapse:separate;border-spacing:0;width:100%;background:var(--panel);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+table.cov th, table.cov td{border-bottom:1px solid var(--rule);padding:0;vertical-align:top}
+table.cov thead th{font-size:11.5px;font-weight:600;color:var(--ink2);text-align:left;padding:8px 8px;background:#FBFBFA}
+table.cov thead th.day{text-align:right;min-width:92px}
+table.cov thead th.w52{color:var(--ink3);font-weight:500}
+table.cov thead th.today{border-left:2px solid var(--ink)}
+.partcell{padding:10px 12px;min-width:250px;border-right:1px solid var(--rule)}
+.partcell .nm{font-weight:600}
+.partcell .meta{font-size:11.5px;color:var(--ink2)}
+.partcell .fs{margin-top:4px;font-size:12px}
+.partcell .fs b{font-family:var(--mono)}
+.cell{position:relative;height:76px;padding:6px 8px;text-align:right;border-left:1px solid var(--rule);cursor:pointer}
+.cell .v{font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums}
+.cell .u{font-size:10.5px;color:var(--ink3)}
+.cell.low{background:var(--low)}
+.cell.short{background:var(--short);color:#fff}
+.cell.short .u{color:#bbb}
+.cell.w52{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(0,0,0,.035) 6px 7px)}
+.cell:hover{outline:2px solid var(--ink2);outline-offset:-2px}
+.chips{position:absolute;left:6px;bottom:6px;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:11px;background:var(--panel);border:1px solid var(--rule2);border-radius:10px;padding:0 6px 0 4px;color:var(--ink);white-space:nowrap}
+.chip.ghost{border-style:dashed;color:var(--ink2);background:transparent}
+.chip.need{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.cell.short .chip{background:#fff}
+.later{min-width:150px;padding:8px;border-left:1px dashed var(--rule2);font-size:11.5px;background:#FBFBFA}
+.below{padding:10px 16px;color:var(--ink2);font-size:12px}
+.rowhint{font-size:11px;color:var(--ink3)}
+
+/* ---------- B: projection ---------- */
+.proj{display:grid;grid-template-columns:270px 1fr;height:100%}
+.plist{border-right:1px solid var(--rule);background:var(--panel);overflow:auto}
+.plist .p{padding:10px 14px;border-bottom:1px solid var(--rule);cursor:pointer}
+.plist .p.on{background:var(--bg);box-shadow:inset 3px 0 0 var(--ink)}
+.plist .p .nm{font-weight:600}
+.plist .p .fs{font-size:12px;color:var(--ink2)}
+.plist svg{display:block;margin-top:4px}
+.pmain{overflow:auto;padding:16px 20px}
+.pmain h2{margin:0;font-size:18px}
+.pmain .sub{color:var(--ink2);margin:2px 0 10px}
+.chartbox{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px}
+.whatif{margin-top:10px;background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+.whatif .row{display:grid;grid-template-columns:300px 1fr;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--rule)}
+.whatif .row:first-child{border-top:0}
+.whatif .days{display:flex;gap:3px;flex-wrap:wrap}
+.whatif .days button{border:1px solid var(--rule2);background:var(--panel);border-radius:4px;padding:2px 7px;font-size:11.5px;font-family:var(--mono)}
+.whatif .days button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.whatif .days button.claim{border-style:solid;border-width:1px 1px 3px}
+.inbtitle{display:flex;gap:6px;align-items:center}
+.openbtn{margin-left:auto;border:1px solid var(--accent);color:var(--accent);background:var(--panel);border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600}
+.openbtn.done{border-color:var(--rule2);color:var(--ink2);font-weight:400}
+
+/* ---------- C: swimlanes ---------- */
+.lanes{padding:12px 16px}
+.lanes svg{display:block;background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+.lanes text{font-family:var(--sans)}
+.lanes .mono{font-family:var(--mono)}
+.mk{cursor:pointer}
+.mk:hover circle, .mk:hover path, .mk:hover rect{stroke-width:2.5}
+
+/* ---------- D: inbox ---------- */
+.inbox{display:grid;grid-template-columns:420px minmax(0,1fr);height:100%}
+.ilist{border-right:1px solid var(--rule);background:var(--panel);overflow:auto}
+.ilist h4{margin:0;padding:10px 14px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}
+.ii{padding:9px 14px 9px 16px;border-bottom:1px solid var(--rule);cursor:pointer;position:relative}
+.ii:hover{background:#FAFAF9}
+.ii.on{background:var(--bg)}
+.ii.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ink)}
+.ii.open::after{content:"";position:absolute;left:6px;top:15px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.ii .top{display:flex;gap:8px;align-items:baseline}
+.ii .k{font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+.ii .by{margin-left:auto;font-size:11.5px;font-family:var(--mono);color:var(--ink2)}
+.ii .by.urgent{color:var(--ink);font-weight:700}
+.ii .t{font-weight:600;margin:1px 0}
+.ii .imp{font-size:12px;color:var(--ink2)}
+.ii svg{display:block;margin-top:4px}
+.ii.done{opacity:.6}
+.idetail{overflow:auto;min-width:0}
+.kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--rule2);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--panel)}
+
+/* ---------- shared: decision panel (approval card + evidence) ---------- */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(1040px,82vw);background:var(--panel);border-left:1px solid var(--rule2);box-shadow:-12px 0 32px rgba(0,0,0,.08);transform:translateX(105%);transition:transform .18s ease;z-index:5;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer .x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:18px;color:var(--ink2);z-index:2}
+.dp{display:grid;grid-template-columns:minmax(380px,1fr) minmax(340px,1fr);flex:1;min-height:0;min-width:0}
+.dp>*{min-width:0}
+.pagewrap{width:100%}
+.dp .card{overflow:auto;padding:16px 18px;border-right:1px solid var(--rule)}
+.dp .ev{overflow:auto;padding:14px 16px;background:#FAFAF9}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
+.eyebrow b{color:var(--ink)}
+.card h2{font-size:18px;line-height:1.3;margin:4px 0 4px}
+.card .sub{color:var(--ink2);margin:0 0 12px}
+.claims{display:flex;align-items:stretch;gap:0;margin:0 0 12px;flex-wrap:wrap}
+.claim{flex:1 1 150px;border:1px solid var(--rule2);border-radius:5px;padding:8px 10px;cursor:pointer;background:var(--panel);min-width:140px}
+.claim.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.claim .lb{font-size:11px;color:var(--ink2);display:flex;gap:5px;align-items:center}
+.claim .vv{font-family:var(--mono);font-size:17px;margin:2px 0}
+.claim .vv.strike{text-decoration:line-through;color:var(--ink3)}
+.claim .src{font-size:11px;color:var(--ink2);font-family:var(--mono);word-break:break-all}
+.claim .fr{font-size:11px;color:var(--ink3)}
+.claim .fr.stale{color:var(--ink);font-weight:600}
+.delta{align-self:center;margin:0 6px;font-family:var(--mono);font-size:12px;font-weight:700;border:1.5px solid var(--ink);border-radius:3px;padding:2px 6px;background:var(--panel)}
+.impact{border:1px solid var(--rule);border-radius:5px;margin:0 0 12px}
+.impact .hd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);padding:6px 10px 0}
+.impact .bd{padding:4px 10px 8px}
+.impact .ba{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;font-size:12.5px}
+.impact ul{margin:4px 0 0;padding-left:16px;color:var(--ink2);font-size:12px}
+.prop{border-left:3px solid var(--accent);background:var(--accent-soft);padding:8px 10px;border-radius:0 5px 5px 0;margin-bottom:10px}
+.prop .hd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
+.prop.decided{border-left-color:var(--ink);background:var(--bg)}
+.prop.decided .hd{color:var(--ink)}
+.draft{border:1px solid var(--rule2);border-radius:5px;margin:0 0 10px;font-size:12.5px}
+.draft .h{padding:6px 10px;border-bottom:1px solid var(--rule);color:var(--ink2)}
+.draft .h b{color:var(--ink)}
+.draft pre, .draft textarea{margin:0;padding:8px 10px;white-space:pre-wrap;font:12.5px/1.5 var(--sans);width:100%;border:0;resize:vertical;min-height:170px;background:transparent}
+.reason{width:100%;border:1px solid var(--rule2);border-radius:5px;padding:6px 8px;font:12.5px var(--sans);resize:vertical;min-height:48px}
+.btns{display:flex;gap:8px;margin:8px 0 12px;align-items:center}
+.btn{border:1px solid var(--rule2);background:var(--panel);border-radius:5px;padding:6px 12px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.ghost{border-color:transparent;color:var(--ink2);font-weight:500}
+.hist{font-size:12px;color:var(--ink2);border-top:1px solid var(--rule);padding-top:8px}
+.hist div{display:grid;grid-template-columns:96px 1fr;gap:6px}
+.hist .me{color:var(--ink);font-weight:600}
+.done-banner{background:var(--ink);color:#fff;border-radius:5px;padding:8px 10px;margin-bottom:10px;font-size:12.5px}
+
+/* evidence viewer */
+.evh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.evh .f{font-family:var(--mono);font-size:11.5px;word-break:break-all}
+.evh button{border:1px solid var(--rule2);background:var(--panel);border-radius:4px;font-size:11.5px;padding:2px 8px;margin-left:auto;white-space:nowrap}
+.pagewrap{border:1px solid var(--rule2);background:#fff;overflow:auto;max-height:calc(100vh - 260px)}
+.page{position:relative;width:100%}
+.page.zoom{width:260%}
+.page img{display:block;width:100%}
+.hlbox{position:absolute;outline:2.5px solid var(--accent);background:rgba(36,80,200,.12);border-radius:1px}
+.hlbox.alt{outline:2px dashed var(--ink2);background:transparent}
+.hlbox .tag{position:absolute;top:-19px;font:600 10.5px var(--mono);background:var(--accent);color:#fff;padding:1px 5px;border-radius:2px;white-space:nowrap}
+.hlbox.alt .tag{background:var(--ink2)}
+.missing{padding:30px 16px;text-align:center;color:var(--ink2);border:1px dashed var(--rule2);background:var(--panel);font-size:12px}
+table.row{border-collapse:collapse;font-family:var(--mono);font-size:11.5px;background:#fff;width:100%}
+table.row th,table.row td{border:1px solid var(--rule);padding:4px 6px;text-align:left;white-space:nowrap}
+table.row th{background:#F3F3F1;font-weight:600;color:var(--ink2)}
+table.row td.hit{outline:2.5px solid var(--accent);outline-offset:-2px;background:rgba(36,80,200,.10);font-weight:700}
+table.row th.hit{color:var(--accent)}
+.rowscroll{overflow:auto;border:1px solid var(--rule2)}
+.evmeta{margin-top:8px;font-size:11.5px;color:var(--ink2);display:grid;grid-template-columns:90px 1fr;gap:2px 8px}
+.evmeta .mono{word-break:break-all}
+.ex{margin-top:8px;background:var(--panel);border:1px solid var(--rule);padding:6px 8px;font-family:var(--mono);font-size:11.5px;white-space:pre-wrap}
+.evtabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.evtabs button{border:1px solid var(--rule2);background:var(--panel);border-radius:12px;font-size:11.5px;padding:2px 9px}
+.evtabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:6px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">2KO<span>Shortage timeline · PLT-HAM</span></div>
+  <div class="snap">Now <span class="mono">Sat 12 Dec 08:55</span> · snapshot W51 <span class="mono">11 Dec 19:00</span></div>
+  <nav class="dirs" id="dirs"></nav>
+  <div class="spacer"></div>
+  <div class="count"><span class="n" id="count">6</span> to decide</div>
+  <div class="nosend">Nothing is sent or written to SAP without you</div>
+</header>
+<section class="note" id="note"></section>
+<div class="legend" id="legend"></div>
+<main>
+  <div class="view" id="v-A"></div>
+  <div class="view" id="v-B"></div>
+  <div class="view" id="v-C"></div>
+  <div class="view" id="v-D"></div>
+  <aside class="drawer" id="drawer"><button class="x" onclick="closeDrawer()" title="Close (Esc)">×</button><div class="dp" id="drawer-body"></div></aside>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================================
+   DATA. Real W51 numbers from Acme's snapshot (stock_snapshot.csv, weekly_plan_2026-W51.xlsx,
+   open_shipments.csv, purchase_orders_2025H2-2026.csv, tracker v37) and the locators in
+   contracts/core/fixtures. Page images come from ../prototype/local-pages (git-ignored;
+   render them with design/prototype/render_pages.py).
+   ===================================================================================== */
+const PAGES = '../prototype/local-pages/';
+const TODAY = '2026-12-12';
+const SLOTS = [
+  {d:'2026-12-14',l:'Mon 14'},{d:'2026-12-15',l:'Tue 15'},{d:'2026-12-16',l:'Wed 16'},{d:'2026-12-17',l:'Thu 17'},{d:'2026-12-18',l:'Fri 18'},
+  {d:'2026-12-21',l:'Mon 21',w52:true},{d:'2026-12-22',l:'Tue 22',w52:true},{d:'2026-12-23',l:'Wed 23',w52:true}];
+const HORIZON_END = '2026-12-23';
+
+const EV = {
+  shp34_erp:{kind:'row', file:'acme/erp/open_shipments.csv', row:2, col:'status', hash:'754a8a558a01',
+    header:['shipment_id','mode','supplier_id','po_numbers','etd','eta','status','updated_at','note'],
+    cells:['SHP-2026-04234','sea','SUP-0029','4500318944','2026-11-04','2026-12-10','arrived_port','2026-12-11T15:00','discharged at CTA Hamburg, available for pick-up'],
+    excerpt:'status=arrived_port; updated_at=2026-12-11T15:00', method:'SAP export row (carrier-fed)'},
+  shp34_trk:{kind:'row', file:'acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx', sheet:'Tracker', row:2, col:'Status', hash:'0fed12b60352',
+    header:['Shipment','Supplier','ETA','Status','Comment'], cells:['SHP-2026-04234','Guangzhou ProRotor','2026-12-10','in transit','RP: call terminal'],
+    excerpt:'Status=in transit (no timestamp in the file)', method:'tracker row, typed by hand'},
+  po980_sap:{kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:557, col:'promised_date', hash:'7d9df32266bc',
+    header:['po_number','po_line','supplier_id','material_id','quantity','requested_date','promised_date','status','buyer'],
+    cells:['4500318980','1','SUP-0010','CMP-ECP-001','19000','2027-01-25','2027-01-25','open','Felix Brunner'],
+    excerpt:'promised_date=2027-01-25 (same as requested_date)', method:'SAP export row'},
+  po980_oc:{kind:'page', img:'oc-4500318980.png', file:'suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf', page:1,
+    bbox:[0.7988,0.1613,0.8718,0.1714], tag:'2027-02-01 · PDF text', hash:'361f58237bab', excerpt:'2027-02-01', method:'PDF text layer, quote located'},
+  shp99_erp:{kind:'row', file:'acme/erp/open_shipments.csv', row:26, col:'eta', hash:'754a8a558a01',
+    header:['shipment_id','mode','supplier_id','po_numbers','etd','eta','status','updated_at'],
+    cells:['SHP-2026-04299','sea','SUP-0010','4500318973|4500318980','2026-12-18','2027-01-23','booked','2026-12-10T18:00'],
+    excerpt:'eta=2027-01-23 (port Hamburg, not dock)', method:'SAP export row'},
+  wz_hand:{kind:'page', img:'20261209_WZ-261208-286.jpg', file:'acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg', page:1,
+    bbox:[0.6118,0.2876,0.7229,0.3113], tag:'8 000 · handwritten · OCR 1.00', hash:'263fd8c037ca', excerpt:'8 000', method:'Apple Vision OCR + model reading',
+    alt:{bbox:[0.6016,0.2587,0.6674,0.2747], tag:'80:000 · crossed out'}},
+  wz_print:{kind:'page', img:'20261209_WZ-261208-286.jpg', file:'acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg', page:1,
+    bbox:[0.6016,0.2587,0.6674,0.2747], tag:'80:000 · printed, crossed out', hash:'263fd8c037ca', excerpt:'80:000', method:'Apple Vision OCR',
+    alt:{bbox:[0.6118,0.2876,0.7229,0.3113], tag:'8 000 · handwritten'}},
+  stock_lbl:{kind:'row', file:'acme/erp/stock_snapshot.csv', row:28, col:'quantity',
+    header:['snapshot_date','site','material_id','batch','quantity','uom','safety_stock','days_of_cover'],
+    cells:['2026-12-11','PLT-HAM','CMP-ECP-011','5000413588','80000','PC','3600','147.2'], excerpt:'batch 5000413588 quantity=80000', method:'SAP export row'},
+  carton_erp:{kind:'row', file:'acme/erp/open_shipments.csv', row:22, col:'eta', hash:'754a8a558a01',
+    header:['shipment_id','mode','reference','supplier_id','po_numbers','etd','eta','status','updated_at'],
+    cells:['SHP-2026-04287','road','PO 7K21M','SUP-0028','4500318981','2026-12-11','2026-12-12','booked','2026-12-11T16:00'],
+    excerpt:'eta=2026-12-12; status=booked (not dispatched)', method:'SAP export row'},
+  carton_trk:{kind:'none', file:'acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx', excerpt:'No row for SHP-2026-04287 (the tracker misses 11 of 28 shipments)', method:'tracker searched, no row'},
+  notice:{kind:'page', img:'notice-karton.png', file:'suppliers/SUP-0028_Karton_Nowak/notices/Zawiadomienie_przestoj_techniczny_2026-12.pdf', page:1,
+    bbox:[0.343,0.2503,0.3787,0.2604], tag:'12.12. 14:00 · line stops', excerpt:'12.12.2026 14:00 – 14.12.2026 06:00 (Polish: corrugated line technical stop)', method:'PDF text layer, translated from Polish',
+    alt:{bbox:[0.5983,0.3402,0.6361,0.3509], tag:'express orders until 09:00'}},
+  shp46_erp:{kind:'row', file:'acme/erp/open_shipments.csv', row:7, col:'eta', hash:'754a8a558a01',
+    header:['shipment_id','mode','supplier_id','po_numbers','etd','eta','status','updated_at'],
+    cells:['SHP-2026-04246','sea','SUP-0019','4500318937','2026-11-14','2026-12-18','in_transit','2026-12-11T12:00'], excerpt:'eta=2026-12-18 (port Hamburg)', method:'SAP export row (carrier-fed)'},
+  shp46_po:{kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:485, col:'promised_date', hash:'7d9df32266bc',
+    header:['po_number','po_line','supplier_id','material_id','quantity','requested_date','promised_date','status','incoterm'],
+    cells:['4500318937','2','SUP-0019','CMP-ECP-007','6000','2026-12-11','2026-12-20','open','FOB Yantian'], excerpt:'promised_date=2026-12-20', method:'SAP export row'},
+  shp46_trk:{kind:'row', file:'acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx', sheet:'Tracker', row:6, col:'ETA', hash:'0fed12b60352',
+    header:['Shipment','Supplier','ETA','Status','Comment'], cells:['SHP-2026-04246','Dongguan Precision Housings','2026-12-18','in transit',''], excerpt:'ETA=2026-12-18, no dock date', method:'tracker row'},
+  insp:{kind:'page', img:'inspection-5000413585.png', file:'acme/receiving/PLT-HAM/inspection_report_5000413585.pdf', page:1,
+    bbox:[0.1053,0.2799,0.2694,0.2912], tag:'Lot does not meet AQL', excerpt:"Lot does not meet AQL. Booked to stock as 'unrestricted' by receiving…", method:'PDF text layer, quote located',
+    alt:{bbox:[0.1053,0.2158,0.163,0.227], tag:'9 of 125 leak'}},
+  stock_pune:{kind:'row', file:'acme/erp/stock_snapshot.csv', row:20, col:'quantity',
+    header:['snapshot_date','site','material_id','batch','quantity','uom','safety_stock','days_of_cover'],
+    cells:['2026-12-11','PLT-HAM','CMP-ECP-007','5000413585','1400','PC','3600','11.9'], excerpt:'batch 5000413585 quantity=1400, unrestricted', method:'SAP export row'},
+};
+
+/* Inbound supply: shipments, PO lines, and stock events that change what is usable.
+   exp = expected date (as booked / as SAP says), worst = worst credible date (null = not within the horizon).
+   afterApprove = the date once the linked decision is approved. */
+const INB = {
+  '04287':{id:'SHP-2026-04287', part:'009', qty:20000, po:'4500318981/1', sup:'Karton Nowak', mode:'road', item:'chase-04287',
+    exp:'2026-12-12', worst:null, conf:'risk', label:'booked 12 Dec, not dispatched; supplier line stops 12 Dec 14:00',
+    ms:[{m:'booked',d:'2026-12-11',st:'confirmed',src:'SAP',ev:'carton_erp'},
+        {m:'dispatch',d:null,st:'missing',src:'—',note:'not confirmed'},
+        {m:'dock',d:'2026-12-12',st:'estimate',src:'SAP',ev:'carton_erp',note:'booked'}],
+    events:[{d:'2026-12-12',label:'supplier line stops 14:00',ev:'notice'}]},
+  '04308':{id:'SHP-2026-04308', part:'009', qty:70000, po:'4500318987/1', sup:'Karton Nowak', mode:'road',
+    exp:'2026-12-20', worst:'2026-12-20', conf:'estimate', label:'booked for 20 Dec',
+    ms:[{m:'booked',d:'2026-12-11',st:'confirmed',src:'SAP'},{m:'dock',d:'2026-12-20',st:'estimate',src:'SAP',note:'booked'}]},
+  '04234':{id:'SHP-2026-04234', part:'004', qty:42000, po:'4500318944/1', sup:'Guangzhou ProRotor', mode:'sea', item:'cnf-04234',
+    exp:'2026-12-15', worst:null, afterApprove:'2026-12-15', conf:'disputed', label:'carrier: at port since 10 Dec · tracker: in transit · no pick-up booked',
+    ms:[{m:'departed',d:'2026-11-04',st:'confirmed',src:'SAP'},
+        {m:'port',d:'2026-12-10',st:'disputed',src:'carrier',ev:'shp34_erp',alt:{label:'tracker: in transit',st:'stale',ev:'shp34_trk'}},
+        {m:'pick-up',d:null,st:'missing',note:'not booked'},
+        {m:'dock',d:'2026-12-15',st:'estimate',src:'proposal',note:'if pick-up booked Mon'}]},
+  '04246':{id:'SHP-2026-04246', part:'007', qty:6000, po:'4500318937/2', sup:'Dongguan Precision Housings', mode:'sea', item:'gap-04246',
+    exp:'2026-12-20', worst:null, conf:'missing', label:'port ETA 18 Dec · PO promise 20 Dec · no dock date',
+    ms:[{m:'departed',d:'2026-11-14',st:'confirmed',src:'SAP'},
+        {m:'port',d:'2026-12-18',st:'estimate',src:'carrier',ev:'shp46_erp'},
+        {m:'promise',d:'2026-12-20',st:'estimate',src:'SAP PO',ev:'shp46_po',note:'FOB promise, not a dock date'},
+        {m:'dock',d:null,st:'missing',note:'nobody has given one'}]},
+  '04281':{id:'SHP-2026-04281', part:'001', qty:12000, po:'4500318946/2', sup:'Hwaseong Electronics', mode:'air', exp:'2026-12-12', worst:'2026-12-12', conf:'confirmed', label:'air, booked 12 Dec',
+    ms:[{m:'dock',d:'2026-12-12',st:'confirmed',src:'SAP'}]},
+  '04288':{id:'SHP-2026-04288', part:'001', qty:9000, po:'4500318972/1', sup:'Boise Semi', mode:'air', exp:'2026-12-14', worst:'2026-12-14', conf:'confirmed', label:'air, booked 14 Dec',
+    ms:[{m:'dock',d:'2026-12-14',st:'confirmed',src:'SAP'}]},
+  '04237':{id:'SHP-2026-04237', part:'001', qty:60000, po:'4500318945/1', sup:'Hwaseong Electronics', mode:'sea', exp:'2026-12-17', worst:'2026-12-18', conf:'estimate', label:'port 15 Dec, PO promise 17 Dec',
+    ms:[{m:'port',d:'2026-12-15',st:'estimate',src:'carrier'},{m:'promise',d:'2026-12-17',st:'estimate',src:'SAP PO'}]},
+  'po980':{id:'PO 4500318980/1', part:'001', qty:19000, po:'4500318980/1', sup:'Hwaseong Electronics', mode:'sea', item:'cnf-980',
+    exp:'2027-01-25', worst:'2027-02-01', afterApprove:'2027-02-01', conf:'disputed', label:'SAP 25 Jan vs OC 1 Feb (+7 d)', later:true,
+    ms:[{m:'port ETA',d:'2027-01-23',st:'estimate',src:'SHP-04299',ev:'shp99_erp',note:'different milestone'},
+        {m:'promised',d:'2027-01-25',st:'disputed',src:'SAP',ev:'po980_sap',pair:'2027-02-01'},
+        {m:'confirmed',d:'2027-02-01',st:'disputed',src:'OC',ev:'po980_oc'}]},
+  '04248':{id:'SHP-2026-04248', part:'003', qty:46000, po:'4500318941/1', sup:'Dongguan Precision Housings', mode:'sea', exp:'2026-12-21', worst:'2026-12-21', conf:'estimate', label:'port 18 Dec, PO promise 21 Dec',
+    ms:[{m:'port',d:'2026-12-18',st:'estimate',src:'carrier'},{m:'promise',d:'2026-12-21',st:'estimate',src:'SAP PO'}]},
+};
+/* Stock that SAP counts but that may not be usable / real */
+const ADJ = {
+  'gr585':{id:'GR 5000413585', part:'007', qty:-1400, item:'rule-lot', d:'2026-12-08', label:'1,400 failed inspection, still unrestricted',
+    ms:[{m:'inspection: reject',d:'2026-12-08',st:'confirmed',src:'report',ev:'insp'},{m:'SAP: free stock',d:'2026-12-11',st:'disputed',src:'SAP',ev:'stock_pune'}]},
+  'wz286':{id:'WZ-261208-286', part:'011', qty:-72000, item:'cnf-wz', d:'2026-12-09', label:'SAP 80,000 vs note 8,000',
+    ms:[{m:'note: 8,000 (hand)',d:'2026-12-09',st:'disputed',src:'scan',ev:'wz_hand'},{m:'SAP: 80,000',d:'2026-12-11',st:'disputed',src:'SAP',ev:'stock_lbl'}]},
+};
+
+const PARTS = [
+  {key:'009', id:'CMP-ECP-009', name:'Shipping carton with insert', stock:31000, demand:7320, safety:36600, inb:['04287','04308'], adj:[], buyer:'Paul Winter'},
+  {key:'004', id:'CMP-ECP-004', name:'Rotor assembly with magnets', stock:66000, demand:7320, safety:73000, inb:['04234'], adj:[], buyer:'Paul Winter'},
+  {key:'007', id:'CMP-ECP-007', name:'HV pump housing, cooling jacket', stock:8600, demand:720, safety:3600, inb:['04246'], adj:['gr585'], buyer:'Mei Lin'},
+  {key:'001', id:'CMP-ECP-001', name:'Motor control board MCB-48', stock:58000, demand:5520, safety:55000, inb:['04281','04288','04237','po980'], adj:[], buyer:'Felix Brunner'},
+  {key:'011', id:'CMP-ECP-011', name:'HV warning label set', stock:106000, demand:720, safety:3600, inb:[], adj:['wz286'], buyer:'Paul Winter'},
+  {key:'003', id:'CMP-ECP-003', name:'Impeller (PPS GF40)', stock:84000, demand:7320, safety:36600, inb:['04248'], adj:[], buyer:'Mei Lin'},
+];
+const P = Object.fromEntries(PARTS.map(p=>[p.key,p]));
+
+/* Decisions: one approval card each. Same card in every direction. */
+const ITEMS = [
+ {id:'chase-04287', part:'009', ref:'04287', kind:'Chase · at-risk delivery', subject:'SHP-2026-04287 · PO 4500318981/1', owner:'Paul Winter (buyer) · Raj',
+  by:'2026-12-12T09:00', byLabel:'today 09:00', byWhy:'Karton Nowak takes express orders until 09:00; the line stops at 14:00',
+  title:'Cartons are booked for today, but Karton Nowak\'s line stops at 14:00. Nobody has confirmed dispatch.',
+  short:'Cartons booked for today; supplier line stops 14:00',
+  sub:'20,000 cartons cover the week. If they arrive after Thursday, Friday 18 Dec is the first short day: 5,600 pumps without a carton. The next carton truck (70,000, SHP-04308) is booked for Sun 20 Dec: too late for Friday.',
+  claims:[
+    {label:'SAP shipment', value:'dock 12 Dec', st:'estimate', ev:'carton_erp', fresh:'11 Dec 16:00', note:'status booked, not dispatched'},
+    {label:'Supplier notice (PL)', value:'line stops 14:00', st:'risk', ev:'notice', fresh:'notice, 12 Dec', note:'translated; express orders until 09:00'},
+    {label:'Raj\'s tracker v37', value:'no row', st:'missing', ev:'carton_trk', fresh:'no timestamp', stale:true, note:'the tracker misses 11 of 28 shipments'},
+  ], delta:'risk',
+  action:'Approve the chase mail and copy it. Paul sends it from Gmail, then clicks Mark sent. The reply comes back here as a new card.',
+  primary:'Approve & copy mail', changesTimeline:false,
+  draft:{to:'Agnieszka Nowak · Karton Nowak', subject:'[Chase C-123] Dispatch and dock time for PO 4500318981 (20,000 cartons)',
+    body:'Hi Agnieszka,\n\nyour notice says the corrugated line stops today at 14:00. Can you confirm that the 20,000 cartons on PO 4500318981, line 1 (shipment PO 7K21M) leave Poznań before then, and the expected time at our Hamburg dock?\n\nIf the full quantity cannot leave today, what partial quantity can reach Hamburg before Thursday 17 December? We need cartons for Friday\'s production.\n\nThank you,\nPaul Winter, Acme Procurement'},
+  reason:'Booked delivery not dispatched; supplier line stops 12 Dec 14:00; Friday short 5,600 if it slips past Thursday.',
+  history:[{t:'11 Dec 16:00',x:'SAP: shipment booked, dock 12 Dec'},{t:'12 Dec 08:50',x:'Notice read (Polish): line stop 12 Dec 14:00 – 14 Dec 06:00'},{t:'12 Dec 08:55',x:'Radar: Fri 18 short 5,600 if late; draft prepared'}]},
+
+ {id:'cnf-04234', part:'004', ref:'04234', kind:'Status conflict', subject:'SHP-2026-04234 · rotors', owner:'Raj',
+  by:'2026-12-12T12:00', byLabel:'today', byWhy:'pick-up must be booked for Monday',
+  title:'The rotors are already at the Hamburg terminal. Raj\'s tracker still says "in transit".',
+  short:'Carrier: at port. Tracker: in transit.',
+  sub:'42,000 rotors (PO 4500318944) were discharged at CTA Hamburg on 10 Dec. Nobody has booked the pick-up. Stock is already below safety stock all week (66,000 vs 73,000).',
+  claims:[
+    {label:'Carrier via SAP export', value:'at port', st:'confirmed', ev:'shp34_erp', fresh:'11 Dec 15:00', note:'"discharged at CTA Hamburg, available for pick-up"'},
+    {label:'Raj\'s tracker v37', value:'in transit', st:'stale', ev:'shp34_trk', fresh:'no timestamp', stale:true, note:'typed by hand; "RP: call terminal"'},
+  ], delta:'≠',
+  action:'Take the carrier status, update the tracker, and prepare a pick-up booking for Monday. Raj presses the final button on the booking.',
+  primary:'Take carrier status', changesTimeline:true,
+  reason:'Carrier export is timestamped 11 Dec 15:00; the tracker row has no timestamp. Raj: "the carrier is right".',
+  history:[{t:'10 Dec',x:'Carrier: discharged at CTA Hamburg'},{t:'11 Dec 15:00',x:'SAP export: arrived_port'},{t:'12 Dec 08:55',x:'Conflict opened: two statuses for one shipment'}]},
+
+ {id:'rule-lot', part:'007', ref:'gr585', kind:'Quality · failed lot in free stock', subject:'GR 5000413585 · HV housings', owner:'Clara (Nils keys the block)',
+  by:'2026-12-14T06:00', byLabel:'Mon 06:00', byWhy:'first shift could pick the lot',
+  title:'A lot that failed inspection is still in free stock, with no concession.',
+  short:'1,400 HV housings failed inspection, still unrestricted',
+  sub:'9 of 125 leak at the cooling jacket. The report says: use only under a concession. SAP counts all 8,600 as usable; really 7,200. That moves "below safety stock" two days earlier.',
+  claims:[
+    {label:'Inspection report', value:'reject', st:'confirmed', ev:'insp', fresh:'report 8 Dec', note:'"Lot does not meet AQL"'},
+    {label:'SAP stock', value:'1,400 free', st:'disputed', ev:'stock_pune', fresh:'snapshot 11 Dec', note:'batch 5000413585, unrestricted'},
+  ], delta:'≠',
+  action:'Request a quality block on batch 5000413585. Nils keys it into SAP; the tool does not write SAP.',
+  primary:'Request block', changesTimeline:true,
+  reason:'Inspection report: AQL reject, 9/125 leak; no concession on file.',
+  history:[{t:'8 Dec',x:'Inspection report filed: reject'},{t:'11 Dec',x:'SAP snapshot: still unrestricted'},{t:'12 Dec 07:10',x:'Finding opened'}]},
+
+ {id:'gap-04246', part:'007', ref:'04246', kind:'Missing date', subject:'SHP-2026-04246 · HV housings', owner:'Raj (Katrin Jansen books the dock)',
+  by:'2026-12-16', byLabel:'Wed 16', byWhy:'two days before the port ETA',
+  title:'HV housings reach the port on 18 Dec. Nobody has given a dock date.',
+  short:'Port 18 Dec, PO promise 20 Dec, no dock date',
+  sub:'6,000 pcs on PO 4500318937/2. The port ETA (carrier) and the PO promise (SAP, FOB Yantian) are different milestones; neither is the dock. Without them, housings fall below safety stock on Mon 21.',
+  claims:[
+    {label:'Carrier: port ETA', value:'18 Dec', st:'estimate', ev:'shp46_erp', fresh:'11 Dec 12:00', note:'milestone: arrival at Hamburg port'},
+    {label:'SAP: PO promised', value:'20 Dec', st:'estimate', ev:'shp46_po', fresh:'export 11 Dec', note:'FOB promise, not the dock'},
+    {label:'Dock', value:'?', st:'missing', ev:'shp46_trk', fresh:'nobody', note:'no source gives a dock date'},
+  ], delta:'≠ milestone',
+  action:'Prepare a request to the carrier for a pick-up and dock slot on 21 Dec. Katrin Jansen books the dock.',
+  primary:'Prepare carrier request', changesTimeline:false,
+  reason:'Port ETA and PO promise are different milestones; dock date unknown.',
+  history:[{t:'11 Dec 12:00',x:'Carrier position update: ETA port 18 Dec'}]},
+
+ {id:'cnf-wz', part:'011', ref:'wz286', kind:'Quantity conflict', subject:'WZ-261208-286 · HV labels', owner:'Raj · receiving (Nils keys it)',
+  by:'2026-12-18', byLabel:'this week', byWhy:'no shortage, but stock is wrong by 72,000',
+  title:'SAP booked 80,000 warning labels. The delivery note was corrected by hand to 8,000.',
+  short:'SAP 80,000 vs note 8,000 (×10)',
+  sub:'PO 4500318976/1 ordered 8,000. The printed 80,000 is crossed out on the scan. No shortage either way, but days of cover drop from 147 to 47.',
+  claims:[
+    {label:'SAP stock, batch …588', value:'80,000', st:'disputed', ev:'stock_lbl', fresh:'snapshot 11 Dec', note:'"over delivery accepted"'},
+    {label:'Note: handwritten', value:'8,000', st:'confirmed', ev:'wz_hand', fresh:'scan 9 Dec', note:'OCR 1.00; matches the PO'},
+    {label:'Note: printed', value:'80,000', st:'superseded', strike:true, ev:'wz_print', fresh:'scan 9 Dec', note:'crossed out on paper'},
+  ], delta:'×10',
+  action:'Treat 8,000 as received and prepare a stock correction of −72,000 for Nils.',
+  primary:'Take 8,000', changesTimeline:true,
+  reason:'Printed 80,000 is crossed out on the delivery note; handwritten 8,000 matches PO 4500318976/1.',
+  history:[{t:'9 Dec 14:12',x:'Delivery note scanned at PLT-HAM'},{t:'12 Dec 08:55',x:'Conflict opened: scan vs stock'}]},
+
+ {id:'cnf-980', part:'001', ref:'po980', kind:'Date conflict', subject:'PO 4500318980/1 · MCB-48', owner:'Felix',
+  by:'2026-12-18', byLabel:'this week', byWhy:'before the shipment leaves Busan on 18 Dec',
+  title:'Hwaseong confirmed this order a week later than SAP shows.',
+  short:'SAP 25 Jan vs supplier OC 1 Feb (+7 d)',
+  sub:'19,000 boards. No shortage in the next two weeks, but every plan after Christmas reads SAP\'s 25 Jan. The booked shipment SHP-04299 reaches the port on 23 Jan (a different milestone).',
+  claims:[
+    {label:'SAP promised', value:'2027-01-25', st:'disputed', ev:'po980_sap', fresh:'export 11 Dec', note:'same as requested date'},
+    {label:'Supplier OC confirmed', value:'2027-02-01', st:'disputed', ev:'po980_oc', fresh:'OC OA26312573', note:'"Confirmed" column, located on page 1'},
+  ], delta:'+7 d',
+  action:'Take the OC date as the current promise. The SAP change goes to Nils as a ticket; Raj\'s timeline moves 7 days.',
+  primary:'Take the OC date', alt:'Keep SAP date', changesTimeline:true,
+  reason:'Supplier OC OA26312573 confirms 2027-02-01; SAP still shows the requested date.',
+  history:[{t:'12 Dec 08:55',x:'Conflict opened from OC OA26312573 vs SAP row 557'}]},
+];
+const IT = Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+
+/* =====================================================================================
+   STATE + PROJECTION (deterministic; same numbers in every direction)
+   ===================================================================================== */
+const S = {dir:'D', scen:'worst', sel:null, ev:0, decided:{}, editing:false, part:'009', range:'2w', whatif:{}, note:true};
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n=>n.toLocaleString('en-US');
+const k = n=>{const a=Math.abs(n); const s=a>=10000?Math.round(a/1000)+'k':a>=1000?(a/1000).toFixed(1).replace('.0','')+'k':String(a); return (n<0?'−':'')+s;};
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dt = s=>new Date(s+'T12:00:00');
+const dShort = s=>{const d=dt(s);return `${d.getDate()} ${MON[d.getMonth()]}`;};
+const dDay = s=>{const d=dt(s);return `${DOW[d.getDay()]} ${d.getDate()}`;};
+const approved = id=>S.decided[id]?.action==='approved';
+
+function inbDate(key, scen){
+  const b=INB[key];
+  if(scen==='whatif' && S.whatif[key]!==undefined) return S.whatif[key];
+  if(b.item && approved(b.item) && b.afterApprove!==undefined) return b.afterApprove;
+  return scen==='exp' ? b.exp : (scen==='worst'||scen==='whatif') ? b.worst : b.exp;
+}
+function adjQty(key, scen){ const a=ADJ[key]; if(approved(a.item)) return a.qty; return scen==='exp'?0:a.qty; }
+function slotOf(d){ if(!d) return null; for(let i=0;i<SLOTS.length;i++) if(d<=SLOTS[i].d) return i; return null; }
+function project(p, scen){
+  let s = p.stock + p.adj.reduce((t,a)=>t+adjQty(a,scen),0);
+  const start = s, out=[];
+  SLOTS.forEach((sl,i)=>{
+    const arr = p.inb.filter(b=>slotOf(inbDate(b,scen))===i);
+    const qin = arr.reduce((t,b)=>t+INB[b].qty,0);
+    const open = s; s += qin; let close = s - p.demand, unmet=0;
+    if(close<0){unmet=-close; close=0;}
+    s = close;
+    out.push({i, open, qin, arr, use:p.demand, close, unmet, low:close<p.safety});
+  });
+  out.start = start; return out;
+}
+function firstShort(p, scen){ const r=project(p,scen).find(x=>x.unmet>0); return r?{slot:r.i, unmet:r.unmet}:null; }
+function firstLow(p, scen){ const r=project(p,scen).find(x=>x.low); return r?r.i:null; }
+function partRisk(p){ const fs=firstShort(p,'worst'); const fl=firstLow(p,'worst'); return fs? fs.slot : fl!==null ? 10+fl : 99; }
+function openItems(){ return ITEMS.filter(i=>!S.decided[i.id]); }
+function itemsFor(partKey){ return ITEMS.filter(i=>i.part===partKey); }
+
+/* =====================================================================================
+   GLYPHS: the confidence of a date or value, without relying on colour
+   confirmed ● · estimate ◐ · disputed ○ (in pairs) · stale ◌ · missing ◇? · at risk ▲ · superseded ⊘
+   ===================================================================================== */
+function glyph(st, size=13, needs=false){
+  const c = needs?'var(--accent)':'var(--ink)';
+  const inner = {
+    confirmed:`<circle cx="7" cy="7" r="5" fill="${c}"/>`,
+    estimate:`<circle cx="7" cy="7" r="4.6" fill="#fff" stroke="${c}" stroke-width="1.4"/><path d="M7 2.4 A4.6 4.6 0 0 1 7 11.6 Z" fill="${c}"/>`,
+    disputed:`<circle cx="7" cy="7" r="4.6" fill="#fff" stroke="${c}" stroke-width="1.8"/>`,
+    stale:`<circle cx="7" cy="7" r="4.6" fill="#fff" stroke="${c}" stroke-width="1.4" stroke-dasharray="1.6 1.6"/>`,
+    missing:`<path d="M7 1.8 L12.2 7 L7 12.2 L1.8 7 Z" fill="#fff" stroke="${c}" stroke-width="1.3" stroke-dasharray="2 1.4"/><text x="7" y="9.4" font-size="7" text-anchor="middle" font-weight="700" fill="${c}" font-family="sans-serif">?</text>`,
+    risk:`<path d="M7 1.6 L12.6 11.8 L1.4 11.8 Z" fill="${c}"/><rect x="6.3" y="5" width="1.4" height="3.6" fill="#fff"/><rect x="6.3" y="9.3" width="1.4" height="1.3" fill="#fff"/>`,
+    superseded:`<circle cx="7" cy="7" r="4.6" fill="#fff" stroke="#999" stroke-width="1.3"/><path d="M3.5 10.5 L10.5 3.5" stroke="#999" stroke-width="1.3"/>`,
+  }[st] || '';
+  return `<svg class="g" viewBox="0 0 14 14" width="${size}" height="${size}">${inner}</svg>`;
+}
+/* same shapes, for drawing inside a bigger SVG at (x,y) */
+function mark(st, x, y, r=6, needs=false){
+  const c = needs?'var(--accent)':'#151515';
+  switch(st){
+    case 'confirmed': return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+    case 'estimate': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${c}" stroke-width="1.6"/><path d="M${x} ${y-r} A${r} ${r} 0 0 1 ${x} ${y+r} Z" fill="${c}"/>`;
+    case 'disputed': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${c}" stroke-width="2.2"/>`;
+    case 'stale': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${c}" stroke-width="1.6" stroke-dasharray="2 2"/>`;
+    case 'missing': return `<path d="M${x} ${y-r-1} L${x+r+1} ${y} L${x} ${y+r+1} L${x-r-1} ${y} Z" fill="#fff" stroke="${c}" stroke-width="1.5" stroke-dasharray="2.5 1.8"/><text x="${x}" y="${y+3.5}" font-size="9" text-anchor="middle" font-weight="700" fill="${c}">?</text>`;
+    case 'risk': return `<path d="M${x} ${y-r-1} L${x+r+1} ${y+r} L${x-r-1} ${y+r} Z" fill="${c}"/><text x="${x}" y="${y+r-1.5}" font-size="8" text-anchor="middle" font-weight="700" fill="#fff">!</text>`;
+    case 'superseded': return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#999" stroke-width="1.5"/><path d="M${x-r+1} ${y+r-1} L${x+r-1} ${y-r+1}" stroke="#999" stroke-width="1.5"/>`;
+  }
+  return '';
+}
+
+/* =====================================================================================
+   SHARED: approval card + evidence viewer
+   ===================================================================================== */
+function impactHTML(it){
+  const p = P[it.part];
+  const before = firstShort(p,'worst'), beforeLow = firstLow(p,'worst');
+  // simulate approval
+  const was = S.decided[it.id]; S.decided[it.id] = {action:'approved'};
+  const after = firstShort(p,'worst'), afterLow = firstLow(p,'worst');
+  if(was) S.decided[it.id]=was; else delete S.decided[it.id];
+  const fsTxt = f=> f ? `<b>${SLOTS[f.slot].l}</b>, short <span class="mono">${fmt(f.unmet)}</span>` : 'none in horizon (to Wed 23)';
+  const flTxt = l=> l===null ? 'never in horizon' : SLOTS[l].l;
+  const changes = it.changesTimeline;
+  return `<div class="impact"><div class="hd">Effect on ${esc(p.name)} (${p.id}), worst credible case</div><div class="bd">
+    ${miniProj(p, it)}
+    <div class="ba" style="margin-top:6px">
+      <span class="muted">First short day</span><span>${fsTxt(before)}${changes && JSON.stringify(before)!==JSON.stringify(after)?` → after approval: ${fsTxt(after)}`:''}</span>
+      <span class="muted">Below safety from</span><span>${flTxt(beforeLow)}${changes && beforeLow!==afterLow?` → after approval: ${flTxt(afterLow)}`:''}</span>
+    </div>
+    ${!changes?`<ul><li>This action only asks for information. The timeline changes when the answer comes back and a person accepts it.</li></ul>`:''}
+  </div></div>`;
+}
+/* small two-line projection used inside the card: worst now (black) vs after approval (accent dashed) */
+function miniProj(p, it, w=430, h=70){
+  const now = project(p,'worst');
+  const was = S.decided[it.id]; S.decided[it.id]={action:'approved'};
+  const aft = project(p,'worst');
+  if(was) S.decided[it.id]=was; else delete S.decided[it.id];
+  const max = Math.max(p.safety*1.15, now.start, ...now.map(r=>r.close+r.qin), ...aft.map(r=>r.close+r.qin));
+  const n=SLOTS.length, x=i=>30+i*(w-40)/(n-1), y=v=>8+(h-26)*(1-v/max);
+  const line=(arr)=>arr.map((r,i)=>`${i?'L':'M'}${x(i)} ${y(r.close)}`).join(' ');
+  let s=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  s+=`<line x1="30" x2="${w-10}" y1="${y(p.safety)}" y2="${y(p.safety)}" stroke="#999" stroke-dasharray="3 3"/><text x="${w-10}" y="${y(p.safety)-3}" font-size="9" fill="#777" text-anchor="end">safety ${k(p.safety)}</text>`;
+  s+=`<line x1="30" x2="${w-10}" y1="${y(0)}" y2="${y(0)}" stroke="#ccc"/>`;
+  now.forEach((r,i)=>{ if(r.unmet) s+=`<rect x="${x(i)-9}" y="${y(0)}" width="18" height="10" fill="#151515"/><text x="${x(i)}" y="${y(0)+8}" font-size="8" fill="#fff" text-anchor="middle">−${k(r.unmet)}</text>`; });
+  if(it.changesTimeline && JSON.stringify(now.map(r=>r.close))!==JSON.stringify(aft.map(r=>r.close)))
+    s+=`<path d="${line(aft)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 3"/>`;
+  s+=`<path d="${line(now)}" fill="none" stroke="#151515" stroke-width="2"/>`;
+  SLOTS.forEach((sl,i)=>{ s+=`<text x="${x(i)}" y="${h-2}" font-size="9" fill="${sl.w52?'#aaa':'#666'}" text-anchor="middle">${sl.l}</text>`; });
+  s+=`</svg>`;
+  const legend = it.changesTimeline ? `<div class="small muted">— now &nbsp; <span style="color:var(--accent)">- - after approval</span></div>`:'';
+  return s+legend;
+}
+
+function cardHTML(it){
+  const d = S.decided[it.id];
+  const claims = it.claims.map((c,i)=>`${i&&it.delta&&i===1?`<span class="delta">${esc(it.delta)}</span>`:''}
+    <div class="claim ${S.ev===i?'on':''}" onclick="showEv(${i})" title="Show this source">
+      <div class="lb">${glyph(c.st,12,!d && c.st==='disputed')} ${esc(c.label)}</div>
+      <div class="vv ${c.strike?'strike':''}">${esc(c.value)}</div>
+      <div class="src">${esc(EV[c.ev]?.file.split('/').pop()||'')}${EV[c.ev]?.row?` · row ${EV[c.ev].row}`:EV[c.ev]?.page?` · p.${EV[c.ev].page}`:''}</div>
+      <div class="fr ${c.stale?'stale':''}">${esc(c.fresh)} · ${esc(c.note)}</div>
+    </div>`).join('');
+  const draft = it.draft ? `<div class="draft"><div class="h">To <b>${esc(it.draft.to)}</b><br>Subject <b>${esc(it.draft.subject)}</b></div>
+      ${S.editing && !d ? `<textarea id="draftbody">${esc(S.draftBody ?? it.draft.body)}</textarea>` : `<pre>${esc(S.draftBody ?? it.draft.body)}</pre>`}</div>` : '';
+  const decided = d ? `<div class="done-banner">${d.action==='approved'?'Approved':'Rejected'} by you · ${esc(d.at)}${d.edited?' · edited':''}<br><span style="opacity:.8">${esc(d.reason)}</span>
+      ${d.action==='approved'&&it.draft?`<div style="margin-top:6px"><button class="btn" onclick="markSent('${it.id}')" ${d.sent?'disabled':''}>${d.sent?'Marked sent':'Mark sent'}</button></div>`:''}</div>` : '';
+  return `
+    <div class="eyebrow">${esc(it.kind)} · <b>${esc(it.subject)}</b> · for ${esc(it.owner)}</div>
+    <h2>${esc(it.title)}</h2>
+    <p class="sub">${esc(it.sub)}</p>
+    <div class="eyebrow" style="margin-bottom:4px">What the sources say <span class="faint">(click one to see it in the original)</span></div>
+    <div class="claims">${claims}</div>
+    ${impactHTML(it)}
+    ${decided}
+    <div class="prop ${d?'decided':''}"><div class="hd">${d?'Decision':'Proposed'} · decide by ${esc(it.byLabel)}</div>${esc(it.action)}<div class="small muted">${esc(it.byWhy)}</div></div>
+    ${draft}
+    ${d?'':`<textarea class="reason" id="reason" title="Saved with the decision">${esc(S.reasonDraft ?? it.reason)}</textarea>
+    <div class="btns">
+      <button class="btn primary" onclick="decide('approved')">${esc(it.primary)}</button>
+      <button class="btn" onclick="toggleEdit()">${S.editing?'Done editing':'Edit'}</button>
+      ${it.alt?`<button class="btn" onclick="decide('rejected','${esc(it.alt)}')">${esc(it.alt)}</button>`:''}
+      <button class="btn ghost" onclick="decide('rejected')">Reject</button>
+      <span class="small faint" style="margin-left:auto"><span class="kbd">A</span> approve · <span class="kbd">E</span> edit · <span class="kbd">R</span> reject</span>
+    </div>`}
+    <div class="hist">${it.history.map(h=>`<div><span class="mono">${esc(h.t)}</span><span>${esc(h.x)}</span></div>`).join('')}
+      ${d?`<div class="me"><span class="mono">${esc(d.at)}</span><span>You: ${d.action==='approved'?esc(it.primary):'Rejected'}${d.alt?` (${esc(d.alt)})`:''}. ${esc(d.reason)}</span></div>`:''}
+      ${d?.sent?`<div class="me"><span class="mono">${esc(d.sent)}</span><span>You: marked the mail sent from Gmail</span></div>`:''}</div>`;
+}
+
+function evHTML(it){
+  const c = it.claims[S.ev] || it.claims[0];
+  const e = EV[c.ev];
+  const tabs = `<div class="evtabs">${it.claims.map((cl,i)=>`<button class="${i===S.ev?'on':''}" onclick="showEv(${i})">${esc(cl.label)}</button>`).join('')}</div>`;
+  if(!e) return tabs+`<div class="missing">No source file for this claim.</div>`;
+  let body='';
+  if(e.kind==='page'){
+    const box=(bb,tag,cls)=>`<div class="hlbox ${cls||''}" style="left:${bb[0]*100}%;top:${bb[1]*100}%;width:${(bb[2]-bb[0])*100}%;height:${(bb[3]-bb[1])*100}%"><span class="tag" style="${bb[0]>0.5?'right:-3px':'left:-3px'}">${esc(tag)}</span></div>`;
+    body = `<div class="evh"><span class="f">${esc(e.file.split('/').pop())} · page ${e.page}</span><button onclick="toggleZoom()">${S.zoom?'Fit page':'Zoom to highlight'}</button></div>
+      <div class="pagewrap" id="pagewrap"><div class="page ${S.zoom?'zoom':''}">
+        <img src="${PAGES+e.img}" alt="${esc(e.file)}" onerror="this.closest('.pagewrap').outerHTML=missingHTML('${esc(e.file)}')" onload="zoomScroll()">
+        ${e.alt?box(e.alt.bbox,e.alt.tag,'alt'):''}${box(e.bbox,e.tag)}</div></div>`;
+    S._bbox = e.bbox;
+  } else if(e.kind==='row'){
+    const ci = e.header.indexOf(e.col);
+    body = `<div class="evh"><span class="f">${esc(e.file.split('/').pop())}${e.sheet?` · sheet ${esc(e.sheet)}`:''} · row ${e.row}</span></div>
+      <div class="rowscroll"><table class="row"><tr><th>#</th>${e.header.map((h,i)=>`<th class="${i===ci?'hit':''}">${esc(h)}</th>`).join('')}</tr>
+      <tr><td class="faint">…</td>${e.header.map(()=>'<td class="faint">…</td>').join('')}</tr>
+      <tr><td>${e.row}</td>${e.cells.map((v,i)=>`<td class="${i===ci?'hit':''}">${esc(v)}</td>`).join('')}</tr>
+      <tr><td class="faint">…</td>${e.header.map(()=>'<td class="faint">…</td>').join('')}</tr></table></div>`;
+  } else {
+    body = `<div class="evh"><span class="f">${esc(e.file.split('/').pop())}</span></div><div class="missing">${esc(e.excerpt)}</div>`;
+  }
+  return tabs + body + `<div class="evmeta">
+    <span>File</span><span class="mono">${esc(e.file)}</span>
+    <span>Read by</span><span>${esc(e.method)}</span>
+    ${e.hash?`<span>Hash</span><span class="mono">sha256:${esc(e.hash)}…</span>`:''}
+    <span>Fresh</span><span>${esc(c.fresh)}</span></div>
+    <div class="ex">${esc(e.excerpt)}</div>`;
+}
+function missingHTML(f){ return `<div class="missing">Page image not in this checkout: <span class="mono">${f}</span><br>Render it locally with <span class="mono">design/prototype/render_pages.py</span> (Acme data stays local).</div>`; }
+function zoomScroll(){
+  if(!S.zoom||!S._bbox) return; const w=$('#pagewrap'); if(!w) return; const pg=w.firstElementChild;
+  const b=S._bbox; w.scrollLeft = (b[0]+b[2])/2*pg.offsetWidth - w.clientWidth/2; w.scrollTop = (b[1]+b[3])/2*pg.offsetHeight - w.clientHeight/2;
+}
+function toggleZoom(){ S.zoom=!S.zoom; renderDecision(); }
+function showEv(i){ S.ev=i; renderDecision(); }
+function decisionHTML(it){ return `<div class="card">${cardHTML(it)}</div><div class="ev">${evHTML(it)}</div>`; }
+
+function openItem(id){
+  if(S.sel!==id){ S.ev=0; S.editing=false; S.draftBody=undefined; S.reasonDraft=undefined; S.zoom=false; }
+  S.sel=id;
+  if(S.dir==='D'){ render(); return; }
+  $('#drawer').classList.add('on'); renderDecision();
+}
+function closeDrawer(){ $('#drawer').classList.remove('on'); if(S.dir!=='D') S.sel=null; render(); }
+function renderDecision(){
+  const it = IT[S.sel]; if(!it) return;
+  const tgt = S.dir==='D' ? $('#d-detail') : $('#drawer-body');
+  if(tgt) tgt.innerHTML = decisionHTML(it);
+}
+function toggleEdit(){
+  const ta=$('#draftbody'); if(ta) S.draftBody=ta.value;
+  const r=$('#reason'); if(r) S.reasonDraft=r.value;
+  S.editing=!S.editing; renderDecision();
+}
+function nowStamp(){ const d=new Date(); return `12 Dec ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+function decide(action, alt){
+  const it=IT[S.sel]; if(!it || S.decided[it.id]) return;
+  const ta=$('#draftbody'); if(ta) S.draftBody=ta.value;
+  const reason = ($('#reason')?.value || it.reason).trim();
+  if(action==='rejected' && !alt && reason===it.reason){ toast('Write why you reject it: the reason is saved with the decision'); $('#reason')?.focus(); return; }
+  S.decided[it.id] = {action, alt, reason, at:nowStamp(), edited: S.draftBody!==undefined && S.draftBody!==it.draft?.body};
+  if(it.draft && action==='approved'){ try{ navigator.clipboard.writeText(`${it.draft.subject}\n\n${S.draftBody ?? it.draft.body}`).catch(()=>toast('Clipboard blocked: copy the subject and body from the card')); }catch(e){} }
+  toast(action==='approved' ? (it.draft?'Approved. Subject and body copied: send it from Gmail, then Mark sent.':`${it.primary}: done. Projections updated in every view.`) : 'Rejected; kept in history with your reason');
+  S.editing=false; S.reasonDraft=undefined;
+  if(S.dir==='D'){ const nxt = sortedInbox().find(i=>!S.decided[i.id]); if(nxt) { S.sel=nxt.id; S.ev=0; S.draftBody=undefined; } }
+  render();
+}
+function markSent(id){ S.decided[id].sent=nowStamp(); toast('Recorded as sent. The reply will arrive as a new card.'); render(); }
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('on'),2600); }
+
+/* =====================================================================================
+   DIRECTION A: part × day coverage grid
+   ===================================================================================== */
+function chipHTML(key, scen, ghost){
+  const b=INB[key]; const open = b.item && !S.decided[b.item];
+  const st = b.item&&approved(b.item)?'confirmed':b.conf;
+  return `<span class="chip ${ghost?'ghost':''} ${open&&!ghost?'need':''}" onclick="event.stopPropagation();${b.item?`openItem('${b.item}')`:''}" title="${esc(b.id+' · '+b.label)}">${glyph(st,11,open&&!ghost)}+${k(b.qty)}${ghost?' ?':''}</span>`;
+}
+function renderA(){
+  const scen=S.scen;
+  const parts=[...PARTS].sort((a,b)=>partRisk(a)-partRisk(b));
+  let h=`<div class="grid-wrap"><table class="cov"><thead><tr><th>Part · stock today · use per day</th>
+    ${SLOTS.map(s=>`<th class="day ${s.w52?'w52':''}">${s.l} Dec${s.w52?'<div class="rowhint">W52 · W51 rates assumed</div>':''}</th>`).join('')}<th>Later</th></tr></thead><tbody>`;
+  parts.forEach(p=>{
+    const pr=project(p,scen), fs=firstShort(p,scen), fl=firstLow(p,scen);
+    const its=itemsFor(p.key).filter(i=>!S.decided[i.id]);
+    h+=`<tr><td class="partcell"><div class="nm">${esc(p.name)}</div><div class="meta mono">${p.id} · ${fmt(pr.start)} · ${fmt(p.demand)}/day · safety ${k(p.safety)}</div>
+      <div class="fs">${fs?`${glyph('risk',12)} First short <b>${SLOTS[fs.slot].l}</b> · <b>−${fmt(fs.unmet)}</b>`:fl!==null?`Below safety from <b>${SLOTS[fl].l}</b>`:'<span class="muted">Covered</span>'}</div>
+      ${its.length?`<div style="margin-top:4px">${its.map(i=>`<button class="openbtn" style="margin:2px 4px 0 0" onclick="openItem('${i.id}')">${esc(i.kind.split(' · ')[0])}</button>`).join('')}</div>`:''}</td>`;
+    pr.forEach((r,i)=>{
+      const cls = r.unmet? 'short' : r.low ? 'low' : '';
+      // ghost chips: where the OTHER scenario would put a disputed / at-risk inbound
+      const other = scen==='worst'?'exp':'worst';
+      const ghosts = p.inb.filter(b=>{const a=slotOf(inbDate(b,scen)), o=slotOf(inbDate(b,other)); return o===i && a!==i && !(INB[b].item&&approved(INB[b].item));});
+      h+=`<td class="cell ${cls} ${SLOTS[i].w52?'w52':''}" onclick="${its[0]?`openItem('${its[0].id}')`:''}"
+        title="${esc(`${SLOTS[i].l}: open ${fmt(r.open)} + in ${fmt(r.qin)} − use ${fmt(r.use)} = ${r.unmet?`short ${fmt(r.unmet)}`:fmt(r.close)}`)}">
+        <div class="v">${r.unmet?'−'+fmt(r.unmet):k(r.close)}</div><div class="u">${r.unmet?'short':r.low?'below safety':''}</div>
+        <div class="chips">${r.arr.map(b=>chipHTML(b,scen,false)).join('')}${ghosts.map(b=>chipHTML(b,other,true)).join('')}</div></td>`;
+    });
+    const later = p.inb.filter(b=>{const d=inbDate(b,scen); return (d&&d>HORIZON_END) || INB[b].later;});
+    const never = p.inb.filter(b=>!inbDate(b,scen));
+    h+=`<td class="later">${later.map(b=>{const B=INB[b]; const open=B.item&&!S.decided[B.item];
+        return `<div style="cursor:pointer" onclick="openItem('${B.item||''}')">${B.later&&!approved(B.item)?`${glyph('disputed',11,open)} ${glyph('disputed',11,open)}`:glyph('confirmed',11)} <span class="mono">+${k(B.qty)}</span><br><span class="muted">${esc(B.id)}</span><br>${B.later&&!approved(B.item)?'<span class="mono">25 Jan / 1 Feb</span>':`<span class="mono">${dShort(inbDate(b,scen))}</span>`}</div>`;}).join('')}
+      ${never.filter(b=>!INB[b].later).map(b=>{const B=INB[b]; const open=B.item&&!S.decided[B.item]; return `<div style="cursor:pointer;margin-top:4px" onclick="openItem('${B.item||''}')">${glyph(B.conf,11,open)} <span class="mono">+${k(B.qty)}</span> not counted<br><span class="muted">${esc(B.id)}: ${esc(B.label)}</span></div>`;}).join('')}</td></tr>`;
+  });
+  h+=`</tbody></table>
+  <div class="below">${scen==='worst'?'<b>Worst credible</b>: a disputed or unconfirmed delivery counts only on its later date; a delivery with no dock date or at risk is not counted; stock that a source disputes (failed lot, crossed-out quantity) is taken out. Dashed chips show where the expected case would put it.':'<b>Expected</b>: every delivery on its booked or SAP date; SAP stock as booked. Dashed chips show the worst credible date.'}
+   Hover a cell for open + in − use = close. Click a chip or a part's button to decide. 7 other parts are covered through Wed 23 and are not shown.</div></div>`;
+  $('#v-A').innerHTML=h;
+}
+
+/* =====================================================================================
+   DIRECTION B: stock projection chart per part, inbound pins, what-if
+   ===================================================================================== */
+function spark(p, w=230, h=34){
+  const pr=project(p,'worst'); const max=Math.max(pr.start,p.safety*1.2,...pr.map(r=>r.close+r.qin));
+  const x=i=>4+i*(w-8)/(SLOTS.length-1), y=v=>3+(h-12)*(1-v/max);
+  let s=`<svg width="${w}" height="${h}"><line x1="4" x2="${w-4}" y1="${y(p.safety)}" y2="${y(p.safety)}" stroke="#bbb" stroke-dasharray="2 2"/><line x1="4" x2="${w-4}" y1="${y(0)}" y2="${y(0)}" stroke="#ddd"/>`;
+  s+=`<path d="${pr.map((r,i)=>`${i?'L':'M'}${x(i)} ${y(r.close)}`).join(' ')}" fill="none" stroke="#151515" stroke-width="1.6"/>`;
+  pr.forEach((r,i)=>{ if(r.unmet) s+=`<rect x="${x(i)-5}" y="${y(0)}" width="10" height="7" fill="#151515"/>`; });
+  return s+`</svg>`;
+}
+function renderB(){
+  const parts=[...PARTS].sort((a,b)=>partRisk(a)-partRisk(b));
+  const p=P[S.part];
+  let list=parts.map(q=>{const fs=firstShort(q,'worst'), fl=firstLow(q,'worst'); const n=itemsFor(q.key).filter(i=>!S.decided[i.id]).length;
+    return `<div class="p ${q.key===S.part?'on':''}" onclick="S.part='${q.key}';S.whatif={};render()"><div class="nm">${esc(q.name)} ${n?`<span class="count" style="display:inline-flex;margin-left:4px"><span class="n" style="font-size:11px">${n}</span></span>`:''}</div>
+      <div class="fs">${fs?`${glyph('risk',11)} short ${SLOTS[fs.slot].l} · −${fmt(fs.unmet)}`:fl!==null?`below safety from ${SLOTS[fl].l}`:'covered'}</div>${spark(q)}</div>`;}).join('');
+  // chart
+  const W=900,H=350,L=64,R=150,T=64,B=40;
+  const lines = {exp:project(p,'exp'), worst:project(p,'worst')};
+  const hasWhat = Object.keys(S.whatif).length>0; if(hasWhat) lines.whatif=project(p,'whatif');
+  const all=[...lines.exp,...lines.worst,...(lines.whatif||[])];
+  const max=Math.max(p.safety*1.2, lines.exp.start, ...all.map(r=>r.open+r.qin))*1.05;
+  const minU=Math.max(0,...all.map(r=>r.unmet));
+  const yScale=(H-T-B)/(max+minU*1.4);
+  const n=SLOTS.length, slotX=i=>L+50+i*(W-L-R-50)/(n-1);
+  // date → x on the compressed working-day axis
+  const dX=d=>{ if(!d) return null; if(d<'2026-12-14') return L+8; if(d>HORIZON_END) return null; const i=slotOf(d); const sd=SLOTS[i].d; return sd===d?slotX(i):slotX(i)-((W-L-R-50)/(n-1))*0.5; };
+  const y=v=>T+(max-v)*yScale;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">`;
+  // weekend break
+  s+=`<rect x="${slotX(4)+14}" y="${T-6}" width="${slotX(5)-slotX(4)-28}" height="${H-T-B+6}" fill="#F3F3F1"/><text x="${(slotX(4)+slotX(5))/2}" y="${H-B+28}" font-size="10" fill="#999" text-anchor="middle">weekend</text>`;
+  s+=`<rect x="${slotX(5)-10}" y="${T-6}" width="${slotX(7)-slotX(5)+20}" height="${H-T-B+6}" fill="url(#hatch)" opacity=".5"/>`;
+  s+=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#ddd" stroke-width="2"/></pattern>
+     <pattern id="hatchK" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#151515" stroke-width="3"/></pattern></defs>`;
+  // y grid
+  const step = max>100000?20000:max>40000?10000:max>10000?2000:1000;
+  for(let v=0; v<=max; v+=step){ s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#EEE"/><text x="${L-6}" y="${y(v)+3}" font-size="10" fill="#888" text-anchor="end" class="mono">${k(v)}</text>`; }
+  // safety
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(p.safety)}" y2="${y(p.safety)}" stroke="#777" stroke-dasharray="5 4"/><text x="${W-R+6}" y="${y(p.safety)+3}" font-size="10.5" fill="#555">safety stock ${k(p.safety)}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#151515"/>`;
+  // x labels
+  SLOTS.forEach((sl,i)=>{ s+=`<text x="${slotX(i)}" y="${H-B+14}" font-size="11" fill="${sl.w52?'#999':'#333'}" text-anchor="middle">${sl.l}</text>`; });
+  s+=`<text x="${slotX(5)}" y="${H-B+28}" font-size="9.5" fill="#999" text-anchor="start">W52: plan not published, W51 rates assumed</text>`;
+  s+=`<text x="${L+8}" y="${H-B+14}" font-size="10" fill="#999" text-anchor="middle">now</text>`;
+  // lines (closing stock, step after arrivals)
+  const path=(arr)=>{ let d=`M${L+8} ${y(arr.start)}`; arr.forEach((r,i)=>{ d+=` L${slotX(i)-10} ${y(r.open)} L${slotX(i)-10} ${y(r.open+r.qin)} L${slotX(i)} ${y(r.close)}`; }); return d; };
+  s+=`<path d="${path(lines.exp)}" fill="none" stroke="#9A9A9A" stroke-width="2" stroke-dasharray="6 4"/>`;
+  s+=`<path d="${path(lines.worst)}" fill="none" stroke="#151515" stroke-width="2.4"/>`;
+  if(lines.whatif) s+=`<path d="${path(lines.whatif)}" fill="none" stroke="var(--accent)" stroke-width="2.4"/>`;
+  // unmet bars
+  const showU = lines.whatif || lines.worst;
+  showU.forEach((r,i)=>{ if(r.unmet){ s+=`<rect x="${slotX(i)-16}" y="${y(0)}" width="32" height="${r.unmet*yScale}" fill="url(#hatchK)" stroke="#151515"/>
+      <line x1="${slotX(i)}" x2="${slotX(i)}" y1="${T-8}" y2="${y(0)+r.unmet*yScale}" stroke="#151515" stroke-width="1"/>
+      <text x="${slotX(i)+6}" y="${T+6}" font-size="12" font-weight="700" fill="#151515">First short day · ${SLOTS[i].l} Dec · −${fmt(r.unmet)}</text>`; } });
+  // end labels
+  const endY=(arr)=>y(arr[n-1].close);
+  s+=`<text x="${W-R+6}" y="${endY(lines.worst)+4}" font-size="11" font-weight="700">worst credible</text>`;
+  s+=`<text x="${W-R+6}" y="${endY(lines.exp)+(Math.abs(endY(lines.exp)-endY(lines.worst))<12?16:4)}" font-size="11" fill="#777">expected</text>`;
+  if(lines.whatif) s+=`<text x="${W-R+6}" y="${endY(lines.whatif)-8}" font-size="11" fill="var(--accent)" font-weight="700">your what-if</text>`;
+  // inbound pins along the top
+  let row=0;
+  p.inb.forEach(b=>{
+    const B=INB[b]; const open=B.item&&!S.decided[B.item]; const py=T-26;
+    const ex=dX(inbDate(b,'exp')), wo=dX(inbDate(b,'worst'));
+    const click = B.item?`onclick="openItem('${B.item}')"`:'';
+    if(B.later){ s+=`<g class="mk" ${click}>${mark('disputed',W-R+20,T+6,5,open)}${mark('disputed',W-R+34,T+6,5,open)}<text x="${W-R+44}" y="${T+10}" font-size="10">${approved(B.item)?'1 Feb':'25 Jan / 1 Feb'} →</text></g>`; return; }
+    if(ex && wo && ex!==wo){ s+=`<path d="M${ex} ${py+10} L${ex} ${py+16} L${wo} ${py+16} L${wo} ${py+10}" fill="none" stroke="${open?'var(--accent)':'#151515'}" stroke-dasharray="3 2"/>`; }
+    if(ex){ s+=`<g class="mk" ${click}><title>${esc(B.id+' · '+B.label)}</title>${mark(approved(B.item)?'confirmed':(B.conf==='confirmed'?'confirmed':B.conf==='risk'?'risk':B.conf==='missing'?'estimate':B.conf==='disputed'?'disputed':'estimate'),ex,py,6,open)}<text x="${ex+9}" y="${py-6}" font-size="10.5" class="mono">+${k(B.qty)}</text></g>`; }
+    if(!wo && !approved(B.item)){ const gx=W-R+20; s+=`<g class="mk" ${click}>${mark('missing',gx,py+ (ex?24:0),6,open)}<text x="${gx+10}" y="${py+(ex?28:4)}" font-size="10">${esc(B.id.replace('SHP-2026-',''))}: worst case not in horizon</text></g>`; }
+    else if(wo && wo!==ex){ s+=`<g class="mk" ${click}>${mark('stale',wo,py,6,open)}</g>`; }
+  });
+  s+=`<text x="${L}" y="14" font-size="10" fill="#888">Inbound on the dock date it would count. Pins: ${'filled = confirmed, half = estimate, ring = disputed, ▲ = at risk, ◇ = no date'}</text>`;
+  s+=`</svg>`;
+  // what-if rows
+  const dayOpts=['2026-12-12','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-21',null];
+  const what = p.inb.filter(b=>!INB[b].later).map(b=>{ const B=INB[b]; const cur = S.whatif[b]!==undefined? S.whatif[b] : inbDate(b,'worst');
+      const it=B.item?IT[B.item]:null;
+      return `<div class="row"><div><div class="inbtitle">${glyph(approved(B.item)?'confirmed':B.conf,12,B.item&&!S.decided[B.item])}<b class="mono">${esc(B.id)}</b> <span class="mono">+${fmt(B.qty)}</span></div><div class="small muted">${esc(B.sup)} · ${esc(B.label)}</div></div>
+        <div style="display:flex;align-items:center;gap:10px"><div class="days"><span class="small muted" style="align-self:center;margin-right:4px">what if it docks</span>${dayOpts.map(d=>`<button class="${(cur??null)===d?'on':''}" onclick="setWhat('${b}',${d?`'${d}'`:'null'})">${d?dDay(d):'not this horizon'}</button>`).join('')}</div>
+        ${it?`<button class="openbtn ${S.decided[it.id]?'done':''}" onclick="openItem('${it.id}')">${S.decided[it.id]?'Decided':'Decide'} →</button>`:''}</div></div>`; }).join('');
+  const adj = p.adj.map(a=>{const A=ADJ[a]; const it=IT[A.item]; return `<div class="row"><div><div class="inbtitle">${glyph(approved(A.item)?'confirmed':'disputed',12,!S.decided[A.item])}<b class="mono">${esc(A.id)}</b> <span class="mono">${fmt(A.qty)}</span></div><div class="small muted">${esc(A.label)}</div></div>
+     <div style="display:flex;align-items:center;gap:10px"><span class="small muted">Expected counts it as stock; worst credible takes it out.</span><button class="openbtn ${S.decided[it.id]?'done':''}" onclick="openItem('${it.id}')">${S.decided[it.id]?'Decided':'Decide'} →</button></div></div>`;}).join('');
+  const fs=firstShort(p,'worst');
+  $('#v-B').innerHTML=`<div class="proj"><div class="plist">${list}</div><div class="pmain">
+    <h2>${esc(p.name)} <span class="mono muted" style="font-size:13px;font-weight:400">${p.id}</span></h2>
+    <div class="sub">${fmt(p.stock)} in SAP today · ${fmt(p.demand)} used per day (W51 plan) · buyer ${esc(p.buyer)} · ${fs?`<b>short on ${SLOTS[fs.slot].l} Dec by ${fmt(fs.unmet)}</b> in the worst credible case`:'no short day to Wed 23'}</div>
+    <div class="chartbox">${s}</div>
+    <div class="whatif">${what}${adj}${hasWhat?`<div class="row"><div></div><div><button class="btn" onclick="S.whatif={};render()">Clear what-if</button> <span class="small muted">A what-if changes nothing. Only a decision does.</span></div></div>`:''}</div>
+  </div></div>`;
+}
+function setWhat(b,d){ S.whatif[b]=d; render(); }
+
+/* =====================================================================================
+   DIRECTION C: shipment swimlanes on a shared time axis
+   ===================================================================================== */
+function renderC(){
+  const wide = S.range==='10w';
+  const d0 = wide?'2026-12-07':'2026-12-07', d1 = wide?'2027-02-07':'2026-12-24';
+  const W=Math.max(1100, $('#v-C').clientWidth-34), LBL=270, R=130, X0=LBL+10, X1=W-R;
+  const t=s=>dt(s).getTime(), span=t(d1)-t(d0);
+  const X=s=>{ if(!s) return null; if(s<d0) return X0-4; if(s>d1) return null; return X0+(t(s)-t(d0))/span*(X1-X0); };
+  const parts=[...PARTS].sort((a,b)=>partRisk(a)-partRisk(b)).filter(p=>p.inb.length||p.adj.length);
+  // rows
+  const rows=[]; parts.forEach(p=>{ rows.push({type:'part',p}); p.adj.forEach(a=>rows.push({type:'adj',p,key:a})); p.inb.filter(b=>wide||!INB[b].later||true).forEach(b=>rows.push({type:'inb',p,key:b})); });
+  const RH={part:40,inb:46,adj:40}; let H=54; rows.forEach(r=>H+=RH[r.type]); H+=20;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  // axis: days (2w) or weeks (10w)
+  const days=[]; for(let d=new Date(d0+'T12:00:00'); d<=new Date(d1+'T12:00:00'); d.setDate(d.getDate()+1)) days.push(d.toISOString().slice(0,10));
+  days.forEach(d=>{ const x=X(d), wd=dt(d).getDay(); const we=wd===0||wd===6;
+    if(!wide){ if(we) s+=`<rect x="${x-(X1-X0)/days.length/2}" y="40" width="${(X1-X0)/(days.length-1)}" height="${H-60}" fill="#F5F5F3"/>`;
+      s+=`<text x="${x}" y="26" font-size="10.5" text-anchor="middle" fill="${we?'#aaa':'#333'}">${DOW[wd].slice(0,2)}</text><text x="${x}" y="38" font-size="10.5" text-anchor="middle" class="mono" fill="${we?'#aaa':'#333'}">${dt(d).getDate()}</text>`; }
+    else if(wd===1){ s+=`<line x1="${x}" x2="${x}" y1="40" y2="${H-20}" stroke="#EEE"/><text x="${x+2}" y="36" font-size="10.5" class="mono" fill="#333">${dShort(d)}</text>`; }
+  });
+  s+=`<text x="${X0}" y="12" font-size="10.5" fill="#888">${wide?'December – February, weeks':'7 – 24 December, days'} · shaded = weekend</text>`;
+  // today
+  const xt=X(TODAY); s+=`<line x1="${xt}" x2="${xt}" y1="40" y2="${H-14}" stroke="#151515" stroke-width="1.5"/><text x="${xt+3}" y="50" font-size="10" font-weight="700">now</text>`;
+  let yy=54;
+  rows.forEach(r=>{
+    const h=RH[r.type];
+    if(r.type==='part'){
+      const p=r.p, pr=project(p,S.scen), fs=firstShort(p,S.scen), fl=firstLow(p,S.scen);
+      s+=`<rect x="0" y="${yy}" width="${W}" height="${h}" fill="#FAFAF9"/><line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="#DDD"/>`;
+      s+=`<text x="12" y="${yy+17}" font-size="12.5" font-weight="700">${esc(p.name)}</text><text x="12" y="${yy+32}" font-size="10.5" fill="#666" class="mono">${p.id} · ${fmt(p.demand)}/day</text>`;
+      // coverage strip for horizon working days
+      pr.forEach((c,i)=>{ const x=X(SLOTS[i].d); if(x===null) return; const wcell = wide?Math.max(4,(X1-X0)/((t(d1)-t(d0))/864e5)) : (X1-X0)/(days.length-1)*0.92;
+        s+=`<rect x="${x-wcell/2}" y="${yy+8}" width="${wcell}" height="${h-16}" fill="${c.unmet?'#151515':c.low?'#E3E3E0':'#fff'}" stroke="#D5D5D2"><title>${SLOTS[i].l}: ${c.unmet?'short '+fmt(c.unmet):fmt(c.close)+(c.low?' (below safety)':'')}</title></rect>`;
+        if(!wide) s+=`<text x="${x}" y="${yy+h/2+4}" font-size="10" text-anchor="middle" class="mono" fill="${c.unmet?'#fff':'#333'}">${c.unmet?'−'+k(c.unmet):k(c.close)}</text>`; });
+      if(fs){ const x=X(SLOTS[fs.slot].d); s+=`<text x="${X1+8}" y="${yy+17}" font-size="11" font-weight="700">short ${SLOTS[fs.slot].l}</text><text x="${X1+8}" y="${yy+31}" font-size="11" class="mono">−${fmt(fs.unmet)}</text>`;
+        r.needX=x; }
+      else s+=`<text x="${X1+8}" y="${yy+24}" font-size="11" fill="#666">${fl!==null?'below safety '+SLOTS[fl].l:'covered'}</text>`;
+      // need-by line for this group
+      const lastRow = rows.filter(q=>q.p===p).length; let gh=0; rows.filter(q=>q.p===p&&q.type!=='part').forEach(q=>gh+=RH[q.type]);
+      if(fs){ const x=X(SLOTS[fs.slot].d)-((X1-X0)/(days.length-1))*0.46; s+=`<line x1="${x}" x2="${x}" y1="${yy+h}" y2="${yy+h+gh}" stroke="#151515" stroke-width="2" stroke-dasharray="6 3"/><text x="${x-4}" y="${yy+h+12}" font-size="10" font-weight="700" text-anchor="end">needed by</text>`; r.p._need=x; }
+      else r.p._need=null;
+    } else {
+      const isAdj=r.type==='adj'; const B=isAdj?ADJ[r.key]:INB[r.key]; const open=B.item&&!S.decided[B.item]; const dec=B.item&&approved(B.item);
+      s+=`<line x1="${LBL}" x2="${W}" y1="${yy+h}" y2="${yy+h}" stroke="#F0F0EE"/>`;
+      s+=`<g class="mk" ${B.item?`onclick="openItem('${B.item}')"`:''}><text x="22" y="${yy+18}" font-size="12" class="mono" font-weight="${open?700:400}">${esc(B.id)}</text>
+        <text x="22" y="${yy+32}" font-size="10.5" fill="#666">${isAdj?'stock event':esc(B.mode)} · ${isAdj?'':'+'}${fmt(B.qty)} · ${esc((B.sup||'').split(' ')[0]||'')}${B.po&&!isAdj?' · PO '+esc(B.po):''}</text>
+        ${open?`<rect x="8" y="${yy+9}" width="7" height="7" rx="3.5" fill="var(--accent)"/>`:''}</g>`;
+      const cy=yy+h/2+2;
+      // milestones
+      const ms = B.ms.map(m=>({...m, x: dec&&m.st==='disputed'&&B.later&&m.d!==B.afterApprove? null : X(m.d)}));
+      // connecting line between known dates
+      const known = ms.filter(m=>m.x!==null&&m.x!==undefined&&m.d);
+      // segments: solid into a confirmed milestone, dashed into an estimate / disputed one
+      for(let q=1;q<known.length;q++){ const a=known[q-1], b=known[q]; const solid = b.st==='confirmed' || (dec&&b.st==='disputed');
+        s+=`<line x1="${a.x}" x2="${b.x}" y1="${cy}" y2="${cy}" stroke="#151515" stroke-width="1.5" ${solid?'':'stroke-dasharray="4 3"'}/>`; }
+      // disputed pair bracket (date conflict)
+      const pair = ms.filter(m=>m.st==='disputed'&&m.d&&X(m.d)!==null);
+      if(!dec && pair.length===2 && !isAdj){ const [a,b]=pair; s+=`<path d="M${X(a.d)} ${cy-9} L${X(a.d)} ${cy-14} L${X(b.d)} ${cy-14} L${X(b.d)} ${cy-9}" fill="none" stroke="${open?'var(--accent)':'#151515'}" stroke-width="1.5"/><text x="${(X(a.d)+X(b.d))/2}" y="${cy-17}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${open?'var(--accent)':'#151515'}">+7 d</text>`; }
+      let lastX = known.length?known[known.length-1].x:X0, prevLX=-99;
+      ms.forEach((m,mi)=>{
+        if(m.d && X(m.d)===null){ // beyond axis
+          s+=`<g class="mk" ${B.item?`onclick="openItem('${B.item}')"`:''}>${mark(dec?'confirmed':m.st,X1+14,cy,5,open&&m.st==='disputed')}<text x="${X1+24}" y="${cy+4}" font-size="10" class="mono">${esc(m.m)} ${dShort(m.d)}</text></g>`; return; }
+        if(m.d && m.x===null) return;
+        if(!m.d && mi<ms.length-1){ // missing milestone in the middle: a "?" between its neighbours
+          const prev=[...ms.slice(0,mi)].reverse().find(q=>q.d&&X(q.d)!==null), next=ms.slice(mi+1).find(q=>q.d&&X(q.d)!==null);
+          const mx = prev&&next ? (X(prev.d)+X(next.d))/2 : (prev?X(prev.d)+24:X0);
+          s+=`<g class="mk" ${B.item?`onclick="openItem('${B.item}')"`:''}>${mark('missing',mx,cy,6,open)}<text x="${mx}" y="${cy+20}" font-size="9.5" text-anchor="middle" font-weight="600">${esc(m.m)}?</text></g>`; return; }
+        if(!m.d){ // missing last milestone: dashed run to the need-by line or to the end
+          const tx = (r.p._need || X1-30); s+=`<line x1="${lastX}" x2="${tx}" y1="${cy}" y2="${cy}" stroke="#151515" stroke-dasharray="3 3"/><g class="mk" ${B.item?`onclick="openItem('${B.item}')"`:''}>${mark('missing',tx,cy,6,open)}<text x="${tx+10}" y="${cy+4}" font-size="10.5">${esc(m.m)}: ${esc(m.note||'no date')}</text></g>`; return; }
+        const st = dec && (m.st==='disputed') ? 'confirmed' : m.st;
+        s+=`<g class="mk" ${B.item?`onclick="openItem('${B.item}')"`:''}><title>${esc(m.m+' · '+(m.src||'')+' · '+(m.note||'')+' · '+dShort(m.d))}</title>${mark(st,m.x,cy,6,open&&m.st==='disputed')}
+          <text x="${m.x}" y="${(m.x-prevLX<70)?cy-11:cy+20}" font-size="9.5" text-anchor="middle" fill="#555">${esc(m.m)}${m.src?' · '+esc(m.src):''}</text></g>`;
+        prevLX = (m.x-prevLX<70) ? -99 : m.x;
+        if(m.alt && !dec){ s+=`<g class="mk" onclick="openItem('${B.item}')">${mark(m.alt.st,m.x+16,cy,6,open)}<text x="${m.x+26}" y="${cy-8}" font-size="10" fill="#151515">${esc(m.alt.label)} (no timestamp)</text><text x="${m.x+8}" y="${cy+4}" font-size="11" font-weight="700" text-anchor="middle" fill="${open?'var(--accent)':'#151515'}">≠</text></g>`; }
+      });
+      if(B.events) B.events.forEach(e=>{ const x=X(e.d); s+=`<g class="mk" onclick="openItem('${B.item}')">${mark('risk',x+0.5,cy-22,5)}<text x="${x+9}" y="${cy-19}" font-size="10" font-weight="700">${esc(e.label)}</text></g>`; });
+      // slack to need-by
+      if(!isAdj && r.p._need && !B.later){ const dockD=inbDate(r.key,S.scen); const dx=X(dockD);
+        if(dx!==null && dx<r.p._need){ s+=`<line x1="${dx+8}" x2="${r.p._need-2}" y1="${cy+8}" y2="${cy+8}" stroke="#999" stroke-width="1"/><text x="${(dx+r.p._need)/2}" y="${cy+5}" font-size="9.5" fill="#777" text-anchor="middle">${Math.round((t(SLOTS[firstShort(r.p,S.scen)?.slot??0].d)-t(dockD))/864e5)} d slack</text>`; } }
+    }
+    yy+=h;
+  });
+  s+=`</svg>`;
+  $('#v-C').innerHTML=`<div class="lanes"><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="small muted">Range</span>
+    <div class="seg" style="margin-left:0"><button class="${!wide?'on':''}" onclick="S.range='2w';render()">7–24 Dec</button><button class="${wide?'on':''}" onclick="S.range='10w';render()">to Feb</button></div>
+    <span class="small muted">Each lane is one shipment, PO line or stock event. Grey band per part = its coverage (black = short). Dashed vertical = needed by. Click any marker to decide.</span></div>${s}</div>`;
+}
+
+/* =====================================================================================
+   DIRECTION D: exception inbox with a mini-timeline per item
+   ===================================================================================== */
+function sortedInbox(){ return [...ITEMS].sort((a,b)=> (S.decided[a.id]?1:0)-(S.decided[b.id]?1:0) || a.by.localeCompare(b.by)); }
+function miniTL(it, w=380, h=40){
+  // axis: today → 23 Dec, with a "later" gutter
+  const d0='2026-12-10', d1='2026-12-23', t=s=>dt(s).getTime();
+  const X0=8, X1=w-64, X=s=>X0+(t(s)-t(d0))/(t(d1)-t(d0))*(X1-X0);
+  const p=P[it.part]; const fs=firstShort(p,'worst'); const fl=firstLow(p,'worst');
+  const open=!S.decided[it.id]; const dec=approved(it.id);
+  let s=`<svg width="${w}" height="${h}"><line x1="${X0}" x2="${X1}" y1="${h-12}" y2="${h-12}" stroke="#CCC"/>`;
+  // coverage strip under axis
+  project(p,'worst').forEach((c,i)=>{ const x=X(SLOTS[i].d); s+=`<rect x="${x-5}" y="${h-10}" width="10" height="6" fill="${c.unmet?'#151515':c.low?'#D9D9D6':'#fff'}" stroke="#CCC" stroke-width=".6"/>`; });
+  s+=`<line x1="${X(TODAY)}" x2="${X(TODAY)}" y1="4" y2="${h-4}" stroke="#151515"/><text x="${X(TODAY)+3}" y="10" font-size="8.5" fill="#151515">now</text>`;
+  if(fs){ const x=X(SLOTS[fs.slot].d); s+=`<line x1="${x}" x2="${x}" y1="4" y2="${h-4}" stroke="#151515" stroke-width="2" stroke-dasharray="3 2"/><text x="${x-3}" y="10" font-size="8.5" text-anchor="end" font-weight="700">short ${SLOTS[fs.slot].l}</text>`; }
+  else if(fl!==null){ const x=X(SLOTS[fl].d); s+=`<text x="${x}" y="10" font-size="8.5" text-anchor="middle" fill="#666">below safety ${SLOTS[fl].l}</text>`; }
+  const B = INB[it.ref] || ADJ[it.ref];
+  const cy=h-22;
+  B.ms.forEach(m=>{ const st = dec&&m.st==='disputed'?'confirmed':m.st; const need=open&&(m.st==='disputed'||m.st==='missing'||m.st==='risk');
+    if(!m.d){ s+=`${mark('missing',X1-6,cy,4.5,need)}`; return; }
+    if(m.d>d1){ return; }
+    s+=mark(st, Math.max(X0+4,X(m.d)), cy, 4.5, need); if(m.alt&&!dec) s+=mark(m.alt.st, X(m.d)+11, cy, 4.5, need); });
+  if(B.events) B.events.forEach(e=>{ s+=mark('risk',X(e.d)+11,cy,4); });
+  const later=B.ms.filter(m=>m.d&&m.d>d1);
+  if(later.length){ s+=`<text x="${X1+6}" y="${cy+3}" font-size="9" fill="#151515" class="mono">» ${dec?'1 Feb':later.filter(m=>m.st==='disputed').map(m=>dShort(m.d)).join(' / ')}</text>`; }
+  return s+`</svg>`;
+}
+function renderD(){
+  const its=sortedInbox();
+  if(!S.sel || !IT[S.sel]) S.sel=its[0].id;
+  const grp=(it)=> S.decided[it.id] ? 'Decided' : it.by.startsWith('2026-12-12') ? 'Decide today' : it.by<'2026-12-17' ? 'Before the week starts' : 'This week';
+  let last=null, list='';
+  its.forEach(it=>{ const g=grp(it); if(g!==last){ list+=`<h4>${g}</h4>`; last=g; }
+    const p=P[it.part]; const fs=firstShort(p,'worst'); const d=S.decided[it.id];
+    list+=`<div class="ii ${it.id===S.sel?'on':''} ${d?'done':'open'}" onclick="openItem('${it.id}')">
+      <div class="top"><span class="k">${esc(it.kind)}</span><span class="by ${!d&&it.by.startsWith('2026-12-12')?'urgent':''}">${d?(d.action==='approved'?'✓ approved':'✕ rejected'):'by '+esc(it.byLabel)}</span></div>
+      <div class="t">${esc(it.short)}</div>
+      <div class="imp">${esc(p.name)} · ${fs?`<b>short ${SLOTS[fs.slot].l} · −${fmt(fs.unmet)}</b>`:firstLow(p,'worst')!==null?`below safety from ${SLOTS[firstLow(p,'worst')].l}`:'no shortage risk'}</div>
+      ${miniTL(it)}</div>`; });
+  const fine = PARTS.filter(p=>!itemsFor(p.key).some(i=>!S.decided[i.id]));
+  list+=`<div class="below" style="padding:12px 14px">Fine without you: ${fine.map(p=>esc(p.name)).join(', ')||'—'}, and 7 more parts covered through Wed 23.<br><span class="kbd">J</span>/<span class="kbd">K</span> next / previous · <span class="kbd">1</span>–<span class="kbd">3</span> show source</div>`;
+  $('#v-D').innerHTML=`<div class="inbox"><div class="ilist">${list}</div><div class="idetail"><div class="dp" id="d-detail" style="height:100%"></div></div></div>`;
+  renderDecision();
+}
+
+/* =====================================================================================
+   SHELL: direction switcher, notes, legend
+   ===================================================================================== */
+const DIRS = {
+ A:{name:'Coverage grid', idea:'<b>Part × day.</b> One row per part, one column per production day. Each cell is the projected closing stock; grey = below safety, black = short. Deliveries sit in the cell of the day they dock, with their confidence. The Monday-meeting sheet, made live.',
+    pros:['Maren\'s six Excel files on one screen: every part, every day, worst case first','Answers "which part, which day, by how much" at a glance','Scenario switch (expected / worst credible) shows what is at stake','Familiar: looks like the W51 plan they already use'],
+    cons:['Dates collapse into day buckets: port vs dock, 25 Jan vs 1 Feb barely fit','Conflicts are small chips; the decision is one click away, not on screen','Dense; stock-only problems (failed lot, 80k scan) show only as a changed number','Gets wide fast beyond two weeks']},
+ B:{name:'Stock projection', idea:'<b>One part at a time, as a line.</b> Projected stock against safety stock, worst credible vs expected, with every inbound pinned on the day it docks. The first short day is a black bar under zero. Click a day to ask "what if it docks then?"',
+    pros:['Shows the size and timing of the gap most clearly (Friday −5,600)','What-if is direct: move a delivery and watch the short day move','The impact preview fits inside any approval card (used in every direction here)','Good for explaining a case to Maren or in the pitch'],
+    cons:['One part at a time: no overview of what else is at risk','Charts invite reading precision the data does not have','Dates beyond the horizon (PO 4500318980) live in a side gutter','Little room for the source and the evidence; needs the card']},
+ C:{name:'Shipment swimlanes', idea:'<b>Every shipment on a shared time axis.</b> Lanes grouped by part, each milestone (departed, port, pick-up, dock) a marker with its source. Two sources that disagree are two markers with a bracket; a missing date is a dashed run to a "?". The part\'s first short day is a "needed by" line through its lanes.',
+    pros:['Raj\'s mental model: booked → port → pick-up → dock, with the source of each date','Milestone meaning is visible (port 18 Dec is not dock; FOB promise is not dock)','Conflicts are spatial: SAP 25 Jan vs OC 1 Feb is a bracket you can see','Slack to the needed-by line says how worried to be'],
+    cons:['Quantity and stock are secondary; the shortage is a thin strip','Many lanes for a real plant (28 open shipments); needs filtering','Stock events (failed lot, scan) are not shipments and fit awkwardly','Weak for Felix\'s pure date-vs-date checks far in the future']},
+ D:{name:'Exception inbox', idea:'<b>Only what needs a person, in the order it must be decided.</b> Each item has a one-line headline, its impact ("short Fri 18 · −5,600") and a mini-timeline (now, the claims, the short day). Open it: sources side by side, the highlight in the original, the effect on the projection, approve / edit / reject.',
+    pros:['Directly what Maren asked: "exceptions w/ options and a recommendation"','Felix\'s 2-hour morning becomes a keyboard run (J/K, A/E/R)','Sorted by decide-by, so the 09:00 carton deadline is on top','Every item carries its evidence and effect; works for dates, statuses, quantities and quality'],
+    cons:['Hides what is fine: you trust the ranking','Interactions between items (two items on one part) are only visible in the mini-timeline','Not a planning view: Raj still needs a lane picture for shipments','Needs good decide-by dates, which the engine must compute']},
+};
+function renderShell(){
+  $('#dirs').innerHTML = Object.entries(DIRS).map(([k2,d])=>`<button class="${S.dir===k2?'on':''}" onclick="setDir('${k2}')" title="Key ${'ABCD'.indexOf(k2)+1}"><b>${k2}</b>${d.name}</button>`).join('');
+  const d=DIRS[S.dir];
+  $('#note').className='note'+(S.note?'':' closed');
+  $('#note').innerHTML=`<div><h3>Direction ${S.dir} · ${d.name}</h3><div class="idea">${d.idea}</div></div>
+    <div class="pc"><h3>Pros</h3><ul>${d.pros.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    <div class="pc"><h3>Cons</h3><ul>${d.cons.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    <button class="tgl" onclick="S.note=!S.note;renderShell()">${S.note?'Hide pros / cons':'Pros / cons'}</button>`;
+  const scenSeg = (S.dir==='A'||S.dir==='C') ? `<div class="seg"><button class="${S.scen==='worst'?'on':''}" onclick="S.scen='worst';render()">Worst credible</button><button class="${S.scen==='exp'?'on':''}" onclick="S.scen='exp';render()">Expected</button></div>` : '';
+  $('#legend').innerHTML=`<span class="it"><span class="sw ok"></span>covered</span><span class="it"><span class="sw low"></span>below safety</span><span class="it"><span class="sw short"></span>short</span>
+    <span class="it">${glyph('confirmed')}confirmed</span><span class="it">${glyph('estimate')}estimate / booked</span><span class="it">${glyph('disputed')}${glyph('disputed')}disputed (two sources)</span>
+    <span class="it">${glyph('stale')}stale</span><span class="it">${glyph('missing')}no date</span><span class="it">${glyph('risk')}at risk</span><span class="it">${glyph('superseded')}superseded</span>
+    <span class="it" style="color:var(--accent);font-weight:600">${glyph('disputed',13,true)} blue = needs your decision</span>${scenSeg}`;
+  $('#count').textContent = openItems().length;
+}
+function setDir(d){ S.dir=d; if(d!=='D'){ $('#drawer').classList.remove('on'); } else { $('#drawer').classList.remove('on'); } render(); location.hash=d; }
+function render(){
+  renderShell();
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+S.dir));
+  ({A:renderA,B:renderB,C:renderC,D:renderD})[S.dir]();
+  if(S.dir!=='D' && $('#drawer').classList.contains('on')) renderDecision();
+}
+document.addEventListener('keydown', e=>{
+  if(e.target.matches('textarea,input')) return;
+  if(['1','2','3','4'].includes(e.key) && !(S.dir==='D' || $('#drawer').classList.contains('on'))){ setDir('ABCD'[+e.key-1]); return; }
+  if(e.key==='Escape'){ closeDrawer(); return; }
+  const inCard = S.dir==='D' || $('#drawer').classList.contains('on');
+  if(!inCard) return;
+  const it=IT[S.sel]; if(!it) return;
+  if(S.dir==='D' && (e.key==='j'||e.key==='k')){ const l=sortedInbox(); const i=l.findIndex(x=>x.id===S.sel); const n=l[Math.max(0,Math.min(l.length-1,i+(e.key==='j'?1:-1)))]; openItem(n.id); return; }
+  if(['1','2','3'].includes(e.key) && it.claims[+e.key-1]){ showEv(+e.key-1); return; }
+  if(e.key==='a') decide('approved');
+  if(e.key==='e') toggleEdit();
+  if(e.key==='r') decide('rejected');
+});
+window.addEventListener('resize', ()=>{ if(S.dir==='C') renderC(); });
+S.dir = (location.hash||'#D').slice(1); if(!DIRS[S.dir]) S.dir='D';
+render();
+</script>
+</body>
+</html>
