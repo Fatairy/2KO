@@ -2,7 +2,7 @@
 
     .venv/bin/python demo/build_v4.py          # writes demo/out/keel-promo-v4.mp4
 Voice lines are cached in demo/out/vo/ (re-voiced only when a line's text changes).
-The OpenAI key is read from the repo .env and never printed. Draft: no music, no sound effects yet.
+The OpenAI key is read from the repo .env and never printed. Music and sound effects: demo/score_v4.py (old promo's ambient pad and SFX palette).
 Timeline and text: demo/TIMELINE.md.
 """
 import hashlib
@@ -96,7 +96,7 @@ def segment(i, pieces, text) -> Path:
     run("ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", str(vo),
         "-filter_complex", ";".join(chains + [vcat, audio]), "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-r", "30", str(out))
-    return out
+    return out, {"pieces": pieces, "speed": speed}
 
 
 def main():
@@ -106,20 +106,29 @@ def main():
     run("ffmpeg", "-y", "-loglevel", "error", "-i", str(HOOK), "-vf", "fps=30,scale=1920:1080,setsar=1,format=yuv420p",
         "-af", "aformat=sample_rates=48000:channel_layouts=stereo", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
         "-c:a", "aac", "-b:a", "192k", str(hook))
-    parts = [hook] + [segment(i + 1, p, t) for i, (p, t) in enumerate(SEGMENTS)]
+    made = [(hook, {"pieces": [["hook", 0, duration(hook)]], "speed": 1.0})]
+    made += [segment(i + 1, p, t) for i, (p, t) in enumerate(SEGMENTS)]
+    parts = [m[0] for m in made]
     lst = PARTS / "list.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     final = OUT / "keel-promo-v4.mp4"
     joined = PARTS / "joined.mp4"
     run("ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined))
-    # one loudness for hook and narration: -16 LUFS, like the old promo
-    run("ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-c:v", "copy",
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(final))
     times, t = [], 0.0
-    for p in parts:
-        times.append({"part": p.name, "start": round(t, 2)})
+    for p, info in made:
+        times.append({"part": p.name, "start": round(t, 3), **info})
         t += duration(p)
-    (OUT / "keel-promo-v4.times.json").write_text(json.dumps(times, indent=1))
+    (OUT / "keel-promo-v4.times.json").write_text(json.dumps({"dur": t, "parts": times}, indent=1))
+    voice_wav = PARTS / "voice.wav"
+    run("ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-vn", "-ac", "1", "-ar", "48000", str(voice_wav))
+    score = PARTS / "score.wav"   # music bed (ducked under the voice) + sound effects
+    run("uv", "run", "-q", "--with", "numpy", "--with", "scipy", "python", str(ROOT / "demo" / "score_v4.py"),
+        str(OUT / "keel-promo-v4.times.json"), str(voice_wav), str(score))
+    # voice + score, then one loudness for all: -16 LUFS, like the old promo
+    run("ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-i", str(score), "-filter_complex",
+        "[0:a]aformat=sample_rates=48000:channel_layouts=stereo[v];[1:a]aformat=sample_rates=48000:channel_layouts=stereo[s];"
+        "[v][s]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[a]",
+        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(final))
     print(f"video: {final} ({t:.1f} s)")
 
 
