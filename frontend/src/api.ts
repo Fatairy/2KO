@@ -400,6 +400,7 @@ export const api = {
   getCase: (caseId: string) => request<CaseDetail>('GET', `/cases/${enc(caseId)}`),
   spend: () => request<SpendSummary>('GET', '/spend'),
   contacts: () => request<{ contacts: SupplierContact[]; mailEnabled: boolean }>('GET', '/contacts'),
+  mailStatus: () => request<MailStatus>('GET', '/mail/status'),
   contactMessages: (id: string) =>
     request<{ messages: ContactMessage[]; warning: string | null }>('GET', `/contacts/${enc(id)}/messages`),
   sendContactMessage: (id: string, message: ContactSendRequest) =>
@@ -680,4 +681,16 @@ export interface CoreEvidence {
 
 export interface ClaimConflictDetail extends ClaimConflict {
   evidence: CoreEvidence[];
+}
+
+/** GET /api/mail/status: when the backend last checked the team mailbox (live mode, every minute). */
+export interface MailStatus {
+  enabled: boolean;
+  mode: string;
+  intervalSeconds: number;
+  lastCheckedAt: string | null;
+  ok: boolean | null;
+  error: string | null;
+  lastNewAt: string | null;
+  running: boolean;
 }

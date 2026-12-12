@@ -241,6 +241,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, Any]:
         return {"ok": True, "mode": settings.mode}
 
+    @app.get("/api/mail/status")
+    def mail_status() -> dict[str, Any]:
+        """When the team mailbox was last checked for supplier emails and replies (live mode, every minute)."""
+        from . import mail_watch
+
+        return mail_watch.status(settings)
+
     @app.get("/api/cases")
     def list_cases(svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         if settings.mode == "fixture":

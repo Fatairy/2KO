@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, type CaseDetail, type CaseList } from './api';
+import { api, type CaseDetail, type CaseList, type MailStatus } from './api';
 import { Badge, MailIcon, SourcesProvider, TableScroll } from './components';
 import { SupplierDecisions } from './decisions';
 import { PumpsHomeCard } from './PumpsPage';
@@ -410,6 +410,49 @@ function useLoopMail() {
   return mail;
 }
 
+/** When the backend last checked the team Gmail, so a person knows how fresh these lists are. */
+function MailFreshness() {
+  const [status, setStatus] = useState<MailStatus | null>(null);
+  const [shownAt, setShownAt] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      api.mailStatus().then((s) => {
+        if (!live) return;
+        setStatus(s);
+        setShownAt(new Date().toISOString());
+      }, () => undefined);
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  if (!status) return null;
+  const every = status.intervalSeconds >= 120 ? `every ${Math.round(status.intervalSeconds / 60)} minutes` : 'every minute';
+  let text: string;
+  let tone = 'muted';
+  if (!status.enabled) {
+    text = status.mode === 'live' ? 'Automatic Gmail check is off. Use Check Gmail replies on a part.' : 'Demo mode: no mailbox is checked; emails and replies are simulated.';
+  } else if (!status.lastCheckedAt) {
+    text = `Gmail is checked ${every}. First check within a minute of the server starting.`;
+  } else if (status.ok === false) {
+    tone = 'warn';
+    text = `Last Gmail check failed at ${formatStampShort(status.lastCheckedAt)}${status.error === 'not_configured' ? ': no mailbox is set up' : status.error ? ` (${status.error})` : ''}. It retries ${every}.`;
+  } else {
+    text = `Gmail last checked ${formatStampShort(status.lastCheckedAt)}, checks ${every}${status.lastNewAt ? `. Last new mail found ${formatStampShort(status.lastNewAt)}` : ''}.`;
+  }
+  return (
+    <p className={`mail-freshness ${tone === 'warn' ? 'is-warn' : 'muted'} small`} role="status" title={`List updated ${formatStampShort(shownAt)}`}>
+      <span className="mail-freshness-dot" aria-hidden="true" />
+      {text}
+    </p>
+  );
+}
+
 const LOOP_HREF = '#/home'; // supplier-loop decisions live on Home ("Supplier decisions")
 
 export function EmailsPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
@@ -475,6 +518,7 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
   return (
     <>
       <PageHead title="Emails" lead="Review supplier drafts before sending. Pending approvals appear first; new emails from the team mailbox appear within a minute." />
+      <MailFreshness />
       <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
@@ -573,6 +617,7 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
   return (
     <>
       <PageHead title="Replies" lead="Review supplier replies and preview changes before updating the forecast. New replies appear within a minute." />
+      <MailFreshness />
       <section className="panel records">
         {rows.length === 0 ? (
           <div className="empty">
