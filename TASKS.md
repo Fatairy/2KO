@@ -95,7 +95,7 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Gmail send grant script (send + readonly + openid email, refresh) | ⬜ | supplier-loop fork | | Blocks live send; needs Karim's browser sign-in |
+| Gmail send grant script (send + readonly + openid email, refresh) | 🔧 | supplier-loop | `supplier-loop` | `scripts/gmail_grant.py` + refresh in `mail.py` built; waiting for Karim's sign-in |
 | AI suggests 2–4 options with a recommendation; a person picks | ⬜ | supplier-loop fork | | |
 | Chosen option → draft → Approve & send (team-owned address first) | ⬜ | supplier-loop fork | | Every supplier mail needs Karim's explicit yes |
 | Reply read → extracted claims with `message_span` evidence | ⬜ | supplier-loop fork | | |
