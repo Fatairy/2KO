@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList, type Evidence } from './api';
-import { Badge, EvidencePage, SourcesProvider, TableScroll, describeLocator } from './components';
+import { Badge, EvidencePage, SourceLink, SourcesProvider, TableScroll, describeLocator } from './components';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
@@ -516,9 +516,17 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
 
 /* ---------------------------------------------------------------- Sources */
 
+/** The evidence id in a link such as #/sources?evidence=<id>, which opens that source on arrival. */
+function linkedEvidence(): { id: string; claimId?: string } | null {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const id = q.get('evidence');
+  return id ? { id, claimId: q.get('claim') ?? undefined } : null;
+}
+
 export function SourcesPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
+  const linked = linkedEvidence();
   const [query, setQuery] = useState('');
-  if (!list || details.size === 0) return <Loading list={list} />;
+  if (!linked && (!list || details.size === 0)) return <Loading list={list} />;
   const q = query.trim().toLowerCase();
   const seen = new Set<string>();
   const rows = [...details.values()].flatMap((d) =>
@@ -531,8 +539,9 @@ export function SourcesPage({ list, details }: { list: CaseList | null; details:
       .map((e) => ({ d, e })),
   );
   const shown = q ? rows.filter(({ d, e }) => `${e.locator} ${e.excerpt} ${partName(d)} ${describeLocator(e).how}`.toLowerCase().includes(q)) : rows;
+  const byId = new Map(rows.map(({ e }) => [e.id, e]));
   return (
-    <>
+    <SourcesProvider evidence={byId} initialOpen={linked ? { ids: [linked.id], title: 'Source', claimId: linked.claimId } : null} key={linked ? `${linked.id}|${linked.claimId ?? ''}` : ''}>
       <PageHead title="Sources" lead="Every source behind the numbers, with the cited text marked: SAP rows, the weekly plan, the tracker and supplier emails." />
       <div className="field-block source-search">
         <label htmlFor="source-q">Search sources</label>
@@ -545,14 +554,15 @@ export function SourcesPage({ list, details }: { list: CaseList | null; details:
         {shown.map(({ d, e }) => (
           <li key={e.id} className="panel source-card">
             <EvidencePage item={e} />
-            <a className="small" href={caseHref(d.id)}>
-              {partName(d)}
-            </a>
+            <span className="source-card-links small">
+              <a href={caseHref(d.id)}>{partName(d)}</a>
+              <SourceLink ids={[e.id]} title={describeLocator(e).file} label="Open source" />
+            </span>
           </li>
         ))}
       </ul>
-      {shown.length === 0 && <p className="muted">No source matches “{query}”.</p>}
-    </>
+      {shown.length === 0 && rows.length > 0 && <p className="muted">No source matches “{query}”.</p>}
+    </SourcesProvider>
   );
 }
 

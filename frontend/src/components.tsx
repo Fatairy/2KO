@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Evidence } from './api';
+import { evidenceApi } from './evidence/api';
+import { EvidenceViewer } from './evidence/EvidenceViewer';
+import { SourceIcon, sourceKindOf, type SourceKind } from './evidence/icons';
+import { prefetchSource } from './evidence/registry';
 import { formatStampShort } from './format';
 
 /** Runs a write through the operator-token gate, keeps busy and notice state in the page. */
@@ -84,7 +88,10 @@ export function Disclosure({ title, hint, children, id }: { title: string; hint?
 // Sources: any number with evidence behind it can open this small panel without leaving the page.
 
 interface SourcesApi {
-  show: (ids: string[], title: string) => void;
+  /** claimId names the claim the person asked about, so the viewer lights its value in a row that backs several. */
+  show: (ids: string[], title: string, claimId?: string) => void;
+  /** The icon kind of a source (PDF, scan, sheet, mail in or out), from what the page or the cache knows. */
+  kindOf: (id: string) => SourceKind;
 }
 
 const SourcesContext = createContext<SourcesApi | null>(null);
@@ -158,16 +165,32 @@ interface SourcesProviderProps {
   children: ReactNode;
   /** Shown in the docked panel until the person opens another source. */
   defaultSource?: { ids: string[]; title: string } | null;
+  /** Opened on arrival, for example from a link to one source. */
+  initialOpen?: { ids: string[]; title: string; claimId?: string } | null;
 }
 
-export function SourcesProvider({ evidence, children, defaultSource = null }: SourcesProviderProps) {
-  const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(null);
+export function SourcesProvider({ evidence, children, defaultSource = null, initialOpen = null }: SourcesProviderProps) {
+  const [open, setOpen] = useState<{ ids: string[]; title: string; claimId?: string } | null>(initialOpen);
+  // The last source stays mounted (hidden) after Close, so opening it again is instant.
+  const [last, setLast] = useState(initialOpen);
+  useEffect(() => {
+    if (open) setLast(open);
+  }, [open]);
+  const kindOf = useCallback(
+    (id: string): SourceKind => {
+      const item = evidence.get(id);
+      if (item) return sourceKindOf(item.sourceType, item.origin);
+      const rec = evidenceApi.peekEvidence(id);
+      return rec ? sourceKindOf(rec.evidence.sourceType, rec.evidence.origin) : 'doc';
+    },
+    [evidence],
+  );
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const show = useCallback((ids: string[], title: string) => {
+  const show = useCallback((ids: string[], title: string, claimId?: string) => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setOpen({ ids, title });
+    setOpen({ ids, title, claimId });
   }, []);
 
   const close = useCallback(() => {
@@ -188,16 +211,17 @@ export function SourcesProvider({ evidence, children, defaultSource = null }: So
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  const shown = open ?? defaultSource;
+  const shown: { ids: string[]; title: string; claimId?: string } | null = open ?? defaultSource;
+  const panel = shown ?? last;
   return (
-    <SourcesContext.Provider value={{ show }}>
+    <SourcesContext.Provider value={{ show, kindOf }}>
       <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
         <div className="with-sources-main">{children}</div>
-        {shown && (
-          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby="source-panel-title">
+        {panel && (
+          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby="source-panel-title" hidden={!shown}>
             <div className="source-panel-head">
               <h2 id="source-panel-title" tabIndex={-1} ref={headingRef}>
-                {shown.title}
+                {panel.title}
               </h2>
               {open && (
                 <button type="button" className="btn small-btn" onClick={close}>
@@ -206,9 +230,14 @@ export function SourcesProvider({ evidence, children, defaultSource = null }: So
               )}
             </div>
             <ul className="source-list">
-              {shown.ids.map((id) => {
+              {panel.ids.map((id) => {
                 const item = evidence.get(id);
-                return <li key={id}>{item ? <EvidencePage item={item} /> : <p className="muted">Source {id} is not stored with this part.</p>}</li>;
+                // The viewer shows the file itself; evidence the backend cannot open falls back to the excerpt card.
+                return (
+                  <li key={id}>
+                    <EvidenceViewer id={id} claimId={panel.claimId} fallback={item ? <EvidencePage item={item} /> : undefined} />
+                  </li>
+                );
               })}
             </ul>
           </aside>
@@ -218,12 +247,24 @@ export function SourcesProvider({ evidence, children, defaultSource = null }: So
   );
 }
 
-/** A small text button that opens the source panel for the given evidence ids. Renders nothing when there are none. */
-export function SourceLink({ ids, title, label = 'Source' }: { ids: string[] | undefined; title: string; label?: string }) {
+/**
+ * A small button that opens the source panel for the given evidence ids, with the source's type as an icon.
+ * Hover or focus warms the source, so the click opens it at once. Renders nothing when there are none.
+ */
+export function SourceLink({ ids, title, label = 'Source', claimId }: { ids: string[] | undefined; title: string; label?: string; claimId?: string }) {
   const api = useContext(SourcesContext);
   if (!api || !ids || ids.length === 0) return null;
+  const warm = () => ids.slice(0, 3).forEach(prefetchSource);
   return (
-    <button type="button" className="link-btn" onClick={() => api.show(ids, title)} aria-label={label === 'Source' ? `Source: ${title}` : label}>
+    <button
+      type="button"
+      className="link-btn source-link"
+      onClick={() => api.show(ids, title, claimId)}
+      onMouseEnter={warm}
+      onFocus={warm}
+      aria-label={label === 'Source' ? `Source: ${title}` : label}
+    >
+      <SourceIcon kind={api.kindOf(ids[0])} size={13} label={false} />
       {label}
     </button>
   );
@@ -239,7 +280,8 @@ export function EvidenceRefs({ ids, byId }: { ids: string[]; byId: Map<string, E
         const item = byId.get(id);
         return (
           <li key={id}>
-            <button type="button" className="link-btn" onClick={() => api?.show([id], item ? item.locator : id)}>
+            <button type="button" className="link-btn source-link" onClick={() => api?.show([id], item ? item.locator : id)} onMouseEnter={() => prefetchSource(id)} onFocus={() => prefetchSource(id)}>
+              <SourceIcon kind={api ? api.kindOf(id) : 'doc'} size={13} label={false} />
               {item ? item.locator : id}
             </button>
           </li>
