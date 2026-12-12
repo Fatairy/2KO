@@ -19,6 +19,8 @@ import { ShipmentRails } from './rails';
 import { nextStepLine, Stepper } from './steps';
 import { riskSentence } from './story';
 import { boardMax, WeekBoard } from './weekboard';
+import { SupplyBar } from './timeline/SupplyBar';
+import { supplyActions, useMailState, useSupplyOf } from './timeline/SupplyWidget';
 
 interface CasePageProps {
   caseId: string;
@@ -100,7 +102,10 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
     }
   };
 
-  const evidenceById = useMemo(() => new Map((detail?.evidence ?? []).map((e) => [e.id, e])), [detail]);
+  const supply = useSupplyOf(detail?.materialId);
+  const mail = useMailState();
+  const evidenceById = useMemo(() => new Map([...(supply?.evidence ?? []), ...(detail?.evidence ?? [])].map((e) => [e.id, e])), [detail, supply]);
+  const unconfirmedDays = useMemo(() => new Set((supply?.days ?? []).filter((d) => d.state === 'unconfirmed').map((d) => d.day)), [supply]);
 
   // The docked source panel shows the evidence behind the risk until the person opens another source.
   const defaultSource = useMemo(() => {
@@ -211,7 +216,7 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
         </div>
         {forecast ? (
           <>
-            <WeekBoard forecast={forecast} max={max} label={showingLate ? lateLabel : 'With booked deliveries'} />
+            <WeekBoard forecast={forecast} max={max} label={showingLate ? lateLabel : 'With booked deliveries'} unconfirmedDays={unconfirmedDays} />
             <p className="board-note">
               {sameViews
                 ? 'No unconfirmed deliveries, so both views match.'
@@ -254,6 +259,8 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
           <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
         </section>
       )}
+
+      {supply && <SupplyBar supply={supply} actions={supplyActions([detail])} mail={mail} heading="Supply by day" />}
 
       <ShipmentRails detail={detail} />
 

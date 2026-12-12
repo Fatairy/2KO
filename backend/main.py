@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from . import chaser
+from . import chaser, import_acme, pumps
 from .evidence import EvidenceError, build_router as evidence_router, error_response
 from .db import ConfigMismatch, connect, pin_configuration, write_txn
 from .service import ApiError, Service, Settings, check_alloc_fields
@@ -261,6 +261,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"attempts": 0, "settledUsd": 0.0, "reservedUsd": 0.0, "ceilingUsd": chaser.BUDGET_USD}
         return chaser.spend_summary(svc.conn)
 
+    # ---------------------------------------------------- pumps (checkpoint D, read-only)
+
+    def pump_result(svc: Service | None, allocate: str | None) -> dict[str, Any]:
+        return _pump_result(settings, svc, allocate)
+
+    @app.get("/api/pumps")
+    def list_pumps(svc: Service | None = Depends(open_service)) -> list[dict[str, Any]]:
+        return pumps.list_view(pump_result(svc, None))
+
+    @app.get("/api/pumps/{product_id}")
+    def pump_detail(product_id: str, allocate: Optional[str] = None, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        out = pumps.detail_view(pump_result(svc, allocate), product_id)
+        if out is None:
+            raise ApiError(404, "pump_not_found", f"no pump {product_id} in the plan")
+        return out
+
+    @app.get("/api/supply")
+    def all_supply(svc: Service | None = Depends(open_service)) -> list[dict[str, Any]]:
+        result = pump_result(svc, None)
+        return [pumps.supply_view(result, m) for m in result["parts"]]
+
+    @app.get("/api/supply/{material_id}")
+    def part_supply(material_id: str, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        out = pumps.supply_view(pump_result(svc, None), material_id)
+        if out is None:
+            raise ApiError(404, "part_not_found", f"no planned part {material_id}")
+        return out
+
     # ---------------------------------------------------- writes
 
     @app.post("/api/data/refresh")
@@ -364,6 +392,39 @@ def _fixture_case(case_id: str, variant: str) -> dict[str, Any]:
     if data.get("id") != case_id:
         raise ApiError(404, "case_not_found", f"fixture {variant} holds another case")
     return data
+
+
+_pump_inputs_cache: dict[str, Any] = {}
+
+
+def _pump_result(settings: Settings, svc: Service | None, allocate: str | None) -> dict[str, Any]:
+    """Pump runway from the active snapshot (live/replay) or straight from ACME_DATA_DIR (fixture mode).
+
+    allocate: "CMP-ECP-005:FG-ECP-48,FG-ECP-12" previews serving a shared part in that order (no write-back).
+    """
+    inputs = svc._inputs() if svc is not None else None
+    if inputs is None and settings.data_dir:
+        key = f"{settings.data_dir}|{settings.plan_file}|{settings.plant}|{settings.plan_start}"
+        if key not in _pump_inputs_cache:
+            try:
+                _pump_inputs_cache[key] = import_acme.load_inputs(
+                    settings.data_dir, plan_file=settings.plan_file, plant=settings.plant,
+                    plan_start=settings.plan_start, plan_end=settings.plan_end, workweek=settings.workweek)
+            except import_acme.SourceError as exc:
+                raise ApiError(409, "no_snapshot", f"plant data could not be read: {exc}") from exc
+        inputs = _pump_inputs_cache[key]
+    if inputs is None:
+        raise ApiError(409, "no_snapshot", "no plant data yet: refresh the data first")
+    allocation: dict[str, list[str]] = {}
+    if allocate:
+        material, _, order = allocate.partition(":")
+        if not material or not order:
+            raise ApiError(422, "invalid_allocation", "allocate must look like CMP-ECP-005:FG-ECP-48,FG-ECP-12")
+        allocation[material.strip()] = [p.strip() for p in order.split(",") if p.strip()]
+    holds_key = f"holds|{settings.data_dir}|{settings.plant}"
+    if holds_key not in _pump_inputs_cache:
+        _pump_inputs_cache[holds_key] = pumps.read_holds(settings.data_dir, settings.plant)
+    return pumps.compute(inputs, holds=_pump_inputs_cache[holds_key], allocation=allocation, captured_at=inputs.get("plan_start", ""))
 
 
 _app: FastAPI | None = None

@@ -375,6 +375,8 @@ def load_inputs(
             "quantity": quantity,
             "snapshot_date": snapshot_date,
             "snapshot_at": f"{snapshot_date}T{snapshot_time}" if snapshot_time else None,
+            # Optional column; the Pumps page shows it beside usable stock.
+            "safety_stock": _quantity(row.get("safety_stock")),
             "row": locator,
         })
 
@@ -440,6 +442,7 @@ def load_inputs(
             "eta": _instant(row["eta"]),
             "status": row["status"].strip(),
             "updated_at": _instant(row["updated_at"]),
+            "note": _str(row.get("note")),  # optional; the Pumps page reads a truck slot from it
             "row": f"acme/erp/open_shipments.csv:{row['_row']}",
         })
 
@@ -501,7 +504,7 @@ def load_inputs(
         "inbound": inbound,
         "data_issues": data_issues,
         "products_master": [
-            {"product_id": _str(r["product_id"]), "plants": _str(r["plants"]) or "", "row": f"acme/master/products.csv:{r['_row']}"}
+            {"product_id": _str(r["product_id"]), "name": _str(r.get("name")), "plants": _str(r["plants"]) or "", "row": f"acme/master/products.csv:{r['_row']}"}
             for r in product_rows
         ],
     }

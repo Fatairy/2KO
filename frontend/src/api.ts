@@ -407,3 +407,159 @@ export const api = {
   submitReview: (caseId: string, body: ReviewRequest, token: string) =>
     request<ReviewResponse>('POST', `/cases/${enc(caseId)}/reviews`, body, token),
 };
+
+// ---------------------------------------------------------------- pumps and supply (checkpoint D, read-only)
+
+export type DayState = 'certain' | 'unconfirmed' | 'short';
+
+export interface PumpSummary {
+  productId: string;
+  name: string;
+  shortName: string;
+  planWeek: number;
+  perDay: number;
+  finishedStock: number;
+  canBuild: number;
+  limitingPart: string;
+  certainUnits: number;
+  planUnits: number;
+  certainThrough: string | null;
+  firstOpenDay: string | null;
+  firstOpenState: DayState | null;
+  firstOpenPart: string | null;
+  dependsOn: string[];
+}
+
+export interface PumpDay {
+  day: string;
+  plan: number;
+  buildable: number;
+  state: DayState;
+  limitingPart: string | null;
+  dependsOn: string[];
+}
+
+export interface PartNote {
+  kind: 'failed_lot' | 'ecn' | 'left_out' | string;
+  text: string;
+  materialId?: string;
+  evidenceIds: string[];
+}
+
+export interface Delivery {
+  shipmentId: string;
+  mode: string;
+  status?: string;
+  qty: number;
+  arrives: string;
+  day: string | null;
+  certain: boolean;
+  how: string;
+  poLines: string[];
+  evidenceIds: string[];
+}
+
+export interface PartDay {
+  day: string;
+  demand: number;
+  certain: number;
+  covered: number;
+  short: number;
+  state: DayState;
+}
+
+export interface PumpPart {
+  materialId: string;
+  name: string;
+  qtyPer: number;
+  usableStock: number;
+  bookStock: number;
+  safetyStock: number | null;
+  demandPerDay: number;
+  sharedWith: string[];
+  deliveries: Delivery[];
+  daysOfCover: number | null;
+  certainThrough: string | null;
+  days: PartDay[];
+  notes: PartNote[];
+  stockEvidenceIds: string[];
+}
+
+export interface AllocationOption {
+  id: string;
+  label: string;
+  order: string[];
+  certainUnits: Record<string, number>;
+  effect: string;
+  recommended: boolean;
+}
+
+export interface AllocationDecision {
+  id: string;
+  kind: 'allocation';
+  materialId: string;
+  materialName: string;
+  day: string;
+  decideBy: string;
+  pumps: string[];
+  need: Record<string, number>;
+  certainAvailable: number;
+  shortBy: number;
+  dependsOn: string[];
+  headline: string;
+  reason: string;
+  options: AllocationOption[];
+  chosen: string | null;
+  evidenceIds: string[];
+}
+
+export interface PumpDetail extends PumpSummary {
+  asOf: string;
+  finishedSafetyStock: number | null;
+  notes: PartNote[];
+  evidenceIds: string[];
+  days: PumpDay[];
+  parts: PumpPart[];
+  decisions: AllocationDecision[];
+  evidence: Evidence[];
+}
+
+export interface PartSupply {
+  materialId: string;
+  name: string;
+  usableStock: number;
+  bookStock: number;
+  demandPerDay: number;
+  usedBy: string[];
+  days: PartDay[];
+  deliveries: Delivery[];
+  notes: PartNote[];
+  stockEvidenceIds: string[];
+  decisions: AllocationDecision[];
+  evidence: Evidence[];
+}
+
+/** Supplier loop mail state (GET /api/loop/mail-state, branch cp-e-loop-mcp). Absent until that branch merges. */
+export interface MailInfo {
+  caseId: string;
+  state: 'draft' | 'waiting' | 'reminder_due' | 'replied' | string;
+  lastSentAt: string | null;
+  lastReplyAt: string | null;
+  lastReplyMessageId: string | null;
+  reminderDueAt: string | null;
+  pendingUpdateId: string | null;
+}
+
+export interface MailState {
+  poLines: Record<string, MailInfo>;
+  shipments: Record<string, MailInfo>;
+}
+
+export const pumpsApi = {
+  mailState: () => request<MailState>('GET', '/loop/mail-state'),
+  list: () => request<PumpSummary[]>('GET', '/pumps'),
+  get: (productId: string, allocate?: string) =>
+    request<PumpDetail>('GET', `/pumps/${enc(productId)}${allocate ? `?allocate=${enc(allocate)}` : ''}`),
+  supply: () => request<PartSupply[]>('GET', '/supply'),
+  supplyOf: (materialId: string) => request<PartSupply>('GET', `/supply/${enc(materialId)}`),
+};

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
+import { PumpsPage } from './PumpsPage';
 import { TokenProvider } from './operatorToken';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, ShipmentsPage, SourcesPage, useDetails, useRole } from './pages';
 
-type Page = 'home' | 'parts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
+type Page = 'home' | 'parts' | 'pumps' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
 type Route = { page: Page; caseId: string | null };
 
-const PAGES: Page[] = ['home', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
+const PAGES: Page[] = ['home', 'parts', 'pumps', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
 
 /** Hash routing keeps the open page across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
@@ -35,6 +36,7 @@ export function App() {
 const TITLES: Record<Page, string> = {
   home: 'Home',
   parts: 'Parts',
+  pumps: 'Pumps',
   shipments: 'Shipments',
   emails: 'Emails',
   replies: 'Replies',
@@ -45,7 +47,7 @@ const TITLES: Record<Page, string> = {
 
 const NAV: { label: string; items: Page[] }[] = [
   { label: '', items: ['home'] },
-  { label: 'Work', items: ['parts', 'shipments', 'emails', 'replies'] },
+  { label: 'Work', items: ['parts', 'pumps', 'shipments', 'emails', 'replies'] },
   { label: 'Records', items: ['sources', 'history'] },
 ];
 
@@ -56,6 +58,8 @@ function NavIcon({ page }: { page: Page }) {
       return <svg {...common}><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5Z" /></svg>;
     case 'parts':
       return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
+    case 'pumps':
+      return <svg {...common}><circle cx="8" cy="8" r="5.8" /><circle cx="8" cy="8" r="1.4" /><path d="M8 6.6V2.2M9.2 8.7l3.8 2.2M6.8 8.7 3 10.9" /></svg>;
     case 'shipments':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
     case 'emails':
@@ -140,6 +144,9 @@ function Shell() {
   switch (route.page) {
     case 'parts':
       body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} details={details} />;
+      break;
+    case 'pumps':
+      body = <PumpsPage list={list} />;
       break;
     case 'shipments':
       body = <ShipmentsPage list={list} details={details} />;

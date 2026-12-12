@@ -4,6 +4,8 @@ import { Badge, EvidencePage, SourceLink, SourcesProvider, TableScroll, describe
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
+import { PumpsHomeCard } from './PumpsPage';
+import { ShipmentsSupply } from './timeline/SupplyWidget';
 
 // The cross-part pages in the sidebar, the fixed home per role, and the role setting.
 
@@ -313,6 +315,7 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
         <div className="home-wide">
           <PartsAtRisk list={list} details={details} />
         </div>
+        <PumpsHomeCard />
         <Disputes details={details} />
         <NextArrivals list={list} />
         <RepliesWaiting details={details} />
@@ -374,6 +377,7 @@ export function ShipmentsPage({ list, details }: { list: CaseList | null; detail
   return (
     <>
       <PageHead title="Shipments" lead="Every delivery on order, step by step, with the step where sources disagree marked." />
+      <ShipmentsSupply details={details} />
       <SourcesProvider evidence={evidence}>
         {withShipments.length === 0 && <p className="muted">No delivery is on order this week.</p>}
         {withShipments.map((d) => (
