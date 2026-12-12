@@ -83,6 +83,7 @@ Folder: `frontend/`.
 | Sources readability | ✅ | parts-ui | `ui/parts-view` | Evidence list, match highlighting, filters, expandable locations and shared part links. Build and desktop/mobile browser checks passed. |
 | Action workflow refinement | ✅ | parts-ui | `ui/parts-view` | Six steps, progress, preserved edits, evidence, impact graph and decision summary. Build, 145 tests, split/correction/rejection replays and conflict browser checks passed. |
 | Responsive app fit | ✅ | parts-ui | `ui/parts-view` | Adaptive sidebar, compact six-step navigation and laptop layout. Build and 10 views at 13 sizes (320–2560px) passed. |
+| Floating app navigation | 🔧 | parts-ui | `ui/parts-view` | Replace sidebar with navy top navigation and mobile dock. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
