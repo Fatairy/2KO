@@ -87,7 +87,22 @@ def voice(text: str, who: str = NARRATOR) -> Path:
                                             response_format="wav")
         path.write_bytes(resp.content)
         print("voiced:", text[:50])
-    return path
+    return trimmed(path) if who == NARRATOR else path
+
+
+def trimmed(path: Path) -> Path:
+    """Shorten pauses like the old promo did (its generate_vo.trim_silence), so new lines match its pace."""
+    out = path.with_name(path.stem + "-trim.wav")
+    if not out.exists():
+        import sys
+        import numpy as np
+        sys.path.insert(0, str(OLD_VO))
+        from generate_vo import read_wav_bytes, trim_silence, write_wav
+        wav48 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le",
+                                "-f", "wav", "-"], capture_output=True, check=True).stdout
+        x, _ = read_wav_bytes(wav48)
+        write_wav(out, trim_silence(np.asarray(x)))
+    return out
 
 
 def src(name):
