@@ -6,12 +6,12 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#050b16
 #bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 80% at 50% 45%,#10284c 0%,#0a1a33 50%,#050b16 100%)}
 #dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(150,190,240,.10) 1.2px,transparent 1.8px);background-size:64px 64px;background-position:32px 32px}
 .cell{position:absolute;width:960px;height:540px}
-.card{position:absolute;left:90px;top:22px;width:780px;height:439px;border-radius:18px;overflow:hidden;
+.card{position:absolute;left:120px;top:16px;width:720px;height:405px;border-radius:18px;overflow:hidden;
   box-shadow:0 24px 70px rgba(0,0,0,.55);border:1px solid rgba(160,200,255,.18);will-change:transform,opacity}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
-.cap{position:absolute;left:90px;top:470px;width:780px;text-align:center}
+.cap{position:absolute;z-index:5;left:60px;top:428px;width:840px;text-align:center}
 .big{color:#f2f7ff;font-size:32px;font-weight:600;line-height:1.1}
-.small{color:#8fb0d4;font-size:21px;margin-top:4px}
+.small{display:inline-block;margin-top:9px;padding:7px 20px;border-radius:999px;background:#f4b860;color:#1d1405;font-size:27px;font-weight:700;line-height:1.15;box-shadow:0 8px 24px rgba(0,0,0,.45);transform-origin:50% 40%}
 #dim{position:absolute;inset:0;background:#050b16;opacity:0}
 #prn{position:absolute;left:0;right:0;top:0;height:1080px;display:flex;align-items:center;justify-content:center}
 #word{color:#f2f7ff;font-size:190px;font-weight:800;letter-spacing:.03em;white-space:nowrap;transform-origin:50% 100%}
@@ -25,12 +25,12 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#050b16
 <script>
 // Timeline (seconds). Voice clips t1..t4 start 0.2 s after their card.
 const SCENES = [
-  {img:'ref-b.png',      big:"It's embarrassing.",          small:'You and your friends do it. Nobody admits how much.', t:0.5,  x:0,   y:0,   rot:-2.0, sub:1.6},
-  {img:'scene-2-v3.png', big:"It's exhausting.",            small:'Hours a day.',                                    t:6.4,  x:960, y:0,   rot:1.5,  sub:1.4},
-  {img:'scene-3-v2.png', big:"It's lonely.",                small:'Just you and a screen at 2 a.m.',                 t:10.5, x:0,   y:540, rot:1.5,  sub:1.3},
-  {img:'scene-4.png',    big:"It's making you antisocial.", small:'You cancel plans.',                               t:15.5, x:960, y:540, rot:-2.0, sub:2.4},
+  {img:'ref-b.png',      big:"It's embarrassing.",          small:'You and your friends do it. Nobody admits how much.', t:0.5,  x:0,   y:0,   rot:-2.0, sub:0.9},
+  {img:'scene-2-v3.png', big:"It's exhausting.",            small:'Hours a day.',                                    t:3.2,  x:960, y:0,   rot:1.5,  sub:0.9},
+  {img:'scene-3-v2.png', big:"It's lonely.",                small:'Just you and a screen at 2 a.m.',                 t:5.77, x:0,   y:540, rot:1.5,  sub:0.9},
+  {img:'scene-4.png',    big:"It's making you antisocial.", small:'You cancel plans.',                               t:8.25, x:960, y:540, rot:-2.0, sub:1.2},
 ];
-const DROP = 20.4, FALL = 0.45, HOP = 0.5, LAND1 = DROP + FALL, LAND2 = LAND1 + HOP, DUR = 24.0;
+const DROP = 11.86, FALL = 0.45, HOP = 0.5, LAND1 = DROP + FALL, LAND2 = LAND1 + HOP, DUR = 17.5;
 window.__meta = {dur: DUR, fps: 30};
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -70,7 +70,9 @@ function draw(t) {
     e.card.style.transform = `translate(${dx}px,${dy}px) scale(${sc}) rotate(${s.rot * (0.4 + 0.6 * p)}deg)`;
     e.card.style.opacity = op;
     e.big.style.opacity = clamp((t - s.t - 0.2) / 0.3) * (1 - g);
-    e.small.style.opacity = clamp((t - s.t - s.sub) / 0.4) * (1 - g);
+    const q = clamp((t - s.t - s.sub) / 0.35);
+    e.small.style.opacity = clamp(q * 4) * (1 - g);
+    e.small.style.transform = `scale(${0.3 + 0.7 * backOut(q)}) rotate(${(i % 2 ? 2.5 : -2.5) * (1.6 - 0.6 * q)}deg)`;
     e.big.parentElement.style.transform = `translate(${dx}px,${dy}px)`;
   });
   document.getElementById('dim').style.opacity = 0.55 * clamp((t - DROP + 0.3) / 0.4);
