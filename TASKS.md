@@ -72,6 +72,7 @@ Folder: `frontend/`.
 | Raj: shipment timeline | ✅ | shipments-ui | `ui/shipments-view` | Searchable shipment list, responsive milestones and side-by-side disputes using the case API. Build, browser fixture checks, and 145 tests passed. |
 | Simplify Parts and open next actions in a pop-up | ✅ | parts-ui | `ui/parts-view` | Urgency groups, forecast-first layout and action dialog. Build, 145 tests, keyboard checks and synthetic supplier and shipment reviews passed. |
 | Compact Parts sidebar | ✅ | parts-ui | `ui/parts-view` | Shorter groups and rows, clear refresh controls. Build, 145 tests, keyboard and mobile checks, and synthetic reload passed. |
+| Trim repetitive copy in Parts | 🔧 | parts-ui | `ui/parts-view` | Remove copy repeated by the forecast, evidence and action controls. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
