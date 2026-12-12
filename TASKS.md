@@ -114,11 +114,11 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Port supplier loop onto MCP mail adapter | ⬜ | | | `supplier-loop` conflicts with `main` |
+| Port supplier loop onto MCP mail adapter | 🔧 | supplier-loop (E) | `cp-e-loop-mcp` | `supplier-loop` conflicts with `main` |
 | `documents` + `claims` tables; load extractor claims into SQLite | 🔧 | cp-a | claude/cp-a-claims-evidence-5ba8ee | checkpoint A |
 | Evidence endpoint: page/scan box + email sentence | 🔧 | cp-a | claude/cp-a-claims-evidence-5ba8ee | checkpoint A; contract in design v1.6 |
-| Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | | | |
-| Pump throughput per day + shared-part allocation + usable stock | ⬜ | | | |
+| Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | cp-c-conflicts (C) | `cp-c-conflicts` | |
+| Pump throughput per day + shared-part allocation + usable stock | 🔧 | cp-d-pumps (D) | `cp-d-pumps-timeline` | |
 | Rule check: rev C confirmation (ECN-118); Pune release + failed lot | ⬜ | | | |
 | Replay 11 → 12 Dec + "since last sync" feed | ⬜ | | | |
 | Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ | | | Base: Karim E's UI |
