@@ -92,8 +92,11 @@ class McpToolCaller:
         return asyncio.run(self._call(name, arguments))
 
     async def _call(self, name: str, arguments: dict[str, Any]) -> tuple[bool, str]:
-        from mcp import ClientSession
-        from mcp.client.streamable_http import streamable_http_client
+        try:
+            from mcp import ClientSession
+            from mcp.client.streamable_http import streamable_http_client
+        except ImportError as exc:  # before any request: a refusal, never an unknown send
+            raise McpUnavailable("the mcp package is not installed: run pip install -r requirements.txt") from exc
 
         stage = "connect"
         outcome: tuple[bool, str] | None = None

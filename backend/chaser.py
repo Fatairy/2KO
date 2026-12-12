@@ -27,9 +27,9 @@ def template_draft(packet: dict[str, Any]) -> str:
     friday_text = friday.strftime("%-d %B")
     qty = f"{packet['quantity']:,}"
     return (
-        f"Hi {packet['contactFirstName']}, can you confirm how many of the {qty} cartons on PO "
+        f"Hi {packet['contactFirstName']}, can you confirm how many of the {qty} units of {packet['materialName']} on PO "
         f"{packet['poNumber']}, line {packet['poLine']}, are allocated or dispatched on shipment "
-        f"{packet['shipmentReference']}, and the expected date and time at the Hamburg plant dock? "
+        f"{packet['shipmentReference']}, and the expected date and time at the {packet['plant']} plant dock? "
         f"If the full quantity will arrive after the start of Friday's production on {friday_text}, "
         f"what partial quantity could reach the plant sooner?"
     )
@@ -115,6 +115,8 @@ DRAFT_SCHEMA = {
 REPLY_SCHEMA = {
     "type": "object",
     "properties": {
+        "poLineId": {"type": ["string", "null"]},
+        "shipmentId": {"type": ["string", "null"]},
         "milestone": {"type": "string", "enum": ["dock_eta", "port_eta", "dispatch", "unknown"]},
         "commitment": {"type": "string", "enum": ["confirmed", "estimated", "unknown"]},
         "allocations": {
@@ -132,7 +134,7 @@ REPLY_SCHEMA = {
         },
         "quote": {"type": ["string", "null"]},
     },
-    "required": ["milestone", "commitment", "allocations", "quote"],
+    "required": ["poLineId", "shipmentId", "milestone", "commitment", "allocations", "quote"],
     "additionalProperties": False,
 }
 
@@ -143,7 +145,9 @@ DRAFT_INSTRUCTIONS = (
 )
 
 REPLY_INSTRUCTIONS = (
-    "Extract facts that the supplier reply states. Set milestone to dock_eta only when the reply says the "
+    "Extract facts that the supplier reply states. Set poLineId to the PO line the reply names, written as "
+    "po_number/po_line, and shipmentId to the shipment or booking reference it names; use null for either when the "
+    "reply does not name it. Set milestone to dock_eta only when the reply says the "
     "goods will be delivered to the plant dock. Production completion, collection or dispatch are not "
     "dock_eta; use unknown when unclear. Set commitment to confirmed only when the reply firmly commits. "
     "Write each date as YYYY-MM-DD, using the planYear from the input when the reply omits the year. "

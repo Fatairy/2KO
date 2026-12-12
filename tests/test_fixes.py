@@ -18,7 +18,7 @@ from backend.service import ApiError, Service
 from tests import synthetic_acme as synth
 from tests.conftest import CARTON_ALLOC, CARTON_ID, ROTOR_ID, installment_decision, load_inputs
 from tests.test_api import AUTH, approved, make_settings, new_draft, split_rows
-from tests.test_radar import compute, rewrite_csv
+from tests.test_radar import compute, insert_unrelated_po_row_at_top, rewrite_csv
 
 
 def _client(tmp_path, data_dir, mode="replay", db="fix.sqlite", **overrides):
@@ -400,3 +400,93 @@ def test_a_reviewed_split_moves_the_next_dock_eta(data_dir):
         {"date": "2026-12-21", "time": None, "quantity": 14000},
     ])
     assert compute(data_dir, [decision])["cases"][CARTON_ID]["nextDockEta"] == "2026-12-18T05:30:00"
+
+
+# ---------------------------------------------------------------- 11. approval re-checks the case and the allocation
+
+
+class _RecordingGmail:
+    mailbox = "team@example.invalid"
+
+    def __init__(self):
+        self.sent: list[str] = []
+
+    def send(self, *, to, subject, body):
+        self.sent.append(to)
+        return mail.SendResult(message_id="m-1", thread_id="t-1")
+
+
+@pytest.fixture
+def recording_gmail(monkeypatch):
+    fake = _RecordingGmail()
+    monkeypatch.setattr(mail, "gmail", lambda: fake)
+    monkeypatch.setattr(mail, "configured_mailbox", lambda: fake.mailbox)
+    return fake
+
+
+def test_approval_on_a_retired_case_refuses_before_any_send(tmp_path, data_dir, recording_gmail):
+    client, _ = _client(tmp_path, data_dir, mode="live", db="retired-send.sqlite")
+    draft = new_draft(client)
+    rewrite_csv(data_dir / "acme/master/bom.csv", lambda header, body: [r for r in body if r[1] != synth.CARTON])
+    assert client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()["lastRefresh"]["result"] == "updated"
+    r = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "case_retired"
+    assert recording_gmail.sent == []
+    case = client.get(f"/api/cases/{CARTON_ID}").json()
+    assert case["recordedSends"] == [] and case["drafts"][0]["state"] == "draft"
+
+
+def test_a_vanished_allocation_refuses_approval_and_new_drafts_with_409(tmp_path, data_dir, recording_gmail):
+    client, _ = _client(tmp_path, data_dir, mode="live", db="vanished-send.sqlite")
+    draft = new_draft(client)
+    rewrite_csv(data_dir / "acme/erp/open_shipments.csv", lambda header, body: [r for r in body if r[0] != "SHP-S-287"])
+    assert client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()["lastRefresh"]["result"] == "updated"
+    r = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "allocation_missing"
+    assert recording_gmail.sent == []
+    case = client.get(f"/api/cases/{CARTON_ID}").json()
+    assert case["recordedSends"] == [] and case["drafts"][0]["state"] == "draft"
+    again = client.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert again.status_code == 409 and again.json()["code"] == "allocation_missing"
+
+
+# ---------------------------------------------------------------- 12. row position does not revise a case (A7)
+
+
+def test_an_unrelated_po_row_at_the_top_changes_no_case_and_keeps_a_pending_preview(tmp_path, data_dir, recording_gmail):
+    client, _ = _client(tmp_path, data_dir, mode="live", db="row-shift.sqlite")
+    draft = new_draft(client)
+    sent = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()["send"]
+    assert sent["status"] == "sent"
+    body = "Hello. For delivery to the Hamburg plant dock we can confirm 6,000 cartons for Friday 18 December before 06:00."
+    proposal = client.post(f"/api/cases/{CARTON_ID}/replies", json={
+        "sendId": sent["id"], "sender": sent["recipient"], "receivedAt": "2026-12-12T11:30:00", "body": body,
+        "pastedMessageReference": None}, headers=AUTH).json()
+    allocations = [{"date": "2026-12-18", "time": "05:59", "quantity": 6000}, {"date": "2026-12-21", "time": None, "quantity": 14000}]
+    case = client.get(f"/api/cases/{CARTON_ID}").json()
+    preview = client.post(f"/api/cases/{CARTON_ID}/reviews/preview", json={
+        "expectedRevision": case["revision"], "proposalId": proposal["id"], "allocations": allocations, "evidenceIds": [],
+        "manualCorrection": {"allocationId": CARTON_ALLOC, "sendId": sent["id"], "sender": sent["recipient"], "senderAttested": True,
+                             "sourceEvidenceId": None, "sourceQuote": "we can confirm 6,000 cartons for Friday 18 December before 06:00",
+                             "milestone": "dock_eta", "commitment": "confirmed", "associationReason": "planner confirms the slot"}},
+        headers=AUTH)
+    assert preview.status_code == 200, preview.text
+    insert_unrelated_po_row_at_top(data_dir)
+    refreshed = client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()
+    assert refreshed["lastRefresh"]["result"] == "updated" and refreshed["changedCaseIds"] == []
+    accepted = client.post(f"/api/cases/{CARTON_ID}/reviews", json={
+        "expectedRevision": case["revision"], "reason": "split confirmed", "targetType": "proposal", "decision": "accept",
+        "targetId": proposal["id"], "previewId": preview.json()["previewId"], "allocations": allocations}, headers=AUTH)
+    assert accepted.status_code == 200, accepted.text
+
+
+def test_a_later_update_to_one_shipment_revises_only_cases_whose_forecast_changed(tmp_path, data_dir):
+    """The plant clock (asOf) moves for every case; a case whose forecast is unchanged keeps its revision."""
+    client, _ = _client(tmp_path, data_dir, mode="live", db="asof-clock.sqlite")
+    rewrite_csv(data_dir / "acme/erp/open_shipments.csv", lambda h, b: [
+        [*r[:h.index("updated_at")], "2026-12-12T09:00:00+01:00", *r[h.index("updated_at") + 1:]] if r[0] == "SHP-S-234" else r
+        for r in b])
+    r = client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).json()
+    assert r["lastRefresh"]["result"] == "updated"
+    assert r["changedCaseIds"] == []
+    assert client.get(f"/api/cases/{CARTON_ID}").json()["revision"] == 1

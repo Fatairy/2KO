@@ -15,7 +15,7 @@ reasoning, dollars, the file it was about, and the running total against the bud
 Config (env):
   TWOKO_COST_LOG     log path (default ~/.2ko/openai_costs.jsonl, one log shared by every worktree)
   TWOKO_BUDGET_USD   budget (default 50)
-  TWOKO_HARD_STOP    if "1", refuse calls once the logged total reaches the budget
+  TWOKO_HARD_STOP    on by default: refuse calls once the logged total reaches the budget; set "0" to allow
 
 Prices live in ONE place: openai_prices.json next to this file. Verify them against
 https://openai.com/api/pricing before trusting the dollars; unknown models log cost=null.
@@ -87,7 +87,7 @@ def log_usage(model, usage, file=None, task=None, seconds=None, batch=False, ext
 
 def tracked(create, *, file=None, task=None, batch=False, extra=None, **kwargs):
     """Call an OpenAI create function (responses.create / chat.completions.create) and log it."""
-    if os.environ.get("TWOKO_HARD_STOP") == "1" and total_spent() >= BUDGET:
+    if os.environ.get("TWOKO_HARD_STOP", "1") != "0" and total_spent() >= BUDGET:
         raise RuntimeError(f"OpenAI budget ${BUDGET} reached; see {LOG}")
     t = time.time()
     r = create(**kwargs)

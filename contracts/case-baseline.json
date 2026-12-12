@@ -27,9 +27,9 @@
         "creditedDate": "2026-12-14",
         "dockEta": "2026-12-12",
         "evidenceIds": [
-          "ev-f82a1ad23c13",
-          "ev-805737dedde8",
-          "ev-6a9529fd2f33"
+          "ev-99501fe606fe",
+          "ev-e557dbe0796e",
+          "ev-dad6819f9603"
         ],
         "id": "9000000001/1@SHP-S-287#booked",
         "poLineId": "9000000001/1",
@@ -105,15 +105,15 @@
     ],
     "deficitUnits": 0,
     "demandEvidenceIds": [
-      "ev-bf35ad35d6d6",
-      "ev-0b3948ffb877"
+      "ev-2382fe632ff4",
+      "ev-33ef7c6edd8d"
     ],
     "firstShortDay": null,
     "label": "Working projection: booked deliveries and reviewed decisions",
     "revision": 1,
     "stockBasis": "book stock; release unknown (no qualification evidence supplied)",
     "stockEvidenceIds": [
-      "ev-ced9fa1f4503"
+      "ev-c15c06b38dcc"
     ]
   },
   "priorWorking": null,
@@ -184,24 +184,24 @@
     ],
     "deficitUnits": 5600,
     "demandEvidenceIds": [
-      "ev-bf35ad35d6d6",
-      "ev-0b3948ffb877"
+      "ev-2382fe632ff4",
+      "ev-33ef7c6edd8d"
     ],
     "firstShortDay": "2026-12-18",
     "label": "Delay scenario: unreviewed booked supply withheld",
     "revision": 1,
     "stockBasis": "book stock; release unknown (no qualification evidence supplied)",
     "stockEvidenceIds": [
-      "ev-ced9fa1f4503"
+      "ev-c15c06b38dcc"
     ]
   },
   "milestones": [
     {
       "date": "2026-12-12",
       "evidenceIds": [
-        "ev-f82a1ad23c13",
-        "ev-805737dedde8",
-        "ev-6a9529fd2f33"
+        "ev-99501fe606fe",
+        "ev-e557dbe0796e",
+        "ev-dad6819f9603"
       ],
       "id": "9000000001/1@SHP-S-287#dock_eta",
       "observedAt": null,
@@ -217,7 +217,7 @@
     {
       "date": "2026-12-12",
       "evidenceIds": [
-        "ev-f82a1ad23c13"
+        "ev-99501fe606fe"
       ],
       "id": "9000000001/1@SHP-S-287#promised",
       "observedAt": null,
@@ -233,9 +233,9 @@
     {
       "date": "2026-12-20",
       "evidenceIds": [
-        "ev-3536a1719b1e",
-        "ev-d3514b78a1d0",
-        "ev-184ff7f47265"
+        "ev-c7f5f26017e4",
+        "ev-f202da8daba3",
+        "ev-34172de51b2a"
       ],
       "id": "9000000003/1@SHP-S-308#dock_eta",
       "observedAt": null,
@@ -251,7 +251,7 @@
     {
       "date": "2026-12-21",
       "evidenceIds": [
-        "ev-3536a1719b1e"
+        "ev-c7f5f26017e4"
       ],
       "id": "9000000003/1@SHP-S-308#promised",
       "observedAt": null,
@@ -268,9 +268,9 @@
   "allocations": [
     {
       "evidenceIds": [
-        "ev-f82a1ad23c13",
-        "ev-805737dedde8",
-        "ev-6a9529fd2f33"
+        "ev-99501fe606fe",
+        "ev-e557dbe0796e",
+        "ev-dad6819f9603"
       ],
       "id": "9000000001/1@SHP-S-287",
       "installments": [
@@ -278,9 +278,9 @@
           "creditedDate": "2026-12-14",
           "dockEta": "2026-12-12",
           "evidenceIds": [
-            "ev-f82a1ad23c13",
-            "ev-805737dedde8",
-            "ev-6a9529fd2f33"
+            "ev-99501fe606fe",
+            "ev-e557dbe0796e",
+            "ev-dad6819f9603"
           ],
           "id": "9000000001/1@SHP-S-287#booked",
           "quantity": 20000,
@@ -299,9 +299,9 @@
     },
     {
       "evidenceIds": [
-        "ev-3536a1719b1e",
-        "ev-d3514b78a1d0",
-        "ev-184ff7f47265"
+        "ev-c7f5f26017e4",
+        "ev-f202da8daba3",
+        "ev-34172de51b2a"
       ],
       "id": "9000000003/1@SHP-S-308",
       "installments": [],
@@ -318,47 +318,7 @@
   "conflicts": [],
   "evidence": [
     {
-      "id": "ev-0b3948ffb877",
-      "sourceType": "bom",
-      "locator": "acme/master/bom.csv:2",
-      "excerpt": "FG-SYN-1 uses CMP-SYN-009 x1 valid 2024-01-01 to 9999-12-31",
-      "observedAt": null,
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-184ff7f47265",
-      "sourceType": "goods_receipt",
-      "locator": "acme/erp/goods_receipts.csv:2",
-      "excerpt": "receipts already posted against 9000000003/1: 68687",
-      "observedAt": null,
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-3536a1719b1e",
-      "sourceType": "purchase_order",
-      "locator": "acme/erp/purchase_orders_2025H2-2026.csv:4",
-      "excerpt": "PO 9000000003 line 1: CMP-SYN-009 x70000, status open, promised 2026-12-21",
-      "observedAt": null,
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-6a9529fd2f33",
-      "sourceType": "inbound",
-      "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!2",
-      "excerpt": "Inbound PO S7K: CMP-SYN-009 x20000, booked",
-      "observedAt": null,
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-805737dedde8",
-      "sourceType": "shipment",
-      "locator": "acme/erp/open_shipments.csv:2",
-      "excerpt": "SHP-S-287 PO S7K to PLT-SYN (PLT-SYN), eta 2026-12-12, status booked",
-      "observedAt": "2026-12-11T16:00:00",
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-bf35ad35d6d6",
+      "id": "ev-2382fe632ff4",
       "sourceType": "plan",
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Plan!4",
       "excerpt": "FG-SYN-1: 7320 pumps per day",
@@ -366,7 +326,31 @@
       "origin": "local_snapshot"
     },
     {
-      "id": "ev-ced9fa1f4503",
+      "id": "ev-33ef7c6edd8d",
+      "sourceType": "bom",
+      "locator": "acme/master/bom.csv:2",
+      "excerpt": "FG-SYN-1 uses CMP-SYN-009 x1 valid 2024-01-01 to 9999-12-31",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-34172de51b2a",
+      "sourceType": "goods_receipt",
+      "locator": "acme/erp/goods_receipts.csv:2",
+      "excerpt": "receipts already posted against 9000000003/1: 68687",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-99501fe606fe",
+      "sourceType": "purchase_order",
+      "locator": "acme/erp/purchase_orders_2025H2-2026.csv:2",
+      "excerpt": "PO 9000000001 line 1: CMP-SYN-009 x20000, status open, promised 2026-12-12",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-c15c06b38dcc",
       "sourceType": "stock",
       "locator": "acme/erp/stock_snapshot.csv:2",
       "excerpt": "CMP-SYN-009 batch BATCH-C: 31000 on 2026-12-11",
@@ -374,19 +358,35 @@
       "origin": "local_snapshot"
     },
     {
-      "id": "ev-d3514b78a1d0",
+      "id": "ev-c7f5f26017e4",
+      "sourceType": "purchase_order",
+      "locator": "acme/erp/purchase_orders_2025H2-2026.csv:4",
+      "excerpt": "PO 9000000003 line 1: CMP-SYN-009 x70000, status open, promised 2026-12-21",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-dad6819f9603",
+      "sourceType": "inbound",
+      "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!2",
+      "excerpt": "Inbound PO S7K: CMP-SYN-009 x20000, booked",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-e557dbe0796e",
+      "sourceType": "shipment",
+      "locator": "acme/erp/open_shipments.csv:2",
+      "excerpt": "SHP-S-287 PO S7K to PLT-SYN (PLT-SYN), eta 2026-12-12, status booked",
+      "observedAt": "2026-12-11T16:00:00",
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-f202da8daba3",
       "sourceType": "shipment",
       "locator": "acme/erp/open_shipments.csv:4",
       "excerpt": "SHP-S-308 PO S1896 to PLT-SYN (PLT-SYN), eta 2026-12-20, status booked",
       "observedAt": "2026-12-11T03:00:00",
-      "origin": "local_snapshot"
-    },
-    {
-      "id": "ev-f82a1ad23c13",
-      "sourceType": "purchase_order",
-      "locator": "acme/erp/purchase_orders_2025H2-2026.csv:2",
-      "excerpt": "PO 9000000001 line 1: CMP-SYN-009 x20000, status open, promised 2026-12-12",
-      "observedAt": null,
       "origin": "local_snapshot"
     }
   ],
@@ -397,8 +397,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T07:27:35+01:00",
-    "lastSuccessfulAt": "2026-12-12T07:27:35+01:00",
+    "attemptedAt": "2026-12-12T15:47:06+01:00",
+    "lastSuccessfulAt": "2026-12-12T15:47:06+01:00",
     "errorCode": null
   },
   "snapshotId": 1,

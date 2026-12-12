@@ -1,6 +1,6 @@
 """Acceptance checks for an extraction bundle.
 
-    python -I backend/core/extraction/cli.py check [Karim/data/derived/claims_extraction.json]
+    python -I backend/core/extraction/cli.py check [.local/derived/claims_extraction.json]
 
 1. Schema: the bundle validates against contracts/core/schema.json, with no dangling evidence ids.
 2. Fixtures: every claim in contracts/core/fixtures/located-examples.json whose file was extracted is
@@ -73,4 +73,4 @@ def run(path):
 
 if __name__ == "__main__":
     from . import extract as X
-    sys.exit(run(sys.argv[1] if len(sys.argv) > 1 else X.data_dir().parents[1] / "derived/claims_extraction.json"))
+    sys.exit(run(sys.argv[1] if len(sys.argv) > 1 else X.default_out()))

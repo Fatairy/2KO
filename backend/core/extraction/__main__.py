@@ -5,7 +5,7 @@
     python -I backend/core/extraction/cli.py suppliers/SUP-0010_.../OA26312573_4500318980.pdf
     python -I backend/core/extraction/cli.py --all --cached-only        # no API calls: only files already read
 
-Writes Karim/data/derived/claims_extraction.json by default (git-ignored: it holds Acme values), then
+Writes .local/derived/claims_extraction.json under the repo root by default (git-ignored: it holds Acme values), then
 checks it with backend/core/extraction/check.py.
 """
 import argparse, concurrent.futures as cf, json, pathlib, sys, time
@@ -67,7 +67,7 @@ def main():
                 seen.add(c["id"]); claims.append(c)
             if not cost.get("cached"):
                 spent += cost.get("usd") or 0; fresh += 1
-    out = pathlib.Path(a.out) if a.out else root.parents[1] / "derived/claims_extraction.json"
+    out = pathlib.Path(a.out) if a.out else X.default_out()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(dict(evidence=list(evidence.values()), claims=claims), indent=1, ensure_ascii=False))
     v = {k: sum(c["verification"] == k for c in claims) for k in ("verified", "unverified", "superseded")}

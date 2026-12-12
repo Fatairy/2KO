@@ -8,6 +8,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))  # repo roo
 sys.path.pop(1) if len(sys.path) > 1 and sys.path[1] == str(pathlib.Path(__file__).resolve().parent) else None
 if len(sys.argv) > 1 and sys.argv[1] == "check":
     from backend.core.extraction import check, extract
-    sys.exit(check.run(sys.argv[2] if len(sys.argv) > 2 else extract.data_dir().parents[1] / "derived/claims_extraction.json"))
+    sys.exit(check.run(sys.argv[2] if len(sys.argv) > 2 else extract.default_out()))
 from backend.core.extraction.__main__ import main
 main()

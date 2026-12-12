@@ -433,3 +433,251 @@ def test_cases_carry_the_component_description_as_their_name(data_dir):
     out = compute(data_dir)
     assert out["cases"][CARTON_ID]["materialName"] == "Shipping carton"
     assert out["cases"][ROTOR_ID]["materialName"] == "Rotor assembly"
+
+
+# ---------------------------------------------------------------- reviewed splits and receipts (A3, A4)
+
+SPLIT = [{"date": "2026-12-18", "time": "05:30", "quantity": 6000}, {"date": "2026-12-21", "time": None, "quantity": 14000}]
+
+
+def link_receipt(data_dir: Path, gr_number: str, installment_id: str) -> None:
+    (data_dir / "acme/erp/receipt_installment_links.json").write_text(
+        '[{"receiptId": "' + gr_number + '", "installmentId": "' + installment_id + '", "evidenceId": "ev-link"}]',
+        encoding="utf-8")
+
+
+def test_a_linked_receipt_retires_its_installment_and_the_rest_counts_once(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    link_receipt(data_dir, "GR-3", f"{CARTON_ALLOC}#review-1-1")
+    carton = compute(data_dir, [installment_decision(CARTON_ALLOC, SPLIT)])["cases"][CARTON_ID]
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "credited" and alloc["unconfirmedUnits"] == 0
+    assert [(i["id"], i["quantity"]) for i in alloc["installments"]] == [(f"{CARTON_ALLOC}#review-1-2", 14000)]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (37000, 6000)  # the receipt only; the 6,000 installment is retired
+
+
+def test_a_stock_refresh_that_includes_a_linked_receipt_does_not_count_it_twice(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    link_receipt(data_dir, "GR-3", f"{CARTON_ALLOC}#review-1-1")
+    write_stock(data_dir, "2026-12-13", 37000)  # the cut now includes the 6,000
+    carton = compute(data_dir, [installment_decision(CARTON_ALLOC, SPLIT)])["cases"][CARTON_ID]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (37000, 0)
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "credited"
+    assert [i["id"] for i in alloc["installments"]] == [f"{CARTON_ALLOC}#review-1-2"]
+
+
+def test_an_unlinked_receipt_withholds_the_reviewed_installments_until_linked(data_dir):
+    """HACKATHON_PLAN.md section 3: an unlinked partial receipt withholds the affected installments.
+
+    The receipt still counts once as stock and reduces the balance; no installment is credited.
+    """
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    carton = compute(data_dir, [installment_decision(CARTON_ALLOC, SPLIT)])["cases"][CARTON_ID]
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "excluded" and "unlinked receipt" in alloc["reason"]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (37000, 6000)
+
+
+def add_second_shipment(data_dir: Path) -> None:
+    """A second booked shipment on the same PO line and material, as in the duplicate-shipment case."""
+    def add(header, body):
+        body.append(["SHP-S-999", "LSP-S", "road", "PO S7K", "SUP-S01", synth.PO_CARTON, synth.CARTON, "RT-1", "PL", synth.PLANT, "",
+                     synth.PLANT, "2026-12-11", "2026-12-13", "booked", "", "", "2026-12-11T16:00:00+01:00", ""])
+        return body
+
+    rewrite_csv(data_dir / "acme/erp/open_shipments.csv", add)
+
+
+def test_two_reviewed_shipments_on_one_po_line_share_its_balance(data_dir):
+    add_second_shipment(data_dir)
+    other = f"{synth.PO_CARTON}/1@SHP-S-999"
+    decisions = [
+        installment_decision(CARTON_ALLOC, [{"date": "2026-12-14", "time": "05:00", "quantity": 20000}], "1"),
+        installment_decision(other, [{"date": "2026-12-14", "time": "05:00", "quantity": 20000}], "2"),
+    ]
+    carton = compute(data_dir, decisions)["cases"][CARTON_ID]
+    by_shipment = {a["shipmentId"]: a for a in carton["allocations"] if a["poLineId"] == f"{synth.PO_CARTON}/1"}
+    assert by_shipment["SHP-S-287"]["status"] == "credited"  # earliest arrival takes the 20,000 balance
+    assert by_shipment["SHP-S-999"]["status"] == "excluded"
+    assert by_shipment["SHP-S-999"]["reason"] == "reviewed quantity exceeds the open PO balance"
+    assert days_by_date(carton["working"])["2026-12-14"]["inbound"] == 20000
+
+
+# ---------------------------------------------------------------- one bad quantity marks one material (A6)
+
+
+def test_blank_quantities_on_other_plants_rows_are_ignored(data_dir):
+    rewrite_csv(data_dir / "acme/erp/stock_snapshot.csv", lambda h, b: [*b, ["2026-12-11", "PLT-OTHER", "CMP-X", "B", "", "PC", 0, 0, ""]])
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", lambda h, b: [
+        *b, ["9000000005", 1, "SUP-X", synth.CARTON, "PLT-OTHER", "", 0.1, "EUR", "2026-11-01", "2026-12-12", "2026-12-12", "", "open", "", "DAP", ""]])
+    rewrite_csv(data_dir / "acme/erp/goods_receipts.csv", lambda h, b: [
+        *b, ["GR-X", "2026-12-12", "", "", "SUP-X", synth.CARTON, "PLT-OTHER", 0, "", "DN", "Insp", ""]])
+    out = compute(data_dir)
+    assert out["cases"][CARTON_ID]["risk"] == "conditional"
+    assert out["cases"][CARTON_ID]["working"]["days"][0]["opening"] == 51000
+
+
+def test_a_blank_quantity_on_the_plant_makes_only_that_material_unavailable(data_dir):
+    def blank_rotor_stock(header, body):
+        col = header.index("quantity")
+        for row in body:
+            if row[2] == synth.ROTOR and row[1] == synth.PLANT:
+                row[col] = ""
+        return body
+
+    rewrite_csv(data_dir / "acme/erp/stock_snapshot.csv", blank_rotor_stock)
+    out = compute(data_dir)
+    rotor = out["cases"][ROTOR_ID]
+    assert rotor["risk"] == "unavailable" and rotor["working"] is None
+    assert "data missing" in rotor["unavailableReason"] and "stock_snapshot.csv" in rotor["unavailableReason"]
+    assert out["cases"][CARTON_ID]["risk"] == "conditional"  # other materials still compute
+    assert any(d["kind"] == "data_missing" for d in out["diagnostics"])
+
+
+def test_a_blank_po_quantity_makes_its_material_unavailable_with_a_row_reference(data_dir):
+    def blank_rotor_po(header, body):
+        col = header.index("quantity")
+        for row in body:
+            if row[0] == synth.PO_ROTOR:
+                row[col] = ""
+        return body
+
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", blank_rotor_po)
+    out = compute(data_dir)
+    assert out["cases"][ROTOR_ID]["risk"] == "unavailable"
+    assert "purchase_orders_2025H2-2026.csv:" in out["cases"][ROTOR_ID]["unavailableReason"]
+    assert out["cases"][CARTON_ID]["risk"] == "conditional"
+
+
+# ---------------------------------------------------------------- row position does not change evidence (A7)
+
+
+def insert_unrelated_po_row_at_top(data_dir: Path) -> None:
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", lambda h, b: [
+        ["9000000077", 1, "SUP-S09", "CMP-ZZZ", "PLT-OTHER", 5, 1, "EUR", "2026-11-01", "2026-12-12", "2026-12-12", "", "open", "", "DAP", ""],
+        *b])
+
+
+def test_an_unrelated_po_row_at_the_top_keeps_the_carton_evidence_ids(data_dir):
+    before = compute(data_dir)["cases"][CARTON_ID]
+    insert_unrelated_po_row_at_top(data_dir)
+    after = compute(data_dir)["cases"][CARTON_ID]
+    assert after["evidenceIds"] == before["evidenceIds"]
+    assert after["allocations"] == before["allocations"]
+    assert after["working"] == before["working"] and after["comparison"] == before["comparison"]
+
+
+# ---------------------------------------------------------------- unlinked receipts never double count a split (round 2, item 1)
+
+
+def _split_carton(data_dir, **kw):
+    return compute(data_dir, [installment_decision(CARTON_ALLOC, SPLIT)], **kw)["cases"][CARTON_ID]
+
+
+def test_an_unlinked_pre_cut_receipt_withholds_the_split_instead_of_double_counting(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    write_stock(data_dir, "2026-12-13", 37000)  # the cut already includes the 6,000
+    carton = _split_carton(data_dir)
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "excluded" and "unlinked receipt" in alloc["reason"]
+    friday = days_by_date(carton["working"])["2026-12-18"]
+    assert (friday["opening"], friday["inbound"]) == (7720, 0)
+
+
+def test_an_unlinked_receipt_withholds_a_split_whose_shipment_later_became_ineligible(data_dir):
+    def in_delivery(header, body):
+        for row in body:
+            if row[0] == "SHP-S-287":
+                row[header.index("status")] = "in_delivery"
+        return body
+
+    rewrite_csv(data_dir / "acme/erp/open_shipments.csv", in_delivery)
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    carton = _split_carton(data_dir)
+    assert carton["allocations"][0]["status"] == "excluded" and "unlinked receipt" in carton["allocations"][0]["reason"]
+    assert days_by_date(carton["working"])["2026-12-18"]["opening"] == 7720
+
+
+def test_a_link_to_an_installment_that_does_not_exist_counts_as_unlinked(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    link_receipt(data_dir, "GR-3", f"{CARTON_ALLOC}#review-OLD-1")
+    carton = _split_carton(data_dir)
+    assert carton["allocations"][0]["status"] == "excluded" and "unlinked receipt" in carton["allocations"][0]["reason"]
+    assert days_by_date(carton["working"])["2026-12-18"]["opening"] == 7720
+
+
+def test_a_same_day_unlinked_receipt_withholds_the_split_until_it_is_linked(data_dir):
+    """Section 3 item 3: a same-day receipt whose inclusion cannot be matched gets no stock credit and is not netted into a split."""
+    add_receipt(data_dir, "GR-3", "2026-12-11", synth.PO_CARTON, "1", 6000)
+    carton = _split_carton(data_dir)
+    assert carton["allocations"][0]["status"] == "excluded" and "unlinked receipt" in carton["allocations"][0]["reason"]
+    assert days_by_date(carton["working"])["2026-12-18"]["opening"] == 1720
+
+
+def test_a_valid_link_to_an_existing_installment_still_retires_it(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    link_receipt(data_dir, "GR-3", f"{CARTON_ALLOC}#review-1-1")
+    carton = _split_carton(data_dir)
+    assert carton["allocations"][0]["status"] == "credited"
+    assert days_by_date(carton["working"])["2026-12-18"]["opening"] == 7720
+
+
+# ---------------------------------------------------------------- only required rows make a material unavailable (round 2, item 2)
+
+
+def test_a_blank_quantity_on_a_closed_po_line_is_a_diagnostic_and_the_material_still_computes(data_dir):
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", lambda h, b: [
+        *b, ["4400000001", 1, "SUP-S01", synth.CARTON, synth.PLANT, "", 0.4, "EUR", "2025-07-01", "2025-08-01", "2025-08-01", "", "closed", "", "DAP", ""]])
+    out = compute(data_dir)
+    carton = out["cases"][CARTON_ID]
+    assert carton["risk"] == "conditional" and carton["working"] is not None
+    assert any(d["kind"] == "data_missing" and "purchase_orders_2025H2-2026.csv:" in d["detail"] for d in out["diagnostics"])
+
+
+def test_a_blank_quantity_on_an_open_po_line_makes_its_material_unavailable(data_dir):
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", lambda h, b: [
+        *b, ["4400000002", 1, "SUP-S01", synth.CARTON, synth.PLANT, "", 0.4, "EUR", "2026-11-01", "2026-12-12", "2026-12-12", "", "open", "", "DAP", ""]])
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["risk"] == "unavailable" and "data missing" in carton["unavailableReason"]
+
+
+def test_a_blank_stock_quantity_on_an_older_snapshot_is_a_diagnostic_only(data_dir):
+    rewrite_csv(data_dir / "acme/erp/stock_snapshot.csv", lambda h, b: [*b, ["2026-12-04", synth.PLANT, synth.CARTON, "BATCH-OLD", "", "PC", 0, 0, ""]])
+    out = compute(data_dir)
+    assert out["cases"][CARTON_ID]["risk"] == "conditional"
+    assert any(d["kind"] == "data_missing" and "stock_snapshot.csv:" in d["detail"] for d in out["diagnostics"])
+
+
+def test_a_blank_quantity_on_an_old_receipt_for_a_closed_line_is_a_diagnostic_only(data_dir):
+    rewrite_csv(data_dir / "acme/erp/goods_receipts.csv", lambda h, b: [
+        *b, ["GR-OLD", "2026-10-01", "4400000001", "1", "SUP-S01", synth.CARTON, synth.PLANT, 0, "", "DN", "Insp", ""]])
+    out = compute(data_dir)
+    assert out["cases"][CARTON_ID]["risk"] == "conditional"
+    assert any(d["kind"] == "data_missing" and "goods_receipts.csv:" in d["detail"] for d in out["diagnostics"])
+
+
+def test_a_blank_quantity_on_a_receipt_after_the_stock_cut_makes_its_material_unavailable(data_dir):
+    rewrite_csv(data_dir / "acme/erp/goods_receipts.csv", lambda h, b: [
+        *b, ["GR-NEW", "2026-12-12", "", "", "SUP-S01", synth.CARTON, synth.PLANT, 0, "", "DN", "Insp", ""]])
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["risk"] == "unavailable" and "data missing" in carton["unavailableReason"]
+
+
+# ---------------------------------------------------------------- an unlinked receipt holds only a split that overlaps it (round 3)
+
+
+SPLIT_6_8 = [{"date": "2026-12-18", "time": "05:30", "quantity": 6000}, {"date": "2026-12-21", "time": None, "quantity": 8000}]
+
+
+def test_an_unlinked_receipt_that_fits_the_balance_leaves_an_accepted_split_credited(data_dir):
+    """The receipt leaves 14,000 open; the accepted 6,000 + 8,000 fits it, so the split stays credited."""
+    add_receipt(data_dir, "GR-OLD", "2026-11-20", synth.PO_CARTON, "1", 6000)
+    decision = installment_decision(CARTON_ALLOC, SPLIT_6_8)
+    carton = compute(data_dir, [decision])["cases"][CARTON_ID]
+    alloc = carton["allocations"][0]
+    assert alloc["status"] == "credited" and alloc["unconfirmedUnits"] == 0
+    assert days_by_date(carton["working"])["2026-12-18"]["inbound"] == 6000
