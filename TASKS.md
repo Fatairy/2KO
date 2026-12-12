@@ -96,11 +96,11 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Gmail send grant script (send + readonly + openid email, refresh) | 🔧 | supplier-loop | `supplier-loop` | `scripts/gmail_grant.py` + refresh in `mail.py` built; waiting for Karim's sign-in |
-| AI suggests 2–4 options with a recommendation; a person picks | ⬜ | supplier-loop fork | | |
-| Chosen option → draft → Approve & send (team-owned address first) | ⬜ | supplier-loop fork | | Every supplier mail needs Karim's explicit yes |
-| Reply read → extracted claims with `message_span` evidence | ⬜ | supplier-loop fork | | |
-| Typed update function → preview → accept → state + UI change | ⬜ | supplier-loop fork | | Through `apply_review_decision` |
+| Gmail send grant script (send + readonly + openid email, refresh) | ✅ | supplier-loop | `supplier-loop` | Granted for 2koteamlio@gmail.com; probe sent and read back (msg 1a269cd7c1bf6dec) |
+| AI suggests 2–4 options with a recommendation; a person picks | ✅ | supplier-loop | `supplier-loop` | `backend/supplier_loop.py` + `#/loop` page; live on PO 4500318980/1, $0.001 per run |
+| Chosen option → draft → Approve & send (team-owned address first) | 🔧 | supplier-loop | `supplier-loop` | Built + tested (stub); live send to Hwaseong waits for Karim's yes |
+| Reply read → extracted claims with `message_span` evidence | 🔧 | supplier-loop | `supplier-loop` | Built + tested (stub); live run pending the send |
+| Typed update function → preview → accept → state + UI change | 🔧 | supplier-loop | `supplier-loop` | `update_po_line` / `update_shipment`, accept via `Loop.decide` (Omar's `review()` is W51-case only) |
 | Reminders on silence; background Reply Reader | ⬜ | | | |
 
 ## Running alongside
