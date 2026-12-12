@@ -354,3 +354,4 @@
 .tlm-hist li.ok .d { background: var(--ok-ink); border-color: var(--ok-ink); }
 .tlm-hrow { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tlm-hrow:hover b { text-decoration: underline; }
+.tlm-hlq { background: rgba(250, 204, 21, 0.28); color: inherit; border-radius: 3px; padding: 0 2px; outline: 1px solid rgba(250, 204, 21, 0.6); }

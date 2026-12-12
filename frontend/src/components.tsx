@@ -119,7 +119,8 @@ export function describeLocator(item: Evidence) {
     user_attested: 'pasted by a person',
     replay_fixture: 'demo reply, simulated',
   };
-  const loc = item.locator;
+  const raw = item.locator as unknown;
+  const loc = typeof raw === 'string' ? raw : (raw && typeof raw === 'object' && 'messageId' in raw ? `gmail:${String((raw as { messageId: unknown }).messageId)}` : JSON.stringify(raw ?? ''));
   let file = loc;
   let where = '';
   if (loc.startsWith('gmail:')) {

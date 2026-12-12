@@ -1041,8 +1041,10 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   issue: Issue | null; board: Board; evidence: Map<string, Evidence>; onClose: () => void; onChanged: () => Promise<void>;
   preview?: string; onPreview: (order: string[]) => void;
 }) {
-  const [ev, setEv] = useState<string | null>(null);
+  const [ev, setEvRaw] = useState<string | null>(null);
   const [mailView, setMailView] = useState<'sent' | 'reply' | null>(null);
+  // A source click shows that source, even when a mail is open on the right.
+  const setEv = useCallback((id: string | null) => { setMailView(null); setEvRaw(id); }, []);
   useEffect(() => {
     setEv(issue?.evidenceIds[0] ?? null);
     setMailView(null);
@@ -1097,6 +1099,8 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
             <div className="tlm-ev">
               {mailView && lc ? (
                 <MailPane lc={lc} which={mailView} />
+              ) : ev && lc && replySpan(lc, ev) ? (
+                <MailPane lc={lc} which="reply" mark={replySpan(lc, ev)} />
               ) : ev ? (
                 <EvidenceViewer key={ev} id={ev} fallback={evMap.get(ev) ? <EvidencePage item={evMap.get(ev)!} /> : <p className="tlm-faint">Source {ev} is not stored.</p>} />
               ) : (
@@ -1110,10 +1114,27 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   );
 }
 
-function MailPane({ lc, which }: { lc: LoopCase; which: 'sent' | 'reply' }) {
+/** A source inside a supplier's reply: the reply and the cited characters, so the email opens with the sentence marked. */
+function replySpan(lc: LoopCase, ev: string): { messageId: string; start: number; end: number } | null {
+  const e = lc.evidence.find((x) => x.id === ev);
+  const loc = e?.locator as unknown as { kind?: string; messageId?: string; charStart?: number; charEnd?: number } | undefined;
+  if (!loc || loc.kind !== 'message_span' || !loc.messageId) return null;
+  return { messageId: loc.messageId, start: loc.charStart ?? 0, end: loc.charEnd ?? 0 };
+}
+
+function MailPane({ lc, which, mark }: { lc: LoopCase; which: 'sent' | 'reply'; mark?: { messageId: string; start: number; end: number } | null }) {
   if (which === 'reply') {
-    const r = lc.replies[lc.replies.length - 1];
+    const r = (mark && lc.replies.find((x) => x.message_id === mark.messageId)) || lc.replies[lc.replies.length - 1];
     if (!r) return null;
+    if (mark && mark.end > mark.start && mark.end <= r.body.length) {
+      return (
+        <article className="tlm-mail">
+          <header><MailIcon dir="received" state="replied" /> <b>{r.sender}</b><span className="tlm-faint">{stamp(r.received_at)}</span></header>
+          <p className="tlm-mailsub">{r.subject}</p>
+          <pre>{r.body.slice(0, mark.start)}<mark className="tlm-hlq">{r.body.slice(mark.start, mark.end)}</mark>{r.body.slice(mark.end)}</pre>
+        </article>
+      );
+    }
     return (
       <article className="tlm-mail">
         <header><MailIcon dir="received" state="replied" /> <b>{r.sender}</b><span className="tlm-faint">{stamp(r.received_at)}</span></header>
