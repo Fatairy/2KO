@@ -344,3 +344,13 @@
 .tlm-keys { margin-left: auto; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
 .tlm-or { margin: 10px 0 4px; font-size: 11.5px; color: var(--muted); text-align: center; }
 .tlm-wide { width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* A closed case: the whole story, top to bottom (conflict, mail, reply, accepted, resolved) */
+.tlm-hist { list-style: none; margin: 10px 0 0; padding: 0; position: relative; }
+.tlm-hist::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; background: var(--rule-2); }
+.tlm-hist li { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; font-size: 13px; }
+.tlm-hist .d { flex: none; width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--panel); border: 2px solid var(--muted); z-index: 1; }
+.tlm-hist li.red .d { border-color: var(--risk, #e5484d); }
+.tlm-hist li.ok .d { background: var(--ok-ink); border-color: var(--ok-ink); }
+.tlm-hrow { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tlm-hrow:hover b { text-decoration: underline; }

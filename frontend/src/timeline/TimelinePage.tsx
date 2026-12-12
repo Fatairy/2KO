@@ -1318,6 +1318,11 @@ function AllocationAction({ dec, preview, onPreview }: { dec: AllocationDecision
   );
 }
 
+type Upd = { before: Record<string, unknown>; after: Record<string, unknown> };
+const diffKeys = (u: Upd) => Object.keys(u.after).filter((f) => String(u.before[f] ?? '') !== String(u.after[f]));
+const changed = (u: Upd) => diffKeys(u).map((f) => `${f.replace(/_/g, ' ')} ${pretty(u.after[f])}`).join(', ') || 'no change';
+const changedFrom = (u: Upd) => diffKeys(u).map((f) => `${f.replace(/_/g, ' ')}: ${pretty(u.before[f])} vs ${pretty(u.after[f])}`).join(', ');
+
 function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = false }: { caseId: string; lc: LoopCase | undefined; onChanged: () => Promise<void>; setMailView: (v: 'sent' | 'reply' | null) => void; setEv: (id: string) => void; secondary?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -1372,7 +1377,25 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = fal
   if (accepted) {
     return (
       <div className="tlm-act">
-        <div className="tlm-done"><G n="check" size={14} /> {accepted.fn.replace(/_/g, ' ')} accepted by {accepted.decided_by} · {stamp(accepted.decided_at)}</div>
+        <div className="tlm-done"><G n="check" size={14} /> Resolved · {changed(accepted)}</div>
+        <ol className="tlm-hist" aria-label="History">
+          {lc?.conflict && (
+            <li className="red"><span className="d" /><div><b>Sources disagree</b><span className="tlm-faint"> · {changedFrom(accepted)}</span></div></li>
+          )}
+          {sent && (
+            <li><span className="d" /><button type="button" className="tlm-hrow" onClick={() => setMailView('sent')}>
+              <MailIcon dir="sent" state="replied" /> <b>Mail sent</b> to {lc?.supplier.contactName ?? sent.recipient}<span className="tlm-faint"> · {sent.approved_by} · {stamp(sent.approved_at)}</span>
+            </button></li>
+          )}
+          {reply && (
+            <li><span className="d" /><button type="button" className="tlm-hrow" onClick={() => setMailView('reply')}>
+              <MailIcon dir="received" state="replied" /> <b>Reply</b> from {lc?.supplier.contactName ?? reply.sender}<span className="tlm-faint"> · {stamp(reply.received_at)}</span>
+            </button></li>
+          )}
+          <li><span className="d" /><div><b>Update accepted</b><span className="tlm-faint"> · {accepted.decided_by} · {stamp(accepted.decided_at)}</span>
+            {accepted.evidence_ids[0] && <> · <button type="button" className="tlm-link" onClick={() => setEv(accepted.evidence_ids[0])}>the quote</button></>}</div></li>
+          <li className="ok"><span className="d" /><div><b>Resolved</b><span className="tlm-faint"> · {changed(accepted)}{lc?.conflict ? ', conflict closed' : ''}</span></div></li>
+        </ol>
       </div>
     );
   }
