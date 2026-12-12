@@ -122,6 +122,7 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 | Rule check: rev C confirmation (ECN-118); Pune release + failed lot | ⬜ | | | |
 | Replay 11 → 12 Dec + "since last sync" feed | ⬜ | | | |
 | Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ | | | Base: Karim E's UI |
+| Frontend: evidence viewer (pdf / image / sheet / message adapters) | 🔧 | cp-b | claude/cp-b-evidence-viewer-c783bb | checkpoint B; contract in design v1.6 |
 | Merge branches, full tests + build, demo script, pitch video | ⬜ | | | |
 
 ## Running alongside
