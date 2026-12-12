@@ -42,8 +42,6 @@
   backdrop-filter: blur(19px) saturate(128%);
 }
 .harbour .workflow-nav { padding-block: 5px; }
-.harbour .plant-context { color: var(--ink-2); }
-.harbour .nav-mode { color: inherit; }
 
 .harbour :is(.part-picker-menu, .source-panel.is-open, .modal, .tlm-drawer) {
   background: var(--frost-dense);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CaseList } from './api';
-import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
+import { errorText } from './format';
 import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
 import { TimelinePage } from './timeline/TimelinePage';
@@ -199,8 +199,6 @@ function Shell() {
     conflicts: { n: (claimConflicts ?? []).filter(c => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
   };
   const mode = list?.mode ?? null;
-  const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
-  const week = list?.cases[0] ? weekOfCaseId(list.cases[0].id) : null;
   const navLink = (page: Page) => {
     const active = route.page === page;
     const b = badge[page];
@@ -310,20 +308,8 @@ function Shell() {
           <span className="profile-name">{ROLES[role].name}</span>
         </a>
       </header>
-      <div className="plant-context">
-        <span>{plant}</span>
-        {week && <span>Week {week}</span>}
-        <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
-        {mode === 'live' && list?.lastRefresh?.source === 'portal' && (
-          <span role="status">{list.lastRefresh.result === 'failed' ? 'Portal sync failed' : 'Portal checked'} {formatStampShort(list.lastRefresh.attemptedAt)}</span>
-        )}
-        <div className="nav-mode">
-          {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
-          {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
-          {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
-          <span className="mode-note">Nothing is sent or changed without your approval.</span>
-        </div>
-      </div>
+      {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
+      {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
       {updatePending && <p className="notice" role="status">New forecast available. Finish your review to see the update.</p>}
       <main key={liveVersion} id="main" className="page" tabIndex={-1}>{body}</main>
     </div>

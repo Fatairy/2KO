@@ -5,12 +5,13 @@ html { scroll-padding-top: 90px; }
   --nav-shadow: 0 7px 20px #0c25421c, 0 2px 4px #0c254212;
   padding: 14px var(--gutter) 40px;
 }
-.app-bar, .plant-context, .page {
+.app-bar, .page {
   max-width: 1592px;
   margin-inline: auto;
 }
 .app-bar {
   position: sticky;
+  margin-bottom: 18px;
   top: 10px;
   z-index: 35;
   display: grid;
@@ -100,25 +101,7 @@ html { scroll-padding-top: 90px; }
   font-size: 12px;
   font-weight: 700;
 }
-.plant-context, .nav-mode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.plant-context { padding: 13px 4px; }
-.plant-context > span:first-child { font-weight: 600; color: var(--ink-2); }
-.nav-mode { margin-left: auto; flex-direction: row-reverse; }
-.mode-live::before {
-  content: '';
-  background: currentColor;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  margin-right: 6px;
-}
+.app > .mode-chip { margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .app-nav a, .nav-more button, .nav-profile { transition: background-color 160ms ease-out, color 160ms ease-out; }
   #record-links { animation: open-records 175ms ease-out; }
@@ -177,10 +160,7 @@ html { scroll-padding-top: 90px; }
   .nav-count { position: absolute; top: 0; left: calc(50% + 5px); min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
   .app-nav #record-links { top: auto; bottom: calc(100% + 14px); --enter: 5px; }
   .app-nav #record-links a { min-height: 46px; gap: 12px; }
-  .plant-context { padding: 4px 0 12px; gap: 6px 10px; overflow-wrap: anywhere; }
-  .mode-note { display: none; }
-  .nav-mode { margin-left: 0; }
-  .nav-mode .mode-chip { font-size: 11px; padding: 1px 7px; }
+  .app-bar { margin-bottom: 10px; }
 }
 @media (max-width: 860px) and (max-height: 480px) {
   .app-nav { bottom: 4px; padding: 4px; }
