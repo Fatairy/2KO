@@ -667,6 +667,7 @@ def compute(
         cases[case_id] = {
             "id": case_id,
             "materialId": mat,
+            "materialName": (inputs["components"].get(mat) or {}).get("description") or None,
             "plant": plant,
             "risk": risk,
             "riskScenario": scenario,

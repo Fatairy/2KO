@@ -206,6 +206,7 @@ class Service:
         return {
             "id": cid,
             "materialId": detail["materialId"],
+            "materialName": detail.get("materialName"),
             "plant": detail["plant"],
             "revision": revision,
             "risk": detail["risk"],

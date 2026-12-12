@@ -1,6 +1,7 @@
 {
   "id": "PLT-SYN:CMP-SYN-004:2026-W51",
   "materialId": "CMP-SYN-004",
+  "materialName": "Rotor assembly",
   "plant": "PLT-SYN",
   "revision": 1,
   "risk": "clear",
@@ -364,8 +365,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T06:27:08+01:00",
-    "lastSuccessfulAt": "2026-12-12T06:27:08+01:00",
+    "attemptedAt": "2026-12-12T07:27:35+01:00",
+    "lastSuccessfulAt": "2026-12-12T07:27:35+01:00",
     "errorCode": null
   },
   "snapshotId": 1,

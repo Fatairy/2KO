@@ -427,3 +427,9 @@ def test_housing_port_eta_with_a_po_promise_shows_both_and_gives_no_dock_credit(
     assert types["promised"]["date"] == "2026-12-12"
     assert all(i["status"] != "credited" for a in rotor["allocations"] for i in a["installments"])
     assert rotor["nextDockEta"] is None
+
+
+def test_cases_carry_the_component_description_as_their_name(data_dir):
+    out = compute(data_dir)
+    assert out["cases"][CARTON_ID]["materialName"] == "Shipping carton"
+    assert out["cases"][ROTOR_ID]["materialName"] == "Rotor assembly"

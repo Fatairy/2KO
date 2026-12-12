@@ -1,6 +1,7 @@
 {
   "id": "PLT-SYN:CMP-SYN-009:2026-W51",
   "materialId": "CMP-SYN-009",
+  "materialName": "Shipping carton",
   "plant": "PLT-SYN",
   "revision": 2,
   "risk": "clear",
@@ -567,12 +568,12 @@
   ],
   "events": [
     {
-      "id": "evt-2b78686df7b2",
+      "id": "evt-16ebceb464d3",
       "type": "review_accept",
       "actor": "Replay operator",
-      "at": "2026-12-12T06:27:08+01:00",
+      "at": "2026-12-12T07:27:35+01:00",
       "reason": "fixture: split accepted",
-      "targetId": "prp-41641c0bf326",
+      "targetId": "prp-14ba7f215045",
       "beforeProjectionRevision": 1,
       "afterProjectionRevision": 2,
       "evidenceIds": [
@@ -582,14 +583,14 @@
   ],
   "drafts": [
     {
-      "id": "drf-7923b0075912",
+      "id": "drf-478ac094b302",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-002",
+      "chaseReference": "C-001",
       "revision": 1,
       "state": "frozen",
       "origin": "case_template",
@@ -601,14 +602,14 @@
       "rejectReason": null
     },
     {
-      "id": "drf-f6ddc65c42c6",
+      "id": "drf-8618e762d644",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-001",
+      "chaseReference": "C-002",
       "revision": 1,
       "state": "frozen",
       "origin": "case_template",
@@ -622,19 +623,19 @@
   ],
   "recordedSends": [
     {
-      "id": "snd-29505e8f8e45",
+      "id": "snd-0591d9584e11",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
-      "draftId": "drf-f6ddc65c42c6",
+      "draftId": "drf-8618e762d644",
       "draftRevision": 1,
       "senderMailbox": null,
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-001",
-      "approvedAt": "2026-12-12T06:27:08+01:00",
-      "sentAt": "2026-12-12T06:27:08+01:00",
+      "chaseReference": "C-002",
+      "approvedAt": "2026-12-12T07:27:35+01:00",
+      "sentAt": "2026-12-12T07:27:35+01:00",
       "actor": "Replay operator",
       "status": "simulated",
       "providerMessageId": null,
@@ -642,19 +643,19 @@
       "failureReason": null
     },
     {
-      "id": "snd-38ec696dd599",
+      "id": "snd-8149a8e4472a",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
-      "draftId": "drf-7923b0075912",
+      "draftId": "drf-478ac094b302",
       "draftRevision": 1,
       "senderMailbox": null,
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-002",
-      "approvedAt": "2026-12-12T06:27:08+01:00",
-      "sentAt": "2026-12-12T06:27:08+01:00",
+      "chaseReference": "C-001",
+      "approvedAt": "2026-12-12T07:27:35+01:00",
+      "sentAt": "2026-12-12T07:27:35+01:00",
       "actor": "Replay operator",
       "status": "simulated",
       "providerMessageId": null,
@@ -664,9 +665,9 @@
   ],
   "proposals": [
     {
-      "id": "prp-41641c0bf326",
+      "id": "prp-14ba7f215045",
       "baseRevision": 1,
-      "sendId": "snd-29505e8f8e45",
+      "sendId": "snd-8149a8e4472a",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "shipmentId": "SHP-S-287",
@@ -693,9 +694,9 @@
       "evidenceIds": [
         "ev-2a5de7841534"
       ],
-      "previewId": "prv-4e3681460628",
+      "previewId": "prv-97a07bfd603c",
       "preview": {
-        "previewId": "prv-4e3681460628",
+        "previewId": "prv-97a07bfd603c",
         "forecast": {
           "comparison": {
             "asOf": "2026-12-11T23:59:59",
@@ -919,9 +920,9 @@
       "reason": null
     },
     {
-      "id": "prp-a5da066374be",
+      "id": "prp-785b4466055d",
       "baseRevision": 2,
-      "sendId": "snd-38ec696dd599",
+      "sendId": "snd-0591d9584e11",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "shipmentId": "SHP-S-287",
@@ -952,8 +953,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T06:27:08+01:00",
-    "lastSuccessfulAt": "2026-12-12T06:27:08+01:00",
+    "attemptedAt": "2026-12-12T07:27:35+01:00",
+    "lastSuccessfulAt": "2026-12-12T07:27:35+01:00",
     "errorCode": null
   },
   "snapshotId": 1,
