@@ -74,6 +74,7 @@ class ReplyMessage:
     received_at: str  # Europe/Berlin local time, ISO seconds, no offset (same as pasted replies)
     subject: str
     body: str  # quoted history stripped, capped at EXCERPT_LIMIT characters; "" when no text body
+    recipient: str = ""  # bare address from the To header, when present
 
 
 ToolCaller = Callable[[str, dict[str, Any]], tuple[bool, str]]
@@ -309,7 +310,8 @@ class GmailAdapter:
                 continue  # unreadable headers: not attributable, leave it in the mailbox
             replies.append(ReplyMessage(
                 message_id=row["id"], thread_id=row.get("thread_id", ""), sender=address, received_at=received,
-                subject=msg.get("Subject", ""), body=strip_quoted(msg.get("body", ""))))
+                subject=msg.get("Subject", ""), body=strip_quoted(msg.get("body", "")),
+                recipient=parseaddr(msg.get("To", ""))[1].lower()))
         return replies
 
 

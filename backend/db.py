@@ -26,7 +26,24 @@ def connect(path: str | Path, *, init_schema: bool = True) -> sqlite3.Connection
     conn.execute("PRAGMA journal_mode = WAL")
     if init_schema:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        migrate(conn)
     return conn
+
+
+# Columns added after a table first shipped. CREATE TABLE IF NOT EXISTS leaves old tables as they were.
+ADDED_COLUMNS = {
+    "evidence": [("document_id", "TEXT"), ("locator_json", "TEXT")],
+    "claims": [("source_column", "TEXT")],
+}
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    for table, columns in ADDED_COLUMNS.items():
+        have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for name, decl in columns:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+    conn.execute("CREATE INDEX IF NOT EXISTS evidence_document ON evidence(document_id)")
 
 
 @contextmanager
