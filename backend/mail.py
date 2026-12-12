@@ -108,12 +108,23 @@ class McpToolCaller:
         except Exception as exc:  # includes exception groups from the transport's task group
             if outcome is not None:
                 return outcome  # the result arrived; only closing the session failed
+            cause = _root_cause(exc)
             if stage == "connect":
-                raise McpUnavailable(f"cannot reach the Gmail MCP server at {self.url}: {type(exc).__name__}") from exc
-            raise McpCallFailed(f"no result from the Gmail MCP server: {type(exc).__name__}") from exc
+                raise McpUnavailable(
+                    f"cannot reach the Gmail MCP server at {self.url} ({cause}). "
+                    "Is it running? Start it with `python -m backend.mail serve`") from exc
+            raise McpCallFailed(f"no result from the Gmail MCP server ({cause})") from exc
         if outcome is None:
             raise McpCallFailed("the Gmail MCP server closed the session without a result")
         return outcome
+
+
+def _root_cause(exc: BaseException) -> str:
+    """The innermost error behind exception groups, as 'Type: message'."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    text = str(exc).strip()
+    return f"{type(exc).__name__}: {text[:120]}" if text else type(exc).__name__
 
 
 # ---------------------------------------------------------------- parsing of workspace-mcp output

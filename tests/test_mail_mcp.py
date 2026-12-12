@@ -201,8 +201,10 @@ def test_a_reply_without_a_text_body_has_an_empty_body():
 
 def test_the_real_caller_reports_an_unreachable_server_as_unavailable():
     # Port 9 (discard) is closed on a normal machine: the session cannot open, so nothing is sent.
-    with pytest.raises(mail.McpUnavailable):
+    with pytest.raises(mail.McpUnavailable) as err:
         asyncio.run(mail.McpToolCaller("http://127.0.0.1:9/mcp", timeout_s=5)._call("search_gmail_messages", {}))
+    message = str(err.value)
+    assert "ExceptionGroup" not in message and "python -m backend.mail serve" in message
 
 
 # ---------------------------------------------------------------- Reply Reader through the API
