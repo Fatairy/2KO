@@ -102,7 +102,7 @@ def spend_summary(conn: sqlite3.Connection) -> dict[str, Any]:
             "ceilingUsd": BUDGET_USD}
 
 
-# ---------------------------------------------------------------- model draft
+# ---------------------------------------------------------------- model calls
 
 
 DRAFT_SCHEMA = {
@@ -112,47 +112,76 @@ DRAFT_SCHEMA = {
     "additionalProperties": False,
 }
 
+REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "milestone": {"type": "string", "enum": ["dock_eta", "port_eta", "dispatch", "unknown"]},
+        "commitment": {"type": "string", "enum": ["confirmed", "estimated", "unknown"]},
+        "allocations": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "date": {"type": ["string", "null"]},
+                    "time": {"type": ["string", "null"]},
+                    "quantity": {"type": ["integer", "null"]},
+                },
+                "required": ["date", "time", "quantity"],
+                "additionalProperties": False,
+            },
+        },
+        "quote": {"type": ["string", "null"]},
+    },
+    "required": ["milestone", "commitment", "allocations", "quote"],
+    "additionalProperties": False,
+}
 
-def generate_model_draft(conn: sqlite3.Connection, settings: Any, packet: dict[str, Any]) -> str | None:
-    """Return a model-written draft body, or None so the caller uses the case template.
+DRAFT_INSTRUCTIONS = (
+    "Write a short, polite supplier chase email body in English. Ask for the allocated or dispatched "
+    "quantity, the expected dock date and time, and the partial quantity that could arrive sooner. "
+    "Do not invent numbers. Use only the facts supplied."
+)
 
-    No network call happens unless a key is configured, the price pair is verified, and the
-    ledger accepts a reservation. Any failure returns None and the template is used instead.
+REPLY_INSTRUCTIONS = (
+    "Extract facts that the supplier reply states. Set milestone to dock_eta only when the reply says the "
+    "goods will be delivered to the plant dock. Production completion, collection or dispatch are not "
+    "dock_eta; use unknown when unclear. Set commitment to confirmed only when the reply firmly commits. "
+    "Write each date as YYYY-MM-DD, using the planYear from the input when the reply omits the year. "
+    "Write time as HH:MM in 24-hour form. For 'before 06:00' write 05:59. Use null when no time is stated. "
+    "Use null for any value the reply does not state. quote must be copied character for character from "
+    "the reply, containing the sentence with the dates and quantities; never paraphrase it. Do not invent values."
+)
+
+
+def call_model(conn: sqlite3.Connection, *, api_key: str, model: str, purpose: str, instructions: str,
+               payload: dict[str, Any], schema: dict[str, Any], schema_name: str) -> dict[str, Any] | None:
+    """One Responses request under the spend ledger. Returns the parsed JSON, or None to fall back.
+
+    The reservation is taken before dispatch and kept on a timeout or server error. Only a client
+    refusal (4xx) releases it, because that call was not billed.
     """
-    if not settings.openai_api_key:
-        return None
     prices = _price_pair()
     if prices is None:
         return None
     try:
-        ledger_id = reserve(conn, "supplier_draft", settings.openai_model, prices)
+        ledger_id = reserve(conn, purpose, model, prices)
     except BudgetRefused:
         return None
     import httpx
 
-    instructions = (
-        "Write a short, polite supplier chase email body in English. Ask for the allocated or dispatched "
-        "quantity, the expected dock date and time, and the partial quantity that could arrive sooner. "
-        "Do not invent numbers. Use only the facts supplied."
-    )
-    payload = {
-        "model": settings.openai_model,
+    body = {
+        "model": model,
         "instructions": instructions,
-        "input": json.dumps(packet),
+        "input": json.dumps(payload),
         "store": False,
         "max_output_tokens": MAX_OUTPUT_TOKENS,
-        "text": {"format": {"type": "json_schema", "name": "supplier_draft", "strict": True, "schema": DRAFT_SCHEMA}},
+        "text": {"format": {"type": "json_schema", "name": schema_name, "strict": True, "schema": schema}},
     }
     try:
         with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
-            resp = client.post(
-                "https://api.openai.com/v1/responses",
-                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                json=payload,
-            )
+            resp = client.post("https://api.openai.com/v1/responses",
+                               headers={"Authorization": f"Bearer {api_key}"}, json=body)
         if resp.status_code != 200:
-            # A client-side refusal (4xx) was not billed, so its reservation is released.
-            # A server error may still have been billed, so its reservation stays counted.
             if resp.status_code < 500:
                 settle(conn, ledger_id, actual_usd=None, input_tokens=None, output_tokens=None, released=True)
             return None
@@ -160,11 +189,39 @@ def generate_model_draft(conn: sqlite3.Connection, settings: Any, packet: dict[s
         usage = data.get("usage", {})
         cost = (usage.get("input_tokens", 0) * prices[0] + usage.get("output_tokens", 0) * prices[1]) / 1_000_000
         settle(conn, ledger_id, actual_usd=cost, input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))
-        text = _output_text(data)
-        body = json.loads(text)["body"]
-        return body if body.strip() else None
+        return json.loads(_output_text(data))
     except Exception:  # timeout, transport error or schema mismatch: keep the reservation, fall back
         return None
+
+
+def may_send_to_model(settings: Any) -> bool:
+    """Paid calls need a key, live mode, and the organizer permission flag for real fields.
+
+    Replay never calls the network. Until the organizer confirms which real fields may leave
+    the machine, OPENAI_REAL_FIELDS_PERMITTED stays unset and the labelled template is used.
+    Smoke tests send only synthetic packets through their own explicit entry point.
+    """
+    return bool(settings.openai_api_key) and settings.mode == "live" and os.environ.get("OPENAI_REAL_FIELDS_PERMITTED") == "yes"
+
+
+def generate_model_draft(conn: sqlite3.Connection, settings: Any, packet: dict[str, Any]) -> str | None:
+    """Model-written draft body, or None so the caller uses the labelled case template."""
+    if not may_send_to_model(settings):
+        return None
+    out = call_model(conn, api_key=settings.openai_api_key, model=settings.openai_model, purpose="supplier_draft",
+                     instructions=DRAFT_INSTRUCTIONS, payload=packet, schema=DRAFT_SCHEMA, schema_name="supplier_draft")
+    body = (out or {}).get("body", "")
+    return body if body.strip() else None
+
+
+def extract_reply(conn: sqlite3.Connection, settings: Any, reply_body: str) -> dict[str, Any] | None:
+    """Reply Reader extraction. None means no usable model output; the caller then sets needs_review."""
+    if not may_send_to_model(settings):
+        return None
+    payload = {"reply": reply_body, "planYear": int(str(settings.plan_start)[:4] or 0)}
+    return call_model(conn, api_key=settings.openai_api_key, model=settings.openai_model, purpose="reply_extraction",
+                      instructions=REPLY_INSTRUCTIONS, payload=payload, schema=REPLY_SCHEMA,
+                      schema_name="reply_extraction")
 
 
 def _output_text(data: dict[str, Any]) -> str:

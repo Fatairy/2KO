@@ -532,7 +532,7 @@ class Service:
             "dockEta": alloc["installments"][0]["dockEta"] if alloc["installments"] else None,
             "fridayDate": inputs["plan_end"],
         }
-        generated = chaser.generate_model_draft(self.conn, self.settings, packet)
+        generated = chaser.generate_model_draft(self.conn, self.settings, packet)  # gated inside chaser
         if generated is not None:
             return generated, "model"
         return chaser.template_draft(packet), "case_template"
@@ -724,33 +724,74 @@ class Service:
 
     def paste_reply(self, case_id: str, *, send_id: str | None, sender: str, received_at: str, body: str,
                     pasted_reference: str | None) -> dict[str, Any]:
+        """Paste intake. The model may propose a ready update only when every check passes."""
         if self.settings.mode != "live":
             raise ApiError(409, "live_only", "paste intake is available in live mode")
         if not body.strip() or not sender.strip():
             raise ApiError(422, "invalid_reply", "sender and body are required")
-        self._case_row(case_id)
-        minute = received_at[:16]
-        fingerprint = _sha("paste", case_id, sender.strip().lower(), minute, _norm_text(body))
+        case = self._case_row(case_id)
+        alloc, send_row = None, None
+        if send_id is not None:
+            send_row = self._send_row(send_id)
+            if send_row["case_id"] != case_id:
+                raise ApiError(422, "send_not_in_case", "the send belongs to another case")
+            alloc = self._allocation_in_case(case_id, send_row["allocation_id"])
+        fingerprint = _sha("paste", case_id, sender.strip().lower(), received_at[:16], _norm_text(body))
         existing = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()
         if existing is not None:
             return self._proposal_by_id(existing["id"])
+
+        extraction = chaser.extract_reply(self.conn, self.settings, body)
+        state, reason, allocations, quote, milestone, commitment = self._judge_extraction(extraction, body, alloc)
+
         ev_id = radar.Evidence("user_attested", now_iso()).add(
             "reply", f"paste:{pasted_reference or 'no-reference'}", body[:4000], received_at
         )
         pid = new_id("prp")
         with write_txn(self.conn):
-            base = self._case_row(case_id)["revision"]
             self.conn.execute(
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
                 (ev_id, case_id, "reply", f"paste:{pasted_reference or 'no-reference'}", body[:4000], received_at, "user_attested", now_iso()),
             )
             self.conn.execute(
                 "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
-                "VALUES (?,?,?,?,NULL,NULL,NULL,NULL,NULL,'user_attested',?,?,'needs_review',NULL,NULL,?,?,NULL,NULL,?,?)",
-                (pid, case_id, send_id, fingerprint, sender.strip(), received_at, body, json.dumps([ev_id]),
-                 "Pasted reply needs review: no model extraction is configured, so no forecast change is ready.", base),
+                "VALUES (?,?,?,?,?,?,?,?,?,'user_attested',?,?,?,?,?,?,?,NULL,NULL,?,?)",
+                (pid, case_id, send_id, fingerprint,
+                 alloc["id"] if alloc else None, alloc["poLineId"] if alloc else None, alloc["shipmentId"] if alloc else None,
+                 milestone, commitment, sender.strip(), received_at, state,
+                 radar.to_json(allocations) if allocations is not None else None, quote, body, json.dumps([ev_id]), reason,
+                 case["revision"]),
             )
         return self._proposal_by_id(pid)
+
+    @staticmethod
+    def _judge_extraction(extraction, body, alloc):
+        """Return (state, reason, allocations, quote, milestone, commitment) for a pasted reply."""
+        if extraction is None:
+            return ("needs_review", "No model extraction is available, so the reply stays pending for manual review.",
+                    None, None, None, None)
+        milestone, commitment = extraction.get("milestone"), extraction.get("commitment")
+        quote = extraction.get("quote")
+        rows = extraction.get("allocations") or []
+        problems = []
+        if alloc is None:
+            problems.append("no send is identified")
+        if milestone != "dock_eta":
+            problems.append(f"milestone is {milestone}, not a dock arrival")
+        if commitment != "confirmed":
+            problems.append(f"commitment is {commitment}")
+        if not rows or any(r.get("date") is None or r.get("quantity") is None or r["quantity"] <= 0 for r in rows):
+            problems.append("a date or positive quantity is missing")
+        if not quote or _norm_text(quote) not in _norm_text(body):
+            problems.append("the quote is not verbatim in the reply")
+        if alloc is not None and rows and sum(r["quantity"] for r in rows) > alloc["quantity"]:
+            problems.append("quantities exceed the open PO balance")
+        if problems:
+            return ("needs_review", "Model output needs review: " + "; ".join(problems) + ".",
+                    None, quote, milestone, commitment)
+        allocations = [{"date": r["date"], "time": r.get("time"), "quantity": r["quantity"]} for r in rows]
+        return ("ready", "Model extraction passed the dock, commitment, quantity and quote checks.",
+                allocations, quote, milestone, commitment)
 
     def _case_row(self, case_id: str) -> sqlite3.Row:
         row = self.conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()

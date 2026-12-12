@@ -60,7 +60,11 @@ class PortalClient:
         items = data["files"] if isinstance(data, dict) and "files" in data else data
         out = []
         for item in items:
-            out.append({"path": _safe_relative(item["path"]), "sha256": item["sha256"].lower(), "size": int(item["size"])})
+            url = item.get("url")
+            if url and urlsplit(url).netloc != self.origin:
+                raise PortalError("invalid_manifest", "listing points at a host other than the portal")
+            size = item.get("bytes", item.get("size"))
+            out.append({"path": _safe_relative(item["path"]), "sha256": str(item["sha256"]).lower(), "size": int(size)})
         return out
 
     def download(self, path: str, dest: Path, expected_sha: str) -> None:
@@ -89,7 +93,12 @@ def fetch_snapshot(settings) -> dict[str, Any]:
     last_error: PortalError | None = None
     for _attempt in range(2):  # one fresh listing after a checksum mismatch
         try:
-            listing = client.list_files()
+            listing_all = client.list_files()
+            wanted = set(import_acme.required_relpaths(settings.plan_file, [e["path"] for e in listing_all]))
+            listing = [e for e in listing_all if e["path"] in wanted]
+            missing = wanted - {e["path"] for e in listing}
+            if missing:
+                raise import_acme.SourceError("missing_source", f"portal listing lacks {len(missing)} required file(s)")
             stage = Path(settings.db_path).parent / "portal-stage"
             if stage.exists():
                 shutil.rmtree(stage)
@@ -115,4 +124,6 @@ def fetch_snapshot(settings) -> dict[str, Any]:
             last_error = exc
             if exc.code != "checksum_mismatch":
                 break
+        except import_acme.SourceError:
+            raise
     raise last_error or PortalError("portal_unavailable")

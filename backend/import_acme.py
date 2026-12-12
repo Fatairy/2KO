@@ -165,24 +165,27 @@ def _rel(data_dir: Path, path: Path) -> str:
     return path.relative_to(data_dir).as_posix()
 
 
+FIXED_REQUIRED = [
+    "acme/erp/purchase_orders_2025H2-2026.csv",
+    "acme/erp/goods_receipts.csv",
+    "acme/erp/stock_snapshot.csv",
+    "acme/erp/open_shipments.csv",
+    "acme/master/products.csv",
+    "acme/master/bom.csv",
+    "acme/master/components.csv",
+    "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx",
+]
+
+
+def required_relpaths(plan_file: str, supplier_relpaths: list[str]) -> list[str]:
+    """Relative paths that define the forecast input set. Documents outside this list are ignored."""
+    suppliers = sorted(p for p in supplier_relpaths if p.startswith("suppliers/") and p.endswith(("profile.csv", "components.csv")))
+    return [*FIXED_REQUIRED, plan_file, *suppliers]
+
+
 def required_paths(data_dir: Path, plan_file: str) -> list[Path]:
-    """Files that define the forecast input set. Documents outside this list are ignored."""
-    paths = [
-        data_dir / "acme/erp/purchase_orders_2025H2-2026.csv",
-        data_dir / "acme/erp/goods_receipts.csv",
-        data_dir / "acme/erp/stock_snapshot.csv",
-        data_dir / "acme/erp/open_shipments.csv",
-        data_dir / "acme/master/products.csv",
-        data_dir / "acme/master/bom.csv",
-        data_dir / "acme/master/components.csv",
-        data_dir / plan_file,
-        data_dir / "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx",
-    ]
-    supplier_dirs = sorted(glob.glob(str(data_dir / "suppliers" / "SUP-*")))
-    for folder in supplier_dirs:
-        paths.append(Path(folder) / "profile.csv")
-        paths.append(Path(folder) / "components.csv")
-    return paths
+    suppliers = [str(p.relative_to(data_dir)) for p in data_dir.glob("suppliers/SUP-*/*.csv")]
+    return [data_dir / rel for rel in required_relpaths(plan_file, suppliers)]
 
 
 def build_manifest(data_dir: Path, plan_file: str) -> list[dict[str, Any]]:

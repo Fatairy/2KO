@@ -21,8 +21,8 @@ def conn(tmp_path):
     return connect(tmp_path / "ledger.sqlite")
 
 
-def settings(key: str | None = "sk-test") -> Settings:
-    return Settings(mode="replay", db_path="x", data_dir=None, plan_file="", plant="P", plan_start="2026-12-14",
+def settings(key: str | None = "sk-test", mode: str = "live") -> Settings:
+    return Settings(mode=mode, db_path="x", data_dir=None, plan_file="", plant="P", plan_start="2026-12-14",
                     plan_end="2026-12-18", workweek=[0, 1, 2, 3, 4], operator_name="", operator_token="",
                     origins=[], openai_api_key=key, openai_model="gpt-6-luna")
 
@@ -43,11 +43,23 @@ def test_template_draft_carries_the_facts_and_no_invented_numbers():
 def test_no_key_means_no_paid_call_and_the_template_is_used(conn, monkeypatch):
     monkeypatch.setenv("OPENAI_PRICE_INPUT_PER_MTOK_USD", "1")
     monkeypatch.setenv("OPENAI_PRICE_OUTPUT_PER_MTOK_USD", "1")
+    monkeypatch.setenv("OPENAI_REAL_FIELDS_PERMITTED", "yes")
     assert chaser.generate_model_draft(conn, settings(key=None), PACKET) is None
     assert conn.execute("SELECT COUNT(*) FROM spend_ledger").fetchone()[0] == 0
 
 
+def test_replay_and_unpermitted_real_fields_never_reach_the_network(conn, monkeypatch):
+    monkeypatch.setenv("OPENAI_PRICE_INPUT_PER_MTOK_USD", "1")
+    monkeypatch.setenv("OPENAI_PRICE_OUTPUT_PER_MTOK_USD", "1")
+    monkeypatch.delenv("OPENAI_REAL_FIELDS_PERMITTED", raising=False)
+    assert chaser.generate_model_draft(conn, settings(), PACKET) is None  # live but not permitted
+    monkeypatch.setenv("OPENAI_REAL_FIELDS_PERMITTED", "yes")
+    assert chaser.generate_model_draft(conn, settings(mode="replay"), PACKET) is None  # replay never calls
+    assert conn.execute("SELECT COUNT(*) FROM spend_ledger").fetchone()[0] == 0
+
+
 def test_unverified_pricing_refuses_the_paid_path(conn, monkeypatch):
+    monkeypatch.setenv("OPENAI_REAL_FIELDS_PERMITTED", "yes")
     monkeypatch.delenv("OPENAI_PRICE_INPUT_PER_MTOK_USD", raising=False)
     monkeypatch.delenv("OPENAI_PRICE_OUTPUT_PER_MTOK_USD", raising=False)
     assert chaser.generate_model_draft(conn, settings(), PACKET) is None
@@ -70,6 +82,7 @@ def test_the_attempt_limit_is_24(conn):
 
 
 def test_a_model_draft_settles_its_reservation(conn, monkeypatch):
+    monkeypatch.setenv("OPENAI_REAL_FIELDS_PERMITTED", "yes")
     monkeypatch.setenv("OPENAI_PRICE_INPUT_PER_MTOK_USD", "1")
     monkeypatch.setenv("OPENAI_PRICE_OUTPUT_PER_MTOK_USD", "2")
     captured = {}
@@ -92,6 +105,7 @@ def test_a_model_draft_settles_its_reservation(conn, monkeypatch):
 
 
 def test_a_timeout_keeps_the_reservation_and_falls_back(conn, monkeypatch):
+    monkeypatch.setenv("OPENAI_REAL_FIELDS_PERMITTED", "yes")
     monkeypatch.setenv("OPENAI_PRICE_INPUT_PER_MTOK_USD", "1")
     monkeypatch.setenv("OPENAI_PRICE_OUTPUT_PER_MTOK_USD", "2")
 
