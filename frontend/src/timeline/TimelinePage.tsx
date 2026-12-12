@@ -315,7 +315,7 @@ export function TimelinePage({ view, list, materialId }: {
   const currentPump = board.pumps.find(p => p.productId === pump)?.productId ?? board.pumps.find((p) => p.firstOpenDay)?.productId ?? board.pumps[0]?.productId;
 
   return (
-    <SourcesProvider evidence={evidence} overlay>
+    <SourcesProvider evidence={evidence}>
       <div className="tlm">
         {view === 'pumps' && !currentPump && <p>No pumps in this production plan.</p>}
         {currentPump && (view === 'pumps' || alloc[currentPump]) && (

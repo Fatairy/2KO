@@ -1839,12 +1839,17 @@ textarea:focus-visible {
   max-width: none;
 }
 
-/* Overlay mode (the part page: timeline and part details): an opened source pops up in the middle of the
+/* Sources everywhere: an opened source pops up in the middle of the
    screen over a dimmed, slightly blurred page, so nothing behind it moves. The title bar stays put while
    the sources scroll; it sits above the timeline's problem pop-up. */
 .with-sources.is-overlay,
 .with-sources.is-overlay.has-panel {
   display: block;
+}
+
+/* The pop-up's own layer at the app root takes no place in the page layout. */
+.with-sources.is-overlay.source-layer {
+  display: contents;
 }
 
 .source-scrim {
