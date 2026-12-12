@@ -73,6 +73,7 @@ Folder: `frontend/`.
 | Simplify Parts and open next actions in a pop-up | ✅ | parts-ui | `ui/parts-view` | Urgency groups, forecast-first layout and action dialog. Build, 145 tests, keyboard checks and synthetic supplier and shipment reviews passed. |
 | Compact Parts sidebar | ✅ | parts-ui | `ui/parts-view` | Shorter groups and rows, clear refresh controls. Build, 145 tests, keyboard and mobile checks, and synthetic reload passed. |
 | Trim repetitive copy in Parts | ✅ | parts-ui | `ui/parts-view` | Removed duplicate captions and workflow instructions; build, 145 tests and browser fixture checks passed. |
+| Collapse forecast metadata in Parts | 🔧 | parts-ui | `ui/parts-view` | Group forecast sources, stock basis, and version under Forecast details. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
