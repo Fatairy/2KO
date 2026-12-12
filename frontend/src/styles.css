@@ -1839,8 +1839,8 @@ textarea:focus-visible {
   max-width: none;
 }
 
-/* Overlay mode (the timeline): an opened source slides in over the page, like the problem drawer,
-   so the timeline keeps its width and position. It sits above that drawer when opened from it. */
+/* Overlay mode (the part page: timeline and part details): an opened source pops up in the middle of the
+   screen over a dimmed page, so nothing behind it moves. It sits above the timeline's problem drawer. */
 .with-sources.is-overlay,
 .with-sources.is-overlay.has-panel {
   display: block;
@@ -1850,10 +1850,10 @@ textarea:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 44;
-  background: rgba(17, 24, 39, 0.12);
+  background: rgba(10, 16, 28, 0.45);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s;
+  transition: opacity 0.16s;
 }
 
 .source-scrim.on {
@@ -1864,24 +1864,25 @@ textarea:focus-visible {
 .with-sources.is-overlay .source-panel,
 .with-sources.is-overlay .source-panel.is-open {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: auto;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
   z-index: 45;
-  width: min(560px, 92vw);
-  max-height: none;
+  width: min(880px, calc(100vw - 32px));
+  max-height: min(86dvh, 900px);
   margin: 0;
   overflow: auto;
-  border-radius: 0;
-  border-width: 0 0 0 1px;
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.1);
-  animation: source-slide-in 0.18s ease;
+  border-radius: 16px;
+  border-width: 1px;
+  box-shadow: var(--shadow-pop, 0 24px 64px rgba(0, 0, 0, 0.28));
+  transform: translate(-50%, -50%);
+  animation: source-pop-in 0.16s ease;
 }
 
-@keyframes source-slide-in {
-  from { transform: translateX(105%); }
-  to { transform: none; }
+@keyframes source-pop-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

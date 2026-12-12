@@ -173,7 +173,7 @@ interface SourcesProviderProps {
   defaultSource?: { ids: string[]; title: string } | null;
   /** Opened on arrival, for example from a link to one source. */
   initialOpen?: { ids: string[]; title: string; claimId?: string } | null;
-  /** Open sources in a panel over the page (like the timeline's problem drawer), so the page never reflows. */
+  /** Open sources as a pop-up in the middle of the screen, over a dimmed page, so the page never reflows. */
   overlay?: boolean;
 }
 
@@ -239,7 +239,8 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
         <div className="with-sources-main">{children}</div>
         {overlay && <div className={`source-scrim${open ? ' on' : ''}`} onClick={close} aria-hidden="true" />}
         {panel && (
-          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby={titleId} hidden={!shown}>
+          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby={titleId} hidden={!shown}
+            role={overlay && open ? 'dialog' : undefined} aria-modal={overlay && open ? true : undefined}>
             <div className="source-panel-head">
               <h2 id={titleId} tabIndex={-1} ref={headingRef}>
                 {panel.title}

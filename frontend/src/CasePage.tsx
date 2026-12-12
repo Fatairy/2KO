@@ -166,7 +166,7 @@ export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps
   );
 
   const overview = (
-    <SourcesProvider evidence={evidenceById}>
+    <SourcesProvider evidence={evidenceById} overlay>
       <header className="case-header">
         <div className="case-title-row">
           <h1>{part}</h1>
