@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { api, type CaseDetail, type Evidence, type Forecast, type Mode, type Proposal, type ProposalAllocation, type RecordedSend, type ReplayScenario, type ReviewResponse } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, api, type CaseDetail, type Evidence, type Forecast, type Mode, type Proposal, type ProposalAllocation, type RecordedSend, type ReplayScenario, type ReviewResponse } from './api';
 import { Badge, Field, SourceLink, TableScroll, domId, type Perform } from './components';
+import { useHeldToken } from './operatorToken';
 import { lateQuantity } from './story';
 import {
   dayStateWords,
@@ -154,8 +155,22 @@ function DemoReplyPicker({ send, scenarios, caseId, busy, perform, reload, focus
   );
 }
 
+/** How often the open case page checks Gmail on its own. */
+export const AUTO_CHECK_MS = 2 * 60 * 1000;
+/** Errors that a later check cannot fix by itself: the automatic check stops and says why. */
+const STOP_CODES = new Set(['mailbox_unavailable', 'mailbox_mismatch', 'send_not_confirmed', 'live_only', 'case_retired']);
+
+type AutoState =
+  | { kind: 'waiting_token' }
+  | { kind: 'idle'; lastAt: Date | null; nextAt: Date; note: string | null }
+  | { kind: 'checking' }
+  | { kind: 'stopped'; reason: string };
+
+const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps) {
-  const send = detail.recordedSends.find((x) => x.status === 'sent');
+  // The newest confirmed send: replies to it are what the planner is waiting for.
+  const send = [...detail.recordedSends].reverse().find((x) => x.status === 'sent');
   const check = async () => {
     if (!send) return;
     const r = await perform(
@@ -165,6 +180,7 @@ function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps)
     );
     if (r) await reload();
   };
+  const auto = useAutoReplyCheck(detail, send, busy, reload);
   return (
     <section className="callout" aria-labelledby="gmail-check-heading">
       <h4 id="gmail-check-heading">Check Gmail replies</h4>
@@ -175,8 +191,120 @@ function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps)
         </button>
       </div>
       {!send && <p className="muted small">Available after an email has been sent.</p>}
+      {send && <AutoCheckLine state={auto.state} found={auto.found} onResume={auto.resume} />}
     </section>
   );
+}
+
+function AutoCheckLine({ state, found, onResume }: { state: AutoState; found: string | null; onResume: () => void }) {
+  return (
+    <>
+      <p className="muted small">
+        {state.kind === 'waiting_token' && 'Automatic check every 2 minutes starts once the operator token is entered (it is asked for when you send or check).'}
+        {state.kind === 'checking' && 'Checking the mailbox…'}
+        {state.kind === 'idle' &&
+          `Automatic check every 2 minutes while this page is open. ${state.lastAt ? `Last checked ${clock(state.lastAt)}. ` : ''}Next check around ${clock(state.nextAt)}.${state.note ? ` ${state.note}` : ''}`}
+        {state.kind === 'stopped' && `Automatic check stopped: ${state.reason}`}
+      </p>
+      {state.kind === 'stopped' && (
+        <div className="actions">
+          <button type="button" className="btn" onClick={onResume}>
+            Resume automatic check
+          </button>
+        </div>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {found ?? ''}
+      </p>
+      {found && <p className="small">{found}</p>}
+    </>
+  );
+}
+
+/**
+ * Checks Gmail for replies every AUTO_CHECK_MS while the case page is open and visible.
+ * Uses only a token that was already entered (never prompts), skips a round while another action
+ * runs, and stops on errors that only a person can fix.
+ */
+function useAutoReplyCheck(detail: CaseDetail, send: RecordedSend | undefined, busy: string | null, reload: () => Promise<void>) {
+  const heldToken = useHeldToken();
+  const [state, setState] = useState<AutoState>({ kind: 'waiting_token' });
+  const [found, setFound] = useState<string | null>(null);
+  const [runId, setRunId] = useState(0);
+  const busyRef = useRef(busy);
+  const reloadRef = useRef(reload);
+  const knownRef = useRef(new Set(detail.proposals.map((p) => p.id)));
+  busyRef.current = busy;
+  reloadRef.current = reload;
+  knownRef.current = new Set(detail.proposals.map((p) => p.id));
+
+  const caseId = detail.id;
+  const sendId = send?.id;
+  useEffect(() => {
+    if (!sendId) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    let running = false;
+    let lastAt: Date | null = null;
+
+    const schedule = (delay: number, note: string | null = null) => {
+      if (cancelled) return;
+      const nextAt = new Date(Date.now() + delay);
+      setState(heldToken() ? { kind: 'idle', lastAt, nextAt, note } : { kind: 'waiting_token' });
+      timer = window.setTimeout(() => void tick(), delay);
+    };
+
+    const tick = async () => {
+      if (cancelled || running) return;
+      const token = heldToken();
+      // Wait for the token, a visible page and no other action, then try again shortly.
+      if (!token || document.visibilityState !== 'visible' || busyRef.current !== null) {
+        schedule(token ? 15_000 : 5_000);
+        return;
+      }
+      running = true;
+      setState({ kind: 'checking' });
+      try {
+        const result = await api.syncReplies(caseId, sendId, token);
+        lastAt = new Date();
+        const fresh = result.proposals.filter((p) => !knownRef.current.has(p.id));
+        if (fresh.length > 0) {
+          setFound(`New reply from ${fresh[0].sender ?? 'the supplier'} at ${clock(lastAt)}. It is listed below for review.`);
+          await reloadRef.current();
+        }
+        schedule(AUTO_CHECK_MS);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.code === 'sync_in_progress') {
+          schedule(AUTO_CHECK_MS);
+        } else if (err instanceof ApiError && (err.status === 401 || STOP_CODES.has(err.code))) {
+          setState({ kind: 'stopped', reason: err.status === 401 ? 'the operator token was rejected. Check manually to enter it again.' : err.message });
+        } else {
+          lastAt = new Date();
+          schedule(AUTO_CHECK_MS, `The last check failed (${err instanceof Error ? err.message : 'unknown error'}); it will try again.`);
+        }
+      } finally {
+        running = false;
+      }
+    };
+
+    // A page that comes back into view checks soon instead of waiting out the full interval.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !running) {
+        window.clearTimeout(timer);
+        schedule(1_000);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    schedule(heldToken() ? 1_000 : 5_000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [caseId, sendId, heldToken, runId]);
+
+  return { state, found, resume: () => setRunId((n) => n + 1) };
 }
 
 function PasteReplyForm({ detail, busy, perform, reload }: ReplyProps) {

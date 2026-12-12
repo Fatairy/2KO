@@ -15,6 +15,8 @@ interface Prompt {
 }
 
 const WriterContext = createContext<WriteFn | null>(null);
+// Background jobs (the automatic Gmail check) use the held token only and never open the prompt.
+const HeldTokenContext = createContext<(() => string | null) | null>(null);
 
 export function TokenProvider({ children }: { children: ReactNode }) {
   const tokenRef = useRef<string | null>(null);
@@ -48,7 +50,9 @@ export function TokenProvider({ children }: { children: ReactNode }) {
     [ask],
   );
 
+  const held = useCallback(() => tokenRef.current, []);
   return (
+    <HeldTokenContext.Provider value={held}>
     <WriterContext.Provider value={write}>
       {children}
       {prompt && (
@@ -61,6 +65,7 @@ export function TokenProvider({ children }: { children: ReactNode }) {
         />
       )}
     </WriterContext.Provider>
+    </HeldTokenContext.Provider>
   );
 }
 
@@ -68,6 +73,13 @@ export function useWriter(): WriteFn {
   const write = useContext(WriterContext);
   if (!write) throw new Error('useWriter must be used inside TokenProvider');
   return write;
+}
+
+/** The operator token if one was already entered, else null. Never prompts. */
+export function useHeldToken(): () => string | null {
+  const held = useContext(HeldTokenContext);
+  if (!held) throw new Error('useHeldToken must be used inside TokenProvider');
+  return held;
 }
 
 function TokenDialog({ message, onDone }: { message: string; onDone: (token: string | null) => void }) {

@@ -176,6 +176,19 @@ def test_list_replies_reads_headers_strips_quotes_and_uses_berlin_time():
     assert caller.calls[0][1]["page_size"] == 20
 
 
+def test_list_replies_does_not_download_messages_already_on_file():
+    caller = FakeCaller(
+        search_gmail_messages=(False, search_text(("r-1", "t-1", "Re: [Chase C-005]", "a@b.invalid", "x"),
+                                                  ("r-2", "t-1", "Re: [Chase C-005]", "a@b.invalid", "x"))),
+        get_gmail_message_content=(False, message_text("r-2", "Re: [Chase C-005]", "a@b.invalid",
+                                                       "Sat, 12 Dec 2026 08:15:00 +0000", "Monday works.")),
+    )
+    replies = adapter(caller).list_replies(chase_reference="[Chase C-005]", sender="a@b.invalid",
+                                           since="2026-12-12T09:00:00", skip_ids={"r-1"})
+    assert [r.message_id for r in replies] == ["r-2"]
+    assert [a["message_id"] for n, a in caller.calls if n == "get_gmail_message_content"] == ["r-2"]
+
+
 def test_a_reply_without_a_text_body_has_an_empty_body():
     caller = FakeCaller(
         search_gmail_messages=(False, search_text(("r-2", "t-2", "Re: [Chase C-004]", "a@b.invalid", "x"))),
@@ -244,6 +257,9 @@ def test_sync_files_a_gmail_reply_once_for_review(tmp_path, data_dir, monkeypatc
     assert fake.last_query["chase_reference"] == sent["chaseReference"] and fake.last_query["sender"] == sent["recipient"]
     second = client.post(url, json={"sendId": sent["id"]}, headers=AUTH).json()["proposals"]
     assert [p["id"] for p in second] == [proposal["id"]]
+    assert fake.last_query["skip_ids"] == {"r-9"}  # the repeat check does not download it again
+    fake.replies = []  # nothing new in the mailbox: the reply on file is still reported
+    assert [p["id"] for p in client.post(url, json={"sendId": sent["id"]}, headers=AUTH).json()["proposals"]] == [proposal["id"]]
     assert len(client.get(f"/api/cases/{CARTON_ID}").json()["proposals"]) == 1
     assert len(fake.sent) == 1  # reading never sends
 

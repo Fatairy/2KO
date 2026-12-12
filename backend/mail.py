@@ -273,13 +273,20 @@ class GmailAdapter:
             return None  # zero or several matches keep the outcome unknown
         return SentMatch(message_id=matches[0]["id"], thread_id=matches[0].get("thread_id", ""))
 
-    def list_replies(self, *, chase_reference: str, sender: str, since: str, limit: int = 20) -> list[ReplyMessage]:
-        """Replies from the expected supplier that carry the chase reference, received since `since`."""
+    def list_replies(self, *, chase_reference: str, sender: str, since: str, limit: int = 20,
+                     skip_ids: frozenset[str] | set[str] = frozenset()) -> list[ReplyMessage]:
+        """Replies from the expected supplier that carry the chase reference, received since `since`.
+
+        Messages in `skip_ids` (already on file) are not downloaded again, so a repeated check
+        costs one search call when nothing new arrived.
+        """
         after = _epoch(since) - 60
         query = f'from:{_query_value(sender)} subject:"{_query_value(chase_reference)}" -in:sent after:{after}'
         rows = parse_search(self._read("search_gmail_messages", {"query": query, "page_size": limit}))
         replies: list[ReplyMessage] = []
         for row in rows[:limit]:
+            if row["id"] in skip_ids:
+                continue
             msg = parse_message(self._read("get_gmail_message_content", {
                 "message_id": row["id"], "format": "full", "body_format": "text", "include_headers": True}))
             address = parseaddr(msg.get("From", ""))[1].lower()

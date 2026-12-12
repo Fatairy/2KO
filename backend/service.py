@@ -886,9 +886,11 @@ class Service:
                 raise ApiError(409, "sync_in_progress", "a mailbox check for this send is already running")
             _SYNC_BUSY.add(send_id)
         try:
+            known = {row["locator"][len("gmail:"):] for row in self.conn.execute(
+                "SELECT locator FROM evidence WHERE case_id = ? AND locator LIKE 'gmail:%'", (case_id,))}
             try:
                 replies = adapter.list_replies(chase_reference=send["chase_reference"], sender=send["recipient"],
-                                               since=send["sent_at"] or send["approved_at"])
+                                               since=send["sent_at"] or send["approved_at"], skip_ids=known)
             except mail.MailNotConfigured as exc:
                 raise ApiError(409, "mailbox_unavailable", str(exc))
             except Exception as exc:
@@ -897,7 +899,11 @@ class Service:
         finally:
             with _SYNC_GUARD:
                 _SYNC_BUSY.discard(send_id)
-        return {"proposals": [self._proposal_by_id(pid) for pid in dict.fromkeys(found)]}
+        # Every Gmail reply on file for this send, plus any pasted reply that a Gmail message matched.
+        on_file = [row["id"] for row in self.conn.execute(
+            "SELECT id FROM proposals WHERE case_id = ? AND send_id = ? AND source = 'gmail_metadata' ORDER BY received_at, id",
+            (case_id, send_id))]
+        return {"proposals": [self._proposal_by_id(pid) for pid in dict.fromkeys(on_file + found)]}
 
     def _file_gmail_reply(self, case_id: str, send: sqlite3.Row, alloc: dict[str, Any], reply: Any) -> str | None:
         """Store one Gmail reply as evidence plus a proposal. Returns the proposal ID, or None if ignored."""
