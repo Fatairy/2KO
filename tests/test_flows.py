@@ -215,3 +215,41 @@ def test_a_portal_outage_keeps_the_prior_snapshot_and_local_reload_still_works(t
     assert result["snapshotId"] == prior
     again = service.refresh("local")  # local reload is unaffected
     assert again["lastRefresh"]["result"] == "unchanged"
+
+
+# ---------------------------------------------------------------- manual correction (replay fixture, labelled)
+
+
+def test_a_planner_correction_previews_and_accepts_a_pending_reply(tmp_path, data_dir):
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, db="correction.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    sent = approved(client)
+    url = f"/api/cases/{CARTON_ID}/replay-reply"
+    proposal = client.post(url, json={"sendId": sent["send"]["id"], "scenario": "pending"}, headers=AUTH).json()
+    assert proposal["state"] == "needs_review" and "Estimate only" in proposal["reason"]
+    case = client.get(f"/api/cases/{CARTON_ID}").json()
+    preview_url = f"/api/cases/{CARTON_ID}/reviews/preview"
+    rows = [{"date": "2026-12-18", "time": "05:59", "quantity": 6000}]
+    no_correction = client.post(preview_url, json={"expectedRevision": case["revision"], "proposalId": proposal["id"],
+                                                   "allocations": rows, "evidenceIds": [], "manualCorrection": None}, headers=AUTH)
+    assert no_correction.status_code == 409 and no_correction.json()["code"] == "correction_required"
+    correction = {"allocationId": CARTON_ALLOC, "sendId": sent["send"]["id"], "sender": sent["send"]["recipient"],
+                  "senderAttested": True, "sourceEvidenceId": proposal["evidenceIds"][0],
+                  "sourceQuote": "We expect to deliver 6,000 cartons for Friday 18 December before 06:00",
+                  "milestone": "dock_eta", "commitment": "confirmed",
+                  "associationReason": "Reply names the same send and the same Friday quantity; planner confirms the slot"}
+    fabricated = dict(correction, sourceQuote="We will deliver 9,000 cartons on Monday")
+    bad = client.post(preview_url, json={"expectedRevision": case["revision"], "proposalId": proposal["id"], "allocations": rows,
+                                         "evidenceIds": [], "manualCorrection": fabricated}, headers=AUTH)
+    assert bad.status_code == 422 and bad.json()["code"] == "quote_not_in_reply"
+    pv = client.post(preview_url, json={"expectedRevision": case["revision"], "proposalId": proposal["id"], "allocations": rows,
+                                        "evidenceIds": [], "manualCorrection": correction}, headers=AUTH).json()
+    assert pv["forecast"]["working"]["days"][-1]["closing"] == 400
+    accepted = client.post(f"/api/cases/{CARTON_ID}/reviews", json={
+        "expectedRevision": case["revision"], "reason": "corrected from the pending reply", "targetType": "proposal",
+        "decision": "accept", "targetId": proposal["id"], "previewId": pv["previewId"], "allocations": rows}, headers=AUTH)
+    assert accepted.status_code == 200
+    final = accepted.json()["case"]
+    stored = [p for p in final["proposals"] if p["id"] == proposal["id"]][0]
+    assert stored["state"] == "accepted" and stored["manualCorrection"]["senderAttested"] is True
+    assert final["working"]["days"][-1]["closing"] == 400

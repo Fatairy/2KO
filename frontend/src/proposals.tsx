@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, type CaseDetail, type Evidence, type Mode, type Proposal, type ReviewResponse } from './api';
+import { api, type CaseDetail, type Evidence, type Mode, type ProposalAllocation, type Proposal, type ReviewResponse } from './api';
 import { Badge, EvidenceRefs, Field, TableScroll, domId, type Perform } from './components';
 import { PreviewComparison } from './forecast';
 import {
@@ -25,6 +25,7 @@ interface ProposalsProps {
 export function ProposalsSection(props: ProposalsProps) {
   return (
     <>
+      {props.mode === 'live' && <GmailReplyCheck {...props} />}
       <PasteReplyForm {...props} />
       {props.detail.proposals.length === 0 ? (
         <p className="muted">No supplier replies yet. Replies appear here after a send, from Gmail, paste or a replay fixture.</p>
@@ -32,6 +33,31 @@ export function ProposalsSection(props: ProposalsProps) {
         props.detail.proposals.map((p) => <ProposalCard key={p.id} proposal={p} {...props} />)
       )}
     </>
+  );
+}
+
+function GmailReplyCheck({ detail, busy, perform, reload }: ProposalsProps) {
+  const send = detail.recordedSends.find((x) => x.status === 'sent');
+  const check = async () => {
+    if (!send) return;
+    const r = await perform(
+      'gmail-sync',
+      (t) => api.syncReplies(detail.id, send.id, t),
+      (result) => `Checked the mailbox. ${result.proposals.length} reply proposal(s) found.`,
+    );
+    if (r) await reload();
+  };
+  return (
+    <section className="callout" aria-labelledby="gmail-check-heading">
+      <h4 id="gmail-check-heading">Check Gmail replies</h4>
+      <p className="muted small">Reads the registered mailbox for replies to a confirmed send. Reading is not configured in this demo, so the check reports that and fetches nothing.</p>
+      <div className="actions">
+        <button type="button" className="btn" disabled={!send || busy !== null} onClick={() => void check()}>
+          Check Gmail replies
+        </button>
+      </div>
+      {!send && <p className="muted small">Available once a send is confirmed.</p>}
+    </section>
   );
 }
 
@@ -112,6 +138,103 @@ function PasteReplyForm({ detail, mode, busy, perform, reload }: ProposalsProps)
   );
 }
 
+function CorrectionForm({
+  proposal,
+  detail,
+  busy,
+  perform,
+  reload,
+  onPreviewed,
+}: {
+  proposal: Proposal;
+  detail: CaseDetail;
+  busy: string | null;
+  perform: ProposalsProps['perform'];
+  reload: () => Promise<void>;
+  onPreviewed: (rows: ProposalAllocation[]) => void;
+}) {
+  const idBase = domId('correction', proposal.id);
+  const [date, setDate] = useState('2026-12-18');
+  const [time, setTime] = useState('05:59');
+  const [quantity, setQuantity] = useState('6000');
+  const [quote, setQuote] = useState(proposal.quote ?? '');
+  const [attest, setAttest] = useState(false);
+  const [association, setAssociation] = useState('');
+  const qty = Number(quantity);
+  const ready = attest && quote.trim() !== '' && association.trim() !== '' && date !== '' && Number.isInteger(qty) && qty > 0;
+
+  const submit = async () => {
+    const rows: ProposalAllocation[] = [{ date, time: time || null, quantity: qty }];
+    const r = await perform(
+      `correct-${proposal.id}`,
+      (t) =>
+        api.previewReview(
+          detail.id,
+          {
+            expectedRevision: detail.revision,
+            proposalId: proposal.id,
+            allocations: rows,
+            evidenceIds: proposal.evidenceIds,
+            manualCorrection: {
+              allocationId: proposal.allocationId as string,
+              sendId: proposal.sendId as string,
+              sender: proposal.sender ?? '',
+              senderAttested: attest,
+              sourceEvidenceId: proposal.evidenceIds[0] ?? null,
+              sourceQuote: quote.trim(),
+              milestone: 'dock_eta',
+              commitment: 'confirmed',
+              associationReason: association.trim(),
+            },
+          },
+          t,
+        ),
+      'Correction previewed. Compare it with the current forecast, then accept.',
+    );
+    if (r) {
+      onPreviewed(rows);
+      await reload();
+    }
+  };
+
+  return (
+    <section className="callout" aria-labelledby={`${idBase}-heading`}>
+      <h4 id={`${idBase}-heading`}>Manual correction</h4>
+      <p className="muted small">This reply needs review. Enter the dock date and quantity the quote confirms, attest the sender, and give a reason. The forecast changes only when you accept the preview.</p>
+      <div className="field-block">
+        <label htmlFor={`${idBase}-date`}>Dock date</label>
+        <input id={`${idBase}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <div className="field-block">
+        <label htmlFor={`${idBase}-time`}>Dock time (optional)</label>
+        <input id={`${idBase}-time`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+      </div>
+      <div className="field-block">
+        <label htmlFor={`${idBase}-qty`}>Quantity (cartons)</label>
+        <input id={`${idBase}-qty`} type="number" min={1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+      </div>
+      <div className="field-block">
+        <label htmlFor={`${idBase}-quote`}>Quote from the reply (verbatim)</label>
+        <textarea id={`${idBase}-quote`} rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} />
+      </div>
+      <div className="field-block">
+        <label htmlFor={`${idBase}-assoc`}>Why this reply answers this send</label>
+        <input id={`${idBase}-assoc`} type="text" value={association} onChange={(e) => setAssociation(e.target.value)} />
+      </div>
+      <div className="field-block">
+        <label>
+          <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} /> I attest the sender and the time of this reply
+        </label>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={!ready || busy !== null} onClick={() => void submit()}>
+          Preview correction
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function commitmentLabel(value: string | null): string {
   switch (value) {
     case 'confirmed':
@@ -127,8 +250,10 @@ function commitmentLabel(value: string | null): string {
 
 function ProposalCard({ proposal, detail, busy, perform, reload, applyCase, evidenceById }: ProposalsProps & { proposal: Proposal }) {
   const [reason, setReason] = useState('');
+  const [correctionRows, setCorrectionRows] = useState<ProposalAllocation[] | null>(null);
   const reviewable = proposal.state === 'ready' || proposal.state === 'needs_review';
   const previewable = proposal.state === 'ready' && proposal.allocations !== null && proposal.allocations.length > 0 && proposal.allocationId !== null;
+  const correctable = proposal.state === 'needs_review' && proposal.allocationId !== null && proposal.sendId !== null;
   const hasPreview = proposal.previewId !== null && proposal.preview !== null;
   const reasonOk = reason.trim() !== '';
   const idBase = domId('proposal', proposal.id);
@@ -154,8 +279,9 @@ function ProposalCard({ proposal, detail, busy, perform, reload, applyCase, evid
       `${decision}-${proposal.id}`,
       (t) => {
         if (decision === 'accept') {
-          if (!proposal.previewId || !proposal.allocations) throw new Error('Preview the reply before accepting it.');
-          const allocations = proposal.allocations.map((a) => ({ date: a.date, time: a.time, quantity: a.quantity }));
+          const rows = proposal.state === 'needs_review' ? correctionRows : proposal.allocations;
+          if (!proposal.previewId || !rows) throw new Error('Preview the reply before accepting it.');
+          const allocations = rows.map((a) => ({ date: a.date, time: a.time, quantity: a.quantity }));
           return api.submitReview(
             detail.id,
             { expectedRevision: detail.revision, reason: reason.trim(), targetType: 'proposal', decision: 'accept', targetId: proposal.id, previewId: proposal.previewId, allocations },
@@ -237,6 +363,17 @@ function ProposalCard({ proposal, detail, busy, perform, reload, applyCase, evid
         <p className="muted">Run Preview to see how the working forecast would change. Nothing is changed by previewing.</p>
       )}
 
+      {correctable && (
+        <CorrectionForm
+          proposal={proposal}
+          detail={detail}
+          busy={busy}
+          perform={perform}
+          reload={reload}
+          onPreviewed={(rows) => setCorrectionRows(rows)}
+        />
+      )}
+
       {reviewable ? (
         <form className="stack" onSubmit={(e) => e.preventDefault()}>
           <div className="actions">
@@ -244,10 +381,8 @@ function ProposalCard({ proposal, detail, busy, perform, reload, applyCase, evid
               Preview
             </button>
           </div>
-          {!previewable && (
-            <p className="muted small">
-              Preview needs a ready reply with an identified allocation. A reply that needs review must be completed with a manual correction, which this screen does not support yet.
-            </p>
+          {!previewable && !correctable && (
+            <p className="muted small">Preview needs a ready reply with an identified allocation.</p>
           )}
           <div className="field-block">
             <label htmlFor={`${idBase}-reason`}>Reason for this decision (required)</label>

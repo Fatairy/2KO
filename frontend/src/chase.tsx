@@ -284,6 +284,7 @@ function SendBlock({ send, busy, perform, reload }: { send: RecordedSend; busy: 
 const SCENARIOS: { value: ReplayScenario; label: string }[] = [
   { value: 'split', label: 'Split: 6,000 Friday 18 December before shift, 14,000 Monday 21 December' },
   { value: 'slip', label: 'Slip: all 20,000 on Monday 21 December' },
+  { value: 'pending', label: 'Pending: an estimate, not confirmed (needs a manual correction)' },
 ];
 
 function ReplayReplyPanel({ caseId, send, busy, perform, reload }: { caseId: string; send: RecordedSend; busy: string | null; perform: Perform; reload: () => Promise<void> }) {

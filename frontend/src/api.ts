@@ -275,7 +275,7 @@ export interface SpendSummary {
   ceilingUsd: number;
 }
 
-export type ReplayScenario = 'split' | 'slip';
+export type ReplayScenario = 'split' | 'slip' | 'pending';
 
 export interface PasteReplyBody {
   sendId: string | null;
@@ -285,12 +285,24 @@ export interface PasteReplyBody {
   pastedMessageReference: string | null;
 }
 
+export interface ManualCorrection {
+  allocationId: string;
+  sendId: string;
+  sender: string;
+  senderAttested: boolean;
+  sourceEvidenceId: string | null;
+  sourceQuote: string;
+  milestone: 'dock_eta';
+  commitment: 'confirmed';
+  associationReason: string;
+}
+
 export interface PreviewRequest {
   expectedRevision: number;
   proposalId: string;
   allocations: ProposalAllocation[];
   evidenceIds: string[];
-  manualCorrection: null;
+  manualCorrection: ManualCorrection | null;
 }
 
 export type ReviewRequest =
@@ -377,6 +389,9 @@ export const api = {
 
   reconcileSend: (sendId: string, token: string) =>
     request<RecordedSend>('POST', `/sends/${enc(sendId)}/reconcile`, undefined, token),
+
+  syncReplies: (caseId: string, sendId: string, token: string) =>
+    request<{ proposals: Proposal[] }>('POST', `/cases/${enc(caseId)}/replies/sync`, { sendId }, token),
 
   pasteReply: (caseId: string, body: PasteReplyBody, token: string) =>
     request<Proposal>('POST', `/cases/${enc(caseId)}/replies`, body, token),

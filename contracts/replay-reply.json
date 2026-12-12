@@ -8,8 +8,16 @@
       "milestone": "dock_eta",
       "commitment": "confirmed",
       "allocations": [
-        {"date": "2026-12-18", "time": "05:30", "quantity": 6000},
-        {"date": "2026-12-21", "time": null, "quantity": 14000}
+        {
+          "date": "2026-12-18",
+          "time": "05:30",
+          "quantity": 6000
+        },
+        {
+          "date": "2026-12-21",
+          "time": null,
+          "quantity": 14000
+        }
       ]
     },
     "slip": {
@@ -19,7 +27,27 @@
       "milestone": "dock_eta",
       "commitment": "confirmed",
       "allocations": [
-        {"date": "2026-12-21", "time": null, "quantity": 20000}
+        {
+          "date": "2026-12-21",
+          "time": null,
+          "quantity": 20000
+        }
+      ]
+    },
+    "pending": {
+      "label": "Pending: an estimate that the dock slot is not confirmed (needs a planner correction)",
+      "state": "needs_review",
+      "reason": "Estimate only: the reply does not confirm a dock slot, so it cannot be ready without a planner correction.",
+      "body": "Hello planner,\n\nThe booked load is delayed at our side.\n\nWe expect to deliver 6,000 cartons for Friday 18 December before 06:00, pending confirmation of the dock slot.\n\nBest regards,\nSupplier planning (synthetic)",
+      "quote": "We expect to deliver 6,000 cartons for Friday 18 December before 06:00",
+      "milestone": "unknown",
+      "commitment": "estimated",
+      "allocations": [
+        {
+          "date": "2026-12-18",
+          "time": "05:59",
+          "quantity": 6000
+        }
       ]
     }
   }

@@ -703,6 +703,7 @@ class Service:
         if existing is not None:
             return self._proposal_by_id(existing["id"])
         allocs = fixture["allocations"]
+        state = fixture.get("state", "ready")
         check = radar.preview_candidate_ok(
             {"balance": alloc["quantity"]}, [{"quantity": a["quantity"]} for a in allocs]
         )
@@ -722,11 +723,11 @@ class Service:
             )
             self.conn.execute(
                 "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,?)",
-                (pid, case_id, send_id, fingerprint, alloc["id"], alloc["poLineId"], alloc["shipmentId"], "dock_eta", "confirmed",
-                 "replay_fixture", send["recipient"], received, "ready",
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?)",
+                (pid, case_id, send_id, fingerprint, alloc["id"], alloc["poLineId"], alloc["shipmentId"], fixture.get("milestone", "dock_eta"), fixture.get("commitment", "confirmed"),
+                 "replay_fixture", send["recipient"], received, state,
                  radar.to_json([{"date": a["date"], "time": a["time"], "quantity": a["quantity"]} for a in allocs]),
-                 fixture["quote"], fixture["body"], json.dumps([ev_id]), base),
+                 fixture["quote"], fixture["body"], json.dumps([ev_id]), fixture.get("reason"), base),
             )
         return self._proposal_by_id(pid)
 
