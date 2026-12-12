@@ -8,12 +8,12 @@ import { demoPickers, ForecastStep, isReviewableProposal, ReplyStep, ReviewedRep
 type StepNumber = 1 | 2 | 3 | 4;
 type WorkflowStep = StepNumber | 5 | 6;
 const WORKFLOW_STEPS = [
-  { number: 1, label: 'Draft email', title: 'Ask the supplier' },
-  { number: 2, label: 'Approve email', title: 'Approve and send' },
-  { number: 3, label: 'Supplier reply', title: 'Collect the supplier’s reply' },
-  { number: 4, label: 'Review reply', title: 'Review the reply' },
-  { number: 5, label: 'Preview forecast', title: 'Preview the forecast' },
-  { number: 6, label: 'Decision', title: 'Decide on the forecast' },
+  { number: 1, label: 'Draft email', short: 'Draft', title: 'Which delivery needs confirmation?' },
+  { number: 2, label: 'Approve email', short: 'Approve', title: 'Review the email before sending' },
+  { number: 3, label: 'Supplier reply', short: 'Reply', title: 'Collect the supplier’s reply' },
+  { number: 4, label: 'Review reply', short: 'Review', title: 'Check the supplier’s offer' },
+  { number: 5, label: 'Preview forecast', short: 'Preview', title: 'How would stock change?' },
+  { number: 6, label: 'Decision', short: 'Decide', title: 'Decide on the forecast' },
 ] as const;
 
 const PHASE_STEP: Record<ReviewPhase, WorkflowStep> = { reply: 4, correction: 5, preview: 5, decision: 6, reject: 6 };
@@ -81,6 +81,7 @@ export function Stepper(props: StepperProps) {
 
   const pending = detail.proposals.filter(isReviewableProposal).reverse();
   const proposal = pending.find((p) => p.id === review?.proposalId) ?? pending[0];
+  const hasDraft = detail.drafts.some(d => d.state === 'draft');
   const savedPhase = review && review.proposalId === proposal?.id ? review.phase : 'reply';
   // Browsing another stage stays local. A new draft, send or reply moves the workflow forward.
   const progress = `${state.step}:${state.allDone}:${detail.drafts.map((d) => d.state).join(',')}:${detail.recordedSends.map((s) => s.status).join(',')}:${detail.proposals.map((p) => p.state).join(',')}`;
@@ -89,8 +90,14 @@ export function Stepper(props: StepperProps) {
   const phase: ReviewPhase = step === 5
     ? savedPhase === 'correction' ? 'correction' : 'preview'
     : step === 6 ? savedPhase === 'reject' ? 'reject' : 'decision' : 'reply';
-  const title = phase === 'correction' ? 'Confirm delivery details' : phase === 'reject' ? 'Reject the reply' : WORKFLOW_STEPS[step - 1].title;
-  const completedThrough = state.allDone ? 6 : proposal?.previewId ? 5 : state.step - 1;
+  const title = phase === 'correction' ? 'Confirm delivery details' : phase === 'reject' ? 'Reject the reply'
+    : step === 6 && state.allDone ? 'Forecast updated'
+    : step === 2 && !hasDraft ? 'Supplier emails'
+    : step === 3 && props.mode === 'replay' ? 'Choose a simulated reply'
+    : WORKFLOW_STEPS[step - 1].title;
+  const previewReady = Boolean(proposal?.previewId && proposal.preview);
+  const completedThrough = state.allDone ? 6 : previewReady ? 5 : state.step - 1;
+  const resumeStep = state.allDone ? 6 : previewReady ? 5 : state.step;
   const changeStep = (next: WorkflowStep) => {
     focusOnNavigate.current = true;
     setNavigation({ step: next, progress });
@@ -109,6 +116,14 @@ export function Stepper(props: StepperProps) {
   const days = detail.working?.days ?? [];
   const lastDay = days[days.length - 1];
   const reviewed = detail.proposals.some((p) => !isReviewableProposal(p));
+  const unavailable = (message: string) => (
+    <div className="stage-guide">
+      <p>{message}</p>
+      <button className="btn primary" type="button" disabled={props.busy !== null} onClick={() => selectStep(resumeStep)}>
+        {state.allDone ? 'View outcome' : `Go to step ${resumeStep}: ${WORKFLOW_STEPS[resumeStep - 1].label}`}
+      </button>
+    </div>
+  );
 
   useLayoutEffect(() => {
     if (!focusOnNavigate.current) return;
@@ -120,18 +135,31 @@ export function Stepper(props: StepperProps) {
     const nav = navRef.current;
     const button = nav?.querySelector('[aria-current="step"]');
     if (!props.visible || !nav || !button) return;
-    const bounds = nav.getBoundingClientRect();
-    const active = button.getBoundingClientRect();
-    if (active.left < bounds.left) nav.scrollLeft += active.left - bounds.left;
-    else if (active.right > bounds.right) nav.scrollLeft += active.right - bounds.right;
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect();
+      const active = button.getBoundingClientRect();
+      if (active.left < bounds.left || active.right > bounds.right) {
+        nav.scrollLeft += active.left - bounds.left - (bounds.width - active.width) / 2;
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, [props.visible, step]);
 
   return (
     <div className="workflow">
       <nav className="workflow-nav" ref={navRef} aria-label="Workflow steps">
-        <ol>
-          {WORKFLOW_STEPS.map(({ number, label }) => (
-            <li key={number}>
+        <ol onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          const buttons = [...event.currentTarget.querySelectorAll('button')];
+          const index = buttons.indexOf(event.target as HTMLButtonElement);
+          event.preventDefault();
+          buttons[index + (event.key === 'ArrowLeft' ? -1 : 1)]?.focus();
+        }}>
+          {WORKFLOW_STEPS.map(({ number, label, short }) => (
+            <li key={number} className={number <= completedThrough ? 'stage-done' : undefined}>
               <button
                 type="button"
                 aria-current={number === step ? 'step' : undefined}
@@ -141,7 +169,9 @@ export function Stepper(props: StepperProps) {
                 <span className="workflow-number" aria-hidden="true">
                   {number <= completedThrough ? <svg width="13" height="13" viewBox="0 0 13 13"><path d="m2.5 6.6 2.6 2.6 5.4-5.4" /></svg> : number}
                 </span>
-                <span className="sr-only">Step {number}: </span>{label}
+                <span className="sr-only">Step {number}: {label}</span>
+                <span aria-hidden="true" className="stage-full">{label}</span>
+                <span aria-hidden="true" className="stage-short">{short}</span>
                 {number <= completedThrough && <span className="sr-only"> (complete)</span>}
               </button>
             </li>
@@ -153,14 +183,19 @@ export function Stepper(props: StepperProps) {
           <h2 id="workflow-stage-title" tabIndex={-1} ref={titleRef} data-step-focus="">{title}</h2>
           <span className="muted small">Step {step} of {WORKFLOW_STEPS.length}</span>
         </header>
-        <div className="workflow-content">
-          {step === 1 && <AskStep {...props} current />}
-          {step === 2 && <SendStep {...props} current />}
-          {step === 3 && (
-            detail.recordedSends.length || detail.proposals.length
-              ? <ReplyStep {...props} current onAskAgain={() => selectStep(1)} />
-              : <p className="muted">Approve an email before collecting a reply.</p>
-          )}
+        <div className="workflow-content" data-stage={step}>
+          {step === 1 && <AskStep {...props} current onReview={() => selectStep(2)} />}
+          {detail.drafts.length > 0 ? (
+            <div hidden={step !== 2}>
+              <SendStep {...props} current />
+              {step === 2 && !hasDraft && unavailable('There are no drafts awaiting approval.')}
+            </div>
+          ) : step === 2 && unavailable('Choose a delivery and draft an email first. You can edit it here before sending.')}
+          {detail.recordedSends.length || detail.proposals.length ? (
+            <div hidden={step !== 3}>
+              <ReplyStep {...props} current={step === 3 && props.visible} onAskAgain={() => selectStep(1)} />
+            </div>
+          ) : step === 3 && unavailable('Approve an email before collecting a supplier reply.')}
           {proposal && (
             <div className="stack" hidden={step < 4}>
               {pending.length > 1 && (
@@ -184,15 +219,21 @@ export function Stepper(props: StepperProps) {
               {step === 4 && reviewed && <Disclosure title="Reviewed replies"><ReviewedReplies detail={detail} /></Disclosure>}
             </div>
           )}
-          {!proposal && step === 4 && (reviewed ? <ReviewedReplies detail={detail} /> : <p className="muted">No replies to review yet.</p>)}
-          {!proposal && step === 5 && <p className="muted">Review a reply to preview its impact.</p>}
+          {!proposal && step === 4 && (reviewed ? <ReviewedReplies detail={detail} /> : unavailable('The supplier’s message and proposed delivery dates will appear here once a reply arrives.'))}
+          {!proposal && step === 5 && unavailable(state.allDone ? 'The approved changes are already in the forecast.' : 'Review a supplier reply before comparing it with the current forecast.')}
           {!proposal && step === 6 && (
             state.allDone ? (
               <div className="step-result">
-                <h3>{lastDay ? `Forecast updated: ${formatDayLong(lastDay.date)} is ${dayStateWords(lastDay)}.` : 'Reply review complete.'}</h3>
-                <button type="button" className="btn" onClick={() => selectStep(1)}>Ask again</button>
+                <div>
+                  <h3>{lastDay ? `${formatDayLong(lastDay.date)}: ${dayStateWords(lastDay)}` : 'Reply review complete.'}</h3>
+                  <p>Forecast version {detail.projectionRevision} · <a href="#/history">View decision history</a></p>
+                </div>
+                <div className="actions">
+                  <a className="btn primary" href={`#/cases/${encodeURIComponent(detail.id)}`}>View forecast</a>
+                  <button type="button" className="btn" onClick={() => selectStep(1)}>Ask again</button>
+                </div>
               </div>
-            ) : <p className="muted">No reply is waiting for a decision.</p>
+            ) : unavailable('A supplier reply is required. You can accept a forecast only after previewing its impact.')
           )}
         </div>
       </section>

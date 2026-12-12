@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
@@ -44,11 +44,8 @@ const TITLES: Record<Page, string> = {
   settings: 'Settings',
 };
 
-const NAV: { label: string; items: Page[] }[] = [
-  { label: '', items: ['home'] },
-  { label: 'Work', items: ['parts', 'shipments', 'emails', 'replies'] },
-  { label: 'Records', items: ['sources', 'history'] },
-];
+const PRIMARY: Page[] = ['home', 'parts', 'shipments', 'emails', 'replies'];
+const RECORDS: Page[] = ['sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -73,17 +70,40 @@ function NavIcon({ page }: { page: Page }) {
 }
 
 function Shell() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLLIElement>(null);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [list, setList] = useState<CaseList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [role, setRole] = useRole();
 
+  // The fixed dock stays reachable even at the bottom of a long list.
+  // Keep in-page focus restoration for transitions between a part and its actions.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route.page]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !more.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [menuOpen]);
+
   useEffect(() => {
     const onHash = () => {
       // Only "#/..." hashes are app routes. Any other fragment leaves the current page as it is.
       if (window.location.hash.startsWith('#/') || window.location.hash === '') {
         setRoute(parseRoute(window.location.hash));
+        setMenuOpen(false);
         setTick((n) => n + 1);
       }
     };
@@ -121,13 +141,14 @@ function Shell() {
     const b = badge[page];
     return (
       <li key={page}>
-        <a href={`#/${page}`} className={active ? 'is-active' : undefined} aria-current={active ? 'page' : undefined}>
-          <span className="side-item">
-            <NavIcon page={page} />
-            {TITLES[page]}
-          </span>
+        <a href={`#/${page}`} aria-current={active ? 'page' : undefined} onClick={() => {
+          if (menuOpen) menuButton.current?.focus();
+          setMenuOpen(false);
+        }}>
+          <NavIcon page={page} />
+          {TITLES[page]}
           {b && b.n > 0 && (
-            <span className={`side-count ${b.tone}`}>
+            <span className={`nav-count ${b.tone}`}>
               {b.n}
               <span className="sr-only"> open</span>
             </span>
@@ -176,46 +197,54 @@ function Shell() {
       >
         Skip to content
       </a>
-      <aside className="sidebar" aria-label="Navigation">
-        <a className="brand" href="#/home">
+      <header className="app-bar" onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) {
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }
+      }}>
+        <a className="brand" href="#/home" onClick={() => setMenuOpen(false)}>
           <svg className="brand-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <rect x="1" y="1" width="20" height="20" rx="5" fill="currentColor" />
             <path d="M6 14.5h2.4l1.6-5 2 7 1.6-4h2.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Shortage Radar
         </a>
-        <nav className="side-nav" aria-label="Pages">
-          {NAV.map((group) => (
-            <div key={group.label || 'main'} className="side-group">
-              {group.label && <p className="side-label">{group.label}</p>}
-              <ul>{group.items.map(navLink)}</ul>
-            </div>
-          ))}
+        <nav className="app-nav" aria-label="Pages">
+          <ul>
+            {PRIMARY.map(navLink)}
+            <li className="nav-more" ref={more}>
+              <button type="button" ref={menuButton} aria-expanded={menuOpen} aria-controls="record-links"
+                className={RECORDS.includes(route.page) ? 'is-current' : undefined}
+                onClick={() => setMenuOpen(open => !open)}>
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                  <circle cx="3" cy="9" r="1.6" /><circle cx="9" cy="9" r="1.6" /><circle cx="15" cy="9" r="1.6" />
+                </svg>
+                More
+              </button>
+              <ul id="record-links" hidden={!menuOpen}>{RECORDS.map(navLink)}</ul>
+            </li>
+          </ul>
         </nav>
-        <div className="side-foot">
-          <ul className="side-settings">{navLink('settings')}</ul>
-          <p className="side-role">
-            <span className="muted small">Viewing as</span> {ROLES[role].name}
-          </p>
+        <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
+          title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
+          <NavIcon page="settings" />
+          <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
+          <span className="profile-name">{ROLES[role].name}</span>
+        </a>
+      </header>
+      <div className="plant-context">
+        <span>{plant}</span>
+        {week && <span>Week {week}</span>}
+        <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
+        <div className="nav-mode">
           {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
-          {mode === 'fixture' && <span className="mode-chip">Read-only: changes are refused</span>}
+          {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
           {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
-          <p className="side-note">Nothing is sent or changed without your approval.</p>
+          <span className="mode-note">Nothing is sent or changed without your approval.</span>
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <p className="topbar-title">{TITLES[route.page]}</p>
-          <p className="topbar-meta">
-            <span>{plant}</span>
-            {week && <span>Week {week}</span>}
-            <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
-          </p>
-        </header>
-        <main id="main" className="page" tabIndex={-1}>
-          {body}
-        </main>
       </div>
+      <main id="main" className="page" tabIndex={-1}>{body}</main>
     </div>
   );
 }

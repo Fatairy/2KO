@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, type AllocationSummary, type CaseDetail, type Draft, type Mode, type RecordedSend } from './api';
-import { Badge, Disclosure, Field, domId, type Perform } from './components';
+import { Badge, Disclosure, Field, SourceLink, domId, type Perform } from './components';
 import {
   draftStateLabel,
-  formatDayLong,
   formatDayShort,
   formatNumber,
   formatStampShort,
@@ -27,7 +26,7 @@ interface StepProps {
 const CHASEABLE: AllocationSummary['status'][] = ['credited', 'unconfirmed'];
 
 /** Step 1. Ask the supplier about a delivery on order. */
-export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
+export function AskStep({ detail, busy, perform, reload, current, onReview }: StepProps & { onReview: () => void }) {
   const openDraftAllocations = new Set(detail.drafts.filter((d) => d.state === 'draft').map((d) => d.allocationId));
   const chaseable = detail.allocations.filter((a) => CHASEABLE.includes(a.status));
   let focusGiven = false;
@@ -36,7 +35,7 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
     const draft = await perform(
       `create-${allocation.id}`,
       (token) => api.createDraft(detail.id, allocation.id, token),
-      (created: Draft) => `Draft ${created.chaseReference} is ready for ${poLabel(allocation.poLineId)}. Check the email, then approve it in step 2.`,
+      (created: Draft) => `Draft ${created.chaseReference} is ready for ${poLabel(allocation.poLineId)}. Review it in step 2.`,
     );
     if (draft) await reload();
   };
@@ -56,48 +55,31 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
     : '';
 
   return (
-    <article className="rec-card" aria-labelledby="rec-title">
-      <header className="rec-head">
-        <h4 id="rec-title">Delivery options</h4>
-      </header>
-      <table className="rec-options">
-        <caption className="sr-only">Options, recommended first</caption>
-        <thead className="sr-only">
-          <tr>
-            <th scope="col">Option</th>
-            <th scope="col">What it does</th>
-            <th scope="col">Effect</th>
-            <th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="delivery-choices">
+      <p>Ask the supplier to confirm the quantity and arrival at the plant dock. You’ll review the draft before sending.</p>
+      <ul className="rec-options">
           {ordered.map((a, i) => {
             const hasOpen = openDraftAllocations.has(a.id);
             const eta = a.installments[0]?.dockEta ?? a.promised ?? null;
             const recommended = i === 0;
-            const info = [
-              recommended ? 'Recommended' : '',
-              a.shipmentId ? `Shipment ${a.shipmentId}` : '',
-              a.unconfirmedUnits > 0 ? `${formatNumber(a.unconfirmedUnits)} unconfirmed` : '',
-            ].filter(Boolean).join(' · ');
             const focus = current && !hasOpen && !focusGiven;
             if (focus) focusGiven = true;
             return (
-              <tr key={a.id} className={recommended ? 'is-rec' : undefined}>
-                <td className="rec-n">{i + 1}</td>
-                <td>
-                  <span className="rec-what">
-                    Ask about {poLabel(a.poLineId)}: {formatNumber(a.quantity)} {unit}
-                    {eta ? `, booked for ${formatDayShort(eta)}` : ''}
-                  </span>
-                  {info && <span className="muted small">{info}</span>}
-                </td>
-                <td className="rec-effect is-ok">
-                  {recommended && lateRisk?.firstShortDay ? `Check if ${formatDayLong(lateRisk.firstShortDay).split(' ')[0]} is covered` : 'Confirm dock date'}
-                </td>
-                <td className="rec-act">
+              <li key={a.id} className={recommended ? 'is-rec' : undefined}>
+                <div className="delivery-order">
+                  <h3>{poLabel(a.poLineId)}</h3>
+                  {hasOpen ? <Badge>Draft ready</Badge> : recommended && <Badge tone="ok">Recommended</Badge>}
+                  <SourceLink ids={a.evidenceIds} title={poLabel(a.poLineId)} label="Order source" />
+                </div>
+                <dl className="delivery-facts">
+                  <Field label="Shipment">{a.shipmentId ?? 'Not assigned'}</Field>
+                  <Field label="Quantity">{formatNumber(a.quantity)} {unit}</Field>
+                  <Field label="Expected at dock">{eta ? formatDayShort(eta) : 'Not confirmed'}</Field>
+                  {a.unconfirmedUnits > 0 && <Field label="Unconfirmed">{formatNumber(a.unconfirmedUnits)}</Field>}
+                </dl>
+                <div className="rec-act">
                   {hasOpen ? (
-                    <span className="muted small">Draft waiting for approval</span>
+                    <button type="button" className="btn" disabled={busy !== null} onClick={onReview}>Review drafts</button>
                   ) : (
                     <button
                       type="button"
@@ -107,24 +89,20 @@ export function AskStep({ detail, busy, perform, reload, current }: StepProps) {
                       data-step-focus={focus ? '' : undefined}
                       onClick={() => void createDraft(a)}
                     >
-                      Draft email
+                      {busy === `create-${a.id}` ? 'Drafting…' : 'Draft email'}
                     </button>
                   )}
-                </td>
-              </tr>
+                </div>
+              </li>
             );
           })}
-          <tr>
-            <td className="rec-n">{ordered.length + 1}</td>
-            <td>
-              <span className="rec-what">Wait for the booked delivery</span>
-            </td>
-            <td className={`rec-effect${waitRisk ? ' is-short' : ''}`}>{waitRisk}</td>
-            <td className="rec-act" />
-          </tr>
-        </tbody>
-      </table>
-    </article>
+      </ul>
+      <div className="wait-option">
+        <span>Wait for the booked delivery</span>
+        {waitRisk && <strong>{waitRisk}</strong>}
+        <a href={`#/cases/${encodeURIComponent(detail.id)}`}>Return to forecast</a>
+      </div>
+    </div>
   );
 }
 
@@ -183,7 +161,7 @@ function DraftCard({
   const open = draft.state === 'draft';
   const dirty = subject !== draft.subject || body !== draft.body;
   const canSave = open && dirty && subject.trim() !== '' && body.trim() !== '';
-  const canApprove = open && !dirty;
+  const canApprove = open && !dirty && !rejecting;
   const idBase = domId('draft', draft.id);
 
   const save = async () => {
@@ -213,18 +191,18 @@ function DraftCard({
   };
 
   return (
-    <article className="card" aria-labelledby={`${idBase}-title`}>
+    <article className="mail-editor" aria-labelledby={`${idBase}-title`}>
       <header className="card-head">
         <h4 id={`${idBase}-title`}>
-          Email {draft.chaseReference} about {poLabel(draft.poLineId)}
+          {poLabel(draft.poLineId)} · {draft.chaseReference}
         </h4>
         <Badge tone={draft.state === 'frozen' ? 'ok' : draft.state === 'rejected' ? 'warn' : 'neutral'}>{draftStateLabel(draft.state)}</Badge>
       </header>
-      <dl className="facts">
+      <dl className="mail-meta">
         <Field label="To" wide>
           {draft.recipient}
         </Field>
-        <Field label="Written by">{draft.origin === 'case_template' ? 'Template filled from the part data' : draft.origin === 'model' ? 'Drafted by the model, checked by a person' : draft.origin}</Field>
+        <Field label="Draft source">{draft.origin === 'case_template' ? 'Part data template' : draft.origin === 'model' ? 'AI draft' : draft.origin}</Field>
         <Field label="Version">{draft.revision}</Field>
       </dl>
 
@@ -236,26 +214,27 @@ function DraftCard({
           </div>
           <div className="field-block">
             <label htmlFor={`${idBase}-body`}>Message</label>
-            <textarea id={`${idBase}-body`} rows={9} value={body} onChange={(e) => setBody(e.target.value)} data-step-focus={focus && !canApprove ? '' : undefined} />
+            <textarea id={`${idBase}-body`} rows={6} value={body} onChange={(e) => setBody(e.target.value)} data-step-focus={focus && !canApprove ? '' : undefined} />
           </div>
+          <p role="status" className={dirty ? 'warn-text' : 'muted small'}>
+            {dirty
+              ? 'Save your changes before approving. Only the saved version can be sent.'
+              : mode === 'replay'
+                ? 'Demo mode: approval simulates delivery. No email leaves the app.'
+                : mode === 'fixture' ? 'Read-only preview. Sending is unavailable.'
+                : 'Approval sends this exact email once to the recipient above.'}
+          </p>
           <div className="actions">
             <button type="button" className="btn primary" disabled={!canApprove || busy !== null} data-step-focus={focus && canApprove ? '' : undefined} onClick={() => void approve()}>
               Approve and send
             </button>
-            <button type="button" className="btn" disabled={!canSave || busy !== null} onClick={() => void save()}>
-              Save edit
-            </button>
+            {dirty && <button type="button" className="btn" disabled={!canSave || busy !== null || rejecting} onClick={() => void save()}>
+              Save changes
+            </button>}
             <button type="button" className="btn danger" disabled={busy !== null} aria-expanded={rejecting} onClick={() => setRejecting((v) => !v)}>
               Reject draft
             </button>
           </div>
-          <p className={dirty ? 'warn-text' : 'muted small'}>
-            {dirty
-              ? 'Save your edit first. Approval sends the saved email only.'
-              : mode === 'replay'
-                ? 'Approval sends this email once, exactly as saved. In demo mode the send is simulated and no email leaves the app.'
-                : 'Approval sends this email once, to this recipient, exactly as saved.'}
-          </p>
           {rejecting && (
             <div className="callout">
               <div className="field-block">

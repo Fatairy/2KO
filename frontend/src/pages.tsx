@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList } from './api';
-import { Badge, EvidencePage, TableScroll, describeLocator } from './components';
+import { Badge, TableScroll } from './components';
+import { SourceLibrary } from './SourceLibrary';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatDayShort, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { PageHead } from './PageHead';
 
-// The cross-part pages in the sidebar, the fixed home per role, and the role setting.
+// Cross-part pages, the fixed home per role, and the role setting.
 
 export type Role = 'raj' | 'felix' | 'clara';
 
@@ -492,41 +493,11 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
 /* ---------------------------------------------------------------- Sources */
 
 export function SourcesPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
-  const [query, setQuery] = useState('');
   if (!list || details.size === 0) return <Loading list={list} />;
-  const q = query.trim().toLowerCase();
-  const seen = new Set<string>();
-  const rows = [...details.values()].flatMap((d) =>
-    d.evidence
-      .filter((e) => {
-        if (seen.has(e.id)) return false;
-        seen.add(e.id);
-        return true;
-      })
-      .map((e) => ({ d, e })),
-  );
-  const shown = q ? rows.filter(({ d, e }) => `${e.locator} ${e.excerpt} ${partName(d)} ${describeLocator(e).how}`.toLowerCase().includes(q)) : rows;
   return (
     <>
-      <PageHead title="Sources" lead="Trace each figure to the highlighted text in a record, plan or email." />
-      <div className="field-block source-search">
-        <label htmlFor="source-q">Search sources</label>
-        <input id="source-q" type="search" value={query} placeholder="File, PO, shipment or text" onChange={(e) => setQuery(e.target.value)} />
-        <p className="muted small" aria-live="polite">
-          {shown.length} of {rows.length} sources
-        </p>
-      </div>
-      <ul className="source-grid">
-        {shown.map(({ d, e }) => (
-          <li key={e.id} className="panel source-card">
-            <EvidencePage item={e} />
-            <a className="small" href={caseHref(d.id)}>
-              {partName(d)}
-            </a>
-          </li>
-        ))}
-      </ul>
-      {shown.length === 0 && <p className="muted">No source matches “{query}”.</p>}
+      <PageHead title="Sources" lead="Trace each forecast back to its records, plans and supplier emails." />
+      <SourceLibrary details={details} />
     </>
   );
 }

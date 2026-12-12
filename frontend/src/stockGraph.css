@@ -1,4 +1,5 @@
 .stock-graph {
+  overflow-wrap: normal;
   --ocean: color-mix(in srgb, var(--blue) 64%, #099db9);
   --comparison: color-mix(in srgb, var(--muted) 67%, #5289b6);
   --axis: 44px;

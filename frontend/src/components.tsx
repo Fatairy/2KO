@@ -90,7 +90,7 @@ interface SourcesApi {
 const SourcesContext = createContext<SourcesApi | null>(null);
 
 /** File name, the place in it, and how the value was read, from an evidence locator such as "acme/erp/open_shipments.csv:22". */
-export function describeLocator(item: Evidence): { file: string; where: string; how: string } {
+export function describeLocator(item: Evidence) {
   const how: Record<string, string> = {
     plan: 'Weekly plan row',
     inbound: 'Weekly plan inbound row',
@@ -98,6 +98,7 @@ export function describeLocator(item: Evidence): { file: string; where: string; 
     purchase_order: 'SAP purchase order row',
     stock: 'SAP stock row',
     receipt: 'SAP goods receipt row',
+    goods_receipt: 'SAP goods receipt row',
     bom: 'Bill of materials row',
     tracker: 'Logistics tracker row',
     reply: 'Supplier email',
@@ -130,7 +131,9 @@ export function describeLocator(item: Evidence): { file: string; where: string; 
     file = path.split('/').pop() ?? path;
     where = m ? `row ${m[2]}` : '';
   }
-  return { file, where, how: `${how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ')} · ${origin[item.origin] ?? item.origin.replace(/_/g, ' ')}` };
+  const kind = how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ');
+  const provenance = origin[item.origin] ?? item.origin.replace(/_/g, ' ');
+  return { file, where, kind: kind.replace(/ row$/, ''), provenance, how: `${kind} · ${provenance}` };
 }
 
 /** One source shown as its sheet with the cited text marked, under a caption saying where it is and how it was read. */

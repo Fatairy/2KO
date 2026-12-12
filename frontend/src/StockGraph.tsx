@@ -24,15 +24,17 @@ function scaleFor(days: ForecastDay[]) {
 interface StockGraphProps {
   forecast: Forecast;
   comparison: Forecast | null;
-  showingLate: boolean;
+  showingLate?: boolean;
+  preview?: boolean;
 }
 
-export function StockGraph({ forecast, comparison, showingLate }: StockGraphProps) {
+export function StockGraph({ forecast, comparison, showingLate, preview }: StockGraphProps) {
   const id = useId();
   const [selected, setSelected] = useState<string>();
   const { days } = forecast;
   if (!days.length) return <p className="muted">No daily stock data available.</p>;
-  const active = days.find(d => d.date === selected) ?? days.find(d => d.unmet > 0) ?? days.find(d => d.inbound > 0) ?? days[0];
+  const active = days.find(d => d.date === selected) ?? days.find(d => d.date === forecast.firstShortDay)
+    ?? (preview ? days[days.length - 1] : days.find(d => d.inbound > 0)) ?? days[0];
   const other = comparison?.days.find(d => d.date === active.date);
   const arrivals = forecast.creditedInstallments.filter(i => i.status === 'credited' && i.creditedDate === active.date);
   const arrivalIds = [...new Set([...arrivals.flatMap(i => i.evidenceIds), ...(active.receiptEvidenceIds ?? [])])];
@@ -48,8 +50,8 @@ export function StockGraph({ forecast, comparison, showingLate }: StockGraphProp
   return (
     <div className="stock-graph">
       <div className="stock-legend">
-        <span>{showingLate ? late : booked}</span>
-        {aligned && <span className="stock-alternate">{showingLate ? booked : late}</span>}
+        <span>{preview ? 'Proposed forecast' : showingLate ? late : booked}</span>
+        {aligned && <span className="stock-alternate">{preview ? 'Current forecast' : showingLate ? booked : late}</span>}
         {zero < 100 && <span className="stock-short">Shortfall</span>}
       </div>
       <div className="stock-plot" role="group" aria-label="Daily closing stock. Select a day for its breakdown.">
@@ -100,7 +102,7 @@ export function StockGraph({ forecast, comparison, showingLate }: StockGraphProp
       <div className="stock-breakdown" aria-live="polite" aria-atomic="true">
         <div className="stock-summary">
           <strong>{date}</strong>
-          {other && <span className="muted">{showingLate ? 'Booked' : 'Late'}: {outcome(other)}</span>}
+          {other && <span className="muted">{preview ? 'Current' : showingLate ? 'Booked' : 'Late'}: {outcome(other)}</span>}
         </div>
         <div>Before arrivals<strong>{formatNumber(active.opening - active.inbound)}</strong>
           <SourceLink ids={forecast.stockEvidenceIds} title="Starting stock" label="Stock basis" />

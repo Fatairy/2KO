@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 960" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="tide" x1="0" y1="0" x2=".9" y2=".65">
+      <stop stop-color="#578bea" stop-opacity=".64"/>
+      <stop offset=".46" stop-color="#6bd3ef" stop-opacity=".14"/>
+      <stop offset=".75" stop-color="#4486e8" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#a5baff" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#60b3ee" stop-opacity=".06"/>
+      <stop offset=".48" stop-color="#b6fcff" stop-opacity=".55"/>
+      <stop offset=".76" stop-color="#8694ff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#477dda" stop-opacity=".4"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".36" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".92" stop-color="#e0ffff" stop-opacity=".65"/>
+    </linearGradient>
+  </defs>
+  <path d="M-50 262C251 818 1001 334 1490 825V1040H-50Z" fill="url(#tide)"/>
+  <path d="M-50 262C251 818 1001 334 1490 825" stroke="url(#edge)" stroke-width="2"/>
+  <path d="M-25 880C430 327 932 845 1465 113V1040H-25Z" fill="url(#crest)"/>
+  <path d="M-25 880C430 327 932 845 1465 113" stroke="url(#edge)" stroke-width="2"/>
+  <path d="M-25 930C415 326 1040 855 1465 191" stroke="url(#edge)"/>
+  <path d="M-25 1020C441 311 1103 948 1465 265V1040H-25Z" fill="url(#tide)" opacity=".56"/>
+</svg>

@@ -17,7 +17,7 @@ import {
   REPLAY_SEND_TAG,
   unitWord,
 } from './format';
-import { boardMax, WeekBoard } from './weekboard';
+import { StockGraph } from './StockGraph';
 
 interface ReplyProps {
   detail: CaseDetail;
@@ -34,10 +34,10 @@ interface ReplyProps {
 
 // Step 3. Supplier reply
 
-const SCENARIOS: { value: ReplayScenario; label: string }[] = [
-  { value: 'split', label: 'Split: 6,000 on Friday 18 December before the shift, 14,000 on Monday 21 December' },
-  { value: 'slip', label: 'Slip: all 20,000 on Monday 21 December' },
-  { value: 'pending', label: 'Pending: an estimate, not confirmed (needs a manual correction)' },
+const SCENARIOS: { value: ReplayScenario; title: string; label: string }[] = [
+  { value: 'split', title: 'Split delivery', label: '6,000 before Friday’s shift on 18 Dec, then 14,000 on Monday 21 Dec.' },
+  { value: 'slip', title: 'Delayed delivery', label: 'All 20,000 arrive on Monday 21 Dec.' },
+  { value: 'pending', title: 'Estimate only', label: 'No firm commitment. Check the original message before entering details.' },
 ];
 
 const SCENARIO_TAG = /#(split|slip|pending)$/;
@@ -76,7 +76,14 @@ export function ReplyStep(props: ReplyProps) {
   const askAgainFocus = current && mode === 'replay' && pickers.length > 0 && usable.length === 0;
 
   return (
-    <>
+    <div className="reply-inbox">
+      {mode === 'live' && waiting.map(send => (
+        <div className="send-summary" key={send.id}>
+          <strong>{send.chaseReference} · {send.recipient}</strong>
+          {send.status === 'sent' ? <span>Sent {formatStampShort(send.sentAt)}</span>
+            : <span className="warn-text">{send.status === 'failed' ? 'Delivery failed. Start a new draft.' : 'Delivery unconfirmed. Check the send record in Approve email.'}</span>}
+        </div>
+      ))}
       {mode === 'replay' &&
         usable.map((x, i) => (
           <DemoReplyPicker
@@ -94,7 +101,7 @@ export function ReplyStep(props: ReplyProps) {
       {mode === 'replay' && pickers.length === 0 && waiting.length === 0 && received.length === 0 && (
         <p className="muted">Replies appear here after an email is sent. In demo mode you pick a simulated reply.</p>
       )}
-      {mode === 'live' && <GmailReplyCheck {...props} />}
+      {mode === 'live' && current && <GmailReplyCheck {...props} />}
       {mode === 'live' && <PasteReplyForm {...props} />}
       {mode !== 'replay' && mode !== 'live' && <p className="muted">Replies cannot be added in this mode.</p>}
       {onAskAgain && current && (
@@ -115,7 +122,7 @@ export function ReplyStep(props: ReplyProps) {
           </ul>
         </Disclosure>
       )}
-    </>
+    </div>
   );
 }
 
@@ -126,25 +133,26 @@ function DemoReplyPicker({ send, scenarios, caseId, busy, perform, reload, focus
     const r = await perform(
       `replay-${send.id}`,
       (t) => api.replayReply(caseId, send.id, scenario, t),
-      'Demo reply created. It is a simulated fixture, not a message from the supplier. Preview it in step 4.',
+      'Simulated reply created. Review it in step 4.',
     );
     if (r) await reload();
   };
   return (
-    <div className="callout replay">
-      <p>
-        <Badge tone="replay">{REPLAY_SEND_TAG}</Badge> {send.chaseReference}
-      </p>
-      <div className="field-block">
-        <label htmlFor={selectId}>Demo reply</label>
-        <select id={selectId} value={scenario} onChange={(e) => setScenario(e.target.value as ReplayScenario)} data-step-focus={focus ? '' : undefined}>
-          {scenarios.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+    <div className="demo-reply">
+      <div className="send-summary">
+        <strong>{send.chaseReference} · {send.recipient}</strong>
+        <Badge tone="replay">{REPLAY_SEND_TAG}</Badge>
       </div>
+      <fieldset className="scenario-picker" disabled={busy !== null}>
+        <legend className="sr-only">Demo reply for {send.chaseReference}</legend>
+        {scenarios.map(s => (
+          <label key={s.value}>
+            <input type="radio" name={selectId} value={s.value} checked={scenario === s.value}
+              onChange={() => setScenario(s.value)} data-step-focus={focus && scenario === s.value ? '' : undefined} />
+            <span><strong>{s.title}</strong>{s.label}</span>
+          </label>
+        ))}
+      </fieldset>
       <div className="actions">
         <button type="button" className="btn primary" disabled={busy !== null} onClick={() => void simulate()}>
           Create demo reply
@@ -182,10 +190,10 @@ function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps)
   const auto = useAutoReplyCheck(detail, send, busy, reload);
   return (
     <section className="callout" aria-labelledby="gmail-check-heading">
-      <h4 id="gmail-check-heading">Check Gmail replies</h4>
-      <p className="muted small">Looks in the registered mailbox for replies to an email that was really sent, and files each one as a proposal for you to review. If the mailbox is not connected, the check says so and fetches nothing.</p>
+      <h4 id="gmail-check-heading">Supplier inbox</h4>
+      {send && <p>Check Gmail for replies to {send.chaseReference} from {send.recipient}. You’ll review matches before any forecast changes.</p>}
       <div className="actions">
-        <button type="button" className="btn" disabled={!send || busy !== null} data-step-focus={current && send ? '' : undefined} onClick={() => void check()}>
+        <button type="button" className="btn primary" disabled={!send || busy !== null} data-step-focus={current && send ? '' : undefined} onClick={() => void check()}>
           Check Gmail replies
         </button>
       </div>
@@ -430,24 +438,19 @@ export function reviewSentence(deliveries: ProposalAllocation[] | null, detail: 
   return `${lead} ${ends}${alternatives.length ? `, instead of ${alternatives.join(' or ')}` : ''}.`;
 }
 
-/** One board after this reply, with today's forecast as a dashed ghost on every day that changes, and the point of the change in one sentence. */
+/** Compare the proposed stock with the working forecast on one scale. */
 export function BeforeAfter({ before, after, sentence }: { before: Forecast; after: Forecast; sentence: string }) {
-  const max = boardMax(before, after);
   const afterByDate = new Map(after.days.map((d) => [d.date, d]));
   const changes = before.days
     .map((b) => ({ date: b.date, b, a: afterByDate.get(b.date) }))
     .filter(({ b, a }) => a && (a.closing !== b.closing || a.unmet !== b.unmet));
   return (
     <div className="before-after">
-      <p className="review-sentence">{sentence}</p>
-      <section aria-labelledby="ba-after">
-        <h5 id="ba-after" className="board-title">
-          After this reply <span className="board-title-note">Dashed outline: the forecast now, with booked deliveries</span>
-        </h5>
-        <WeekBoard forecast={after} max={max} label="Forecast after this reply, compared with the forecast now" against={before} ghost />
-      </section>
+      <ForecastImpact before={before} after={after} />
+      <StockGraph forecast={after} comparison={before} preview />
       <details className="inline-details">
-        <summary>Day by day</summary>
+        <summary>Delivery changes and daily figures</summary>
+        <p>{sentence}</p>
         {changes.length === 0 ? (
           <p>No day changes.</p>
         ) : (
@@ -460,6 +463,20 @@ export function BeforeAfter({ before, after, sentence }: { before: Forecast; aft
           </ul>
         )}
       </details>
+    </div>
+  );
+}
+
+function ForecastImpact({ before, after }: { before: Forecast; after: Forecast }) {
+  const day = after.days.find(d => d.date === after.firstShortDay) ?? after.days[after.days.length - 1];
+  const current = before.days.find(d => d.date === day?.date);
+  if (!day || !current) return null;
+  return (
+    <div className="forecast-impact">
+      <strong>{formatDayLong(day.date)}</strong>
+      <span>Current <b>{dayStateWords(current)}</b></span>
+      <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><path d="M1 8h19m-7-6 7 6-7 6" /></svg>
+      <span>Proposed <b className={day.unmet ? 'warn-text' : undefined}>{dayStateWords(day)}</b></span>
     </div>
   );
 }
@@ -530,9 +547,11 @@ function CorrectionForm({
   };
 
   return (
-    <form className="stack" onSubmit={(event) => event.preventDefault()}>
-      <p className="muted small">Enter the dock date and quantity confirmed in the original reply.</p>
+    <form className="stack correction-form" onSubmit={(event) => event.preventDefault()}>
+      <p>Only enter a confirmed dock delivery. An estimate or dispatch date is not a dock commitment.</p>
+      <p className="muted small">{proposal.sender} · {formatStampShort(proposal.receivedAt)} · {poLabel(proposal.poLineId)}</p>
       <ReplyEvidence proposal={proposal} />
+      <div className="correction-fields">
       <div className="field-block">
         <label htmlFor={`${idBase}-date`}>Dock date</label>
         <input id={`${idBase}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -545,6 +564,7 @@ function CorrectionForm({
         <label htmlFor={`${idBase}-qty`}>Quantity ({unit})</label>
         <input id={`${idBase}-qty`} type="number" min={1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
       </div>
+      </div>
       <div className="field-block">
         <label htmlFor={`${idBase}-quote`}>Quote from the reply, word for word</label>
         <textarea id={`${idBase}-quote`} rows={2} value={quote} onChange={(e) => setQuote(e.target.value)} />
@@ -555,7 +575,7 @@ function CorrectionForm({
       </div>
       <div className="field-block check">
         <label>
-          <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} /> I vouch for the sender and the time of this reply
+          <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} /> I verified the sender and reply time. The quote confirms this dock date and quantity.
         </label>
       </div>
       <div className="actions">
@@ -595,7 +615,7 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
     : proposal.allocations;
   const previewable = proposal.state === 'ready' && proposal.allocations !== null && proposal.allocations.length > 0 && proposal.allocationId !== null;
   const correctable = proposal.state === 'needs_review' && proposal.allocationId !== null && proposal.sendId !== null;
-  const hasPreview = Boolean(proposal.previewId && proposal.preview && rows?.length);
+  const hasPreview = Boolean(proposal.previewId && proposal.previewId === proposal.preview?.previewId && rows?.length);
   const canPreview = hasPreview || previewable || correctable;
   const reasonOk = reason.trim() !== '';
   const idBase = domId('proposal', proposal.id);
@@ -661,11 +681,11 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
       {phase === 'reply' && (
         <>
           <ProposalDetails proposal={proposal} unit={unit} />
-          {!canPreview && <p className="muted small">This reply cannot be previewed.</p>}
+          {!canPreview && <p className="warn-text">This reply lacks a matched delivery or usable dock details. Review the source before rejecting it.</p>}
           {correctable && !hasPreview && proposal.previewId && (
             <p className="muted small">Preview the correction again before accepting.</p>
           )}
-          <div className="actions">
+          <div className="actions review-actions">
             {canPreview && (
               <button type="button" className="btn primary" disabled={busy !== null} onClick={() => void preview()}>
                 {hasPreview ? 'View forecast preview' : correctable ? 'Confirm delivery details' : 'Preview forecast'}
@@ -678,7 +698,12 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
         </>
       )}
       {correctable && (
-        <div hidden={phase !== 'correction'}>
+        <div hidden={phase !== 'correction'} onChange={() => {
+          if (correction) {
+            setCorrection(null);
+            setReason('');
+          }
+        }}>
           <CorrectionForm
             proposal={proposal}
             detail={detail}
@@ -696,9 +721,9 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
           {hasPreview && afterForecast && detail.working ? (
             <BeforeAfter before={detail.working} after={afterForecast} sentence={reviewSentence(rows, detail, afterForecast)} />
           ) : (
-            <p className="muted">{hasPreview ? 'No stock forecast is available for comparison.' : 'No forecast preview for this reply yet.'}</p>
+            <p className="muted">{hasPreview ? 'No stock forecast is available for comparison.' : correctable ? 'Confirm the dock delivery in the original reply to build a preview.' : canPreview ? 'Calculate the impact of this reply without changing the current forecast.' : 'Return to the reply to check the missing delivery details.'}</p>
           )}
-          <div className="actions">
+          <div className="actions preview-actions">
             <button type="button" className="btn" disabled={busy !== null} onClick={() => onPhase('reply')}>Back to reply</button>
             {correctable && hasPreview && <button type="button" className="btn" disabled={busy !== null} onClick={() => onPhase('correction')}>Edit correction</button>}
             {!hasPreview && canPreview && (
@@ -715,25 +740,40 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
         </>
       )}
       {(phase === 'decision' || phase === 'reject') && (
-        <form className="stack" onSubmit={(event) => event.preventDefault()}>
-          <p className="muted">
-            {phase === 'reject' ? 'Rejecting leaves the forecast unchanged.'
-              : hasPreview ? `Accepting updates the forecast for ${poLabel(proposal.poLineId)}.` : 'The preview is unavailable. Preview the reply again before accepting.'}
-          </p>
+        <form className="decision-form" onSubmit={(event) => event.preventDefault()}>
+          <div className="decision-summary">
+          <h3>{proposal.poLineId ? poLabel(proposal.poLineId) : 'Unmatched supplier reply'}</h3>
+          <p className="muted small">{proposal.sender} · {formatStampShort(proposal.receivedAt)} · {proposalSourceLabel(proposal.source)}</p>
+          {phase === 'reject' && <ReplyEvidence proposal={proposal} />}
           {phase === 'decision' && hasPreview && rows && (
-            <ul className="plain-list">
+            <>
+            <h4>{correction ? 'Corrected deliveries' : 'Proposed deliveries'}</h4>
+            <ul className="decision-rows">
               {rows.map(({ date, time, quantity }, index) => (
-                <li key={index}>{formatNumber(quantity)} {unit} · {formatDayShort(date)}{time && ` at ${time}`}</li>
+                <li key={index}><span>{formatDayShort(date)}{time && ` at ${time}`}</span><strong>{formatNumber(quantity)} {unit}</strong></li>
               ))}
             </ul>
+            {detail.working && afterForecast && <ForecastImpact before={detail.working} after={afterForecast} />}
+            </>
           )}
+          {phase === 'decision' && !hasPreview && (
+            <div className="stage-guide">
+              <p>Preview the delivery change before accepting it.</p>
+              <button className="btn primary" type="button" disabled={busy !== null} onClick={() => onPhase(canPreview ? 'preview' : 'reply')}>
+                {canPreview ? 'Go to preview' : 'Review reply'}
+              </button>
+            </div>
+          )}
+          </div>
+          <div className="decision-controls">
+          <p>{phase === 'decision' && hasPreview ? 'Accept to update the working forecast. ' : ''}Rejecting leaves the forecast unchanged.</p>
           <div className="field-block">
             <label htmlFor={`${idBase}-reason`}>Reason for your decision (required)</label>
-            <textarea id={`${idBase}-reason`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea id={`${idBase}-reason`} required rows={3} placeholder="What evidence supports your decision?" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           <div className="actions">
-            <button type="button" className="btn" disabled={busy !== null} onClick={() => onPhase(phase === 'decision' && hasPreview ? 'preview' : 'reply')}>Back</button>
-            {phase === 'decision' && (
+            <button type="button" className="btn" disabled={busy !== null} onClick={() => onPhase(phase === 'decision' && hasPreview ? 'preview' : 'reply')}>{phase === 'decision' && hasPreview ? 'Back to preview' : 'Back to reply'}</button>
+            {phase === 'decision' && hasPreview && (
               <button type="button" className="btn primary" disabled={!hasPreview || !reasonOk || busy !== null} onClick={() => void decide('accept')}>
                 Accept forecast
               </button>
@@ -741,6 +781,7 @@ export function ForecastStep({ proposal, phase, onPhase, detail, busy, perform, 
             <button type="button" className="btn danger" disabled={!reasonOk || busy !== null} onClick={() => void decide('reject')}>
               Reject reply
             </button>
+          </div>
           </div>
         </form>
       )}
@@ -779,22 +820,23 @@ function ProposalDetails({ proposal, unit }: { proposal: Proposal; unit: string 
   return (
     <>
       <header className="card-head">
-        <h4>Reply from {proposal.sender}</h4>
+        <h4>{proposal.sender}</h4>
         <Badge tone={proposal.state === 'ready' ? 'ok' : proposal.state === 'rejected' ? 'warn' : 'neutral'}>{proposalStateLabel(proposal.state)}</Badge>
         {simulated ? <Badge tone="replay">{REPLAY_REPLY_TAG}</Badge> : <Badge>{proposalSourceLabel(proposal.source)}</Badge>}
       </header>
-      {simulated && <p className="muted small">This is a synthetic reply made for the demo. It is not a message from the supplier.</p>}
-
-      <dl className="facts compact">
-        <Field label="Received">{formatStampShort(proposal.receivedAt)}</Field>
-        <Field label="Delivery">{proposal.poLineId ? `${poLabel(proposal.poLineId)}${proposal.shipmentId ? `, shipment ${proposal.shipmentId}` : ''}` : 'Not identified yet'}</Field>
-        <Field label="What it gives">{proposal.milestone ? milestoneTypeLabel(proposal.milestone) : '-'}</Field>
-        <Field label="How firm">{commitmentLabel(proposal.commitment)}</Field>
-      </dl>
-
+      <div className="offer-review">
+      <div>
+      <h4>Original reply</h4>
+      <p className="muted small">Received {formatStampShort(proposal.receivedAt)}</p>
       <ReplyEvidence proposal={proposal} />
-
-      <h4>What the supplier now offers</h4>
+      </div>
+      <div>
+      <h4>Delivery details</h4>
+      <p className="muted small">{proposal.poLineId ? `${poLabel(proposal.poLineId)}${proposal.shipmentId ? ` · ${proposal.shipmentId}` : ''}` : 'Delivery not identified'}</p>
+      <dl className="facts compact">
+        <Field label="Milestone">{proposal.milestone ? milestoneTypeLabel(proposal.milestone) : 'Unknown'}</Field>
+        <Field label="Commitment">{commitmentLabel(proposal.commitment)}</Field>
+      </dl>
       {proposal.allocations && proposal.allocations.length > 0 ? (
         <TableScroll label="Offered deliveries">
           <table className="data-table">
@@ -810,7 +852,7 @@ function ProposalDetails({ proposal, unit }: { proposal: Proposal; unit: string 
               {proposal.allocations.map((a) => (
                 <tr key={`${a.date}-${a.time ?? 'none'}-${a.quantity}`}>
                   <td>{formatDayShort(a.date)}</td>
-                  <td>{a.time ?? 'Any time that day'}</td>
+                  <td>{a.time ?? 'Not specified'}</td>
                   <td className="num">{formatNumber(a.quantity)}</td>
                 </tr>
               ))}
@@ -818,9 +860,10 @@ function ProposalDetails({ proposal, unit }: { proposal: Proposal; unit: string 
           </table>
         </TableScroll>
       ) : (
-        <p className="muted">No delivery date and quantity could be read from this reply.</p>
+        <p className="warn-text">No confirmed dock delivery was extracted. Check the date and quantity against the original message.</p>
       )}
-
+      </div>
+      </div>
     </>
   );
 }

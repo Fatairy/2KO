@@ -74,10 +74,10 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
     <section className="panel conflict" aria-labelledby={`${idBase}-title`}>
       <header className="card-head">
         <h3 id={`${idBase}-title`} tabIndex={-1} ref={resultRef}>
-          {open ? `Two sources disagree about shipment ${conflict.shipmentId ?? '(not attributed)'}` : `Shipment ${conflict.shipmentId ?? '(not attributed)'}: status chosen`}
+          {open ? `Verify shipment ${conflict.shipmentId ?? '(not attributed)'}` : `Shipment ${conflict.shipmentId ?? '(not attributed)'}: status chosen`}
         </h3>
       </header>
-      {open && <p className="muted">Choose a source. The forecast stays unchanged.</p>}
+      {open && <p className="muted">Compare the latest reports and select the source you trust. Saving records the status without changing stock.</p>}
 
       <div
         className={`claims${claims.length === 2 ? ' claims-pair' : ''}`}
@@ -135,7 +135,7 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
         <form className="stack" onSubmit={(e) => e.preventDefault()}>
           <div className="field-block">
             <label htmlFor={`${idBase}-reason`}>Reason (required)</label>
-            <textarea id={`${idBase}-reason`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea id={`${idBase}-reason`} required placeholder="Why is this source more reliable?" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           <div className="actions">
             <button type="button" className="btn primary" disabled={!canSave || busy !== null} onClick={() => void save()}>
