@@ -155,7 +155,9 @@ export function SupplyBar({ supply, actions = {}, mail = {}, caseHref, onOpenDec
   const actionButton = (d: Delivery, action: SupplyAction) => {
     const word = `${ACTION_WORD[action]} · ${shortShip(d.shipmentId)}`;
     const toDecision = action === 'question' && decision && decision.dependsOn.includes(d.shipmentId) && onOpenDecision;
-    const href = mail[d.shipmentId]?.caseId ? `#/cases/${encodeURIComponent(mail[d.shipmentId].caseId)}` : caseHref;
+    // A loop case id ("shipment_eta:SHP-…") is not a #/cases route: until the loop merges, its mail goes to Home,
+    // where Felix's "Supplier decisions" card holds it. TODO at merge: #/decisions/<caseId>, and use MailIcon from components.tsx.
+    const href = mail[d.shipmentId] ? '#/home' : caseHref;
     if (toDecision)
       return (
         <button type="button" className={`sb-action is-${action}`} title={word} aria-label={word} onClick={() => onOpenDecision!(decision.id)}>
