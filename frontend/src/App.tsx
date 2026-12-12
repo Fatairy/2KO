@@ -1,37 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
+import { ShipmentsPage } from './ShipmentsPage';
 import { PumpsPage } from './PumpsPage';
 import { TimelinePage } from './timeline/TimelinePage';
-import { TokenProvider } from './operatorToken';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
-import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, ShipmentsPage, SourcesPage, useDetails, useRole } from './pages';
+import { TokenProvider } from './operatorToken';
+import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
-type Page = 'home' | 'timeline' | 'parts' | 'pumps' | 'conflicts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
-type Route = { page: Page; caseId: string | null; conflictId?: string | null };
-
-const PAGES: Page[] = ['home', 'timeline', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
+const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
+type Page = typeof PAGES[number];
+type Route = { page: Page; caseId: string | null; actions?: boolean; conflictId?: string };
 
 /** Hash routing keeps the open page across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
-  const match = /^#\/cases\/(.+)$/.exec(hash);
+  const path = hash.split('?')[0];
+  const match = /^#\/(cases|actions|conflicts)\/(.+)$/.exec(path);
   if (match) {
     try {
-      return { page: 'parts', caseId: decodeURIComponent(match[1]) };
+      if (match[1] === 'conflicts') return { page: 'conflicts', caseId: null, conflictId: decodeURIComponent(match[2]) };
+      return { page: 'parts', caseId: decodeURIComponent(match[2]), actions: match[1] === 'actions' };
     } catch {
-      return { page: 'parts', caseId: null };
+      return { page: match[1] === 'conflicts' ? 'conflicts' : 'parts', caseId: null };
     }
   }
-  const conflict = /^#\/conflicts\/(.+)$/.exec(hash);
-  if (conflict) {
-    try {
-      return { page: 'conflicts', caseId: null, conflictId: decodeURIComponent(conflict[1]) };
-    } catch {
-      return { page: 'conflicts', caseId: null };
-    }
-  }
-  const name = hash.replace(/^#\//, '').split('?')[0] as Page;
+  const name = path.replace(/^#\//, '') as Page;
   return { page: PAGES.includes(name) ? name : 'home', caseId: null };
 }
 
@@ -45,10 +39,11 @@ export function App() {
 
 const TITLES: Record<Page, string> = {
   home: 'Home',
+  overview: 'Overview',
   timeline: 'Timeline',
-  parts: 'Parts',
   pumps: 'Pumps',
   conflicts: 'Conflicts',
+  parts: 'Parts',
   shipments: 'Shipments',
   emails: 'Emails',
   replies: 'Replies',
@@ -57,25 +52,23 @@ const TITLES: Record<Page, string> = {
   settings: 'Settings',
 };
 
-const NAV: { label: string; items: Page[] }[] = [
-  { label: '', items: ['home'] },
-  { label: 'Work', items: ['timeline', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies'] },
-  { label: 'Records', items: ['sources', 'history'] },
-];
+const PRIMARY: Page[] = ['home', 'parts', 'shipments', 'emails', 'replies'];
+const RECORDS: Page[] = ['pumps', 'conflicts', 'sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   switch (page) {
-    case 'home':
-      return <svg {...common}><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5Z" /></svg>;
     case 'timeline':
       return <svg {...common}><path d="M2 4h5M2 8h9M2 12h6" /><circle cx="12.5" cy="4" r="1.4" /><path d="M14 12.5h-3" /></svg>;
-    case 'parts':
-      return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'pumps':
       return <svg {...common}><circle cx="8" cy="8" r="5.8" /><circle cx="8" cy="8" r="1.4" /><path d="M8 6.6V2.2M9.2 8.7l3.8 2.2M6.8 8.7 3 10.9" /></svg>;
     case 'conflicts':
       return <svg {...common}><rect x="1.8" y="4" width="5" height="8" rx="1" /><rect x="9.2" y="4" width="5" height="8" rx="1" /><path d="M8 2.5v11" strokeDasharray="1.6 1.6" /></svg>;
+    case 'overview':
+    case 'home':
+      return <svg {...common}><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5Z" /></svg>;
+    case 'parts':
+      return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'shipments':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
     case 'emails':
@@ -92,17 +85,40 @@ function NavIcon({ page }: { page: Page }) {
 }
 
 function Shell() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLLIElement>(null);
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [list, setList] = useState<CaseList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [role, setRole] = useRole();
 
+  // The fixed dock stays reachable even at the bottom of a long list.
+  // Keep in-page focus restoration for transitions between a part and its actions.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route.page]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !more.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [menuOpen]);
+
   useEffect(() => {
     const onHash = () => {
       // Only "#/..." hashes are app routes. Any other fragment leaves the current page as it is.
       if (window.location.hash.startsWith('#/') || window.location.hash === '') {
         setRoute(parseRoute(window.location.hash));
+        setMenuOpen(false);
         setTick((n) => n + 1);
       }
     };
@@ -124,31 +140,33 @@ function Shell() {
     void loadList();
   }, [loadList]);
 
-  const details = useDetails(list, tick);
+  const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
   const { conflicts: claimConflicts } = useClaimConflicts();
+  const morePages: Page[] = [role === 'raj' ? 'overview' : 'timeline', ...RECORDS];
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
     emails: { n: counts.emails, tone: 'is-act' },
     replies: { n: counts.replies, tone: 'is-act' },
     shipments: { n: counts.disputes, tone: 'is-warn' },
-    conflicts: { n: (claimConflicts ?? []).filter((c) => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
+    conflicts: { n: (claimConflicts ?? []).filter(c => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
   };
   const mode = list?.mode ?? null;
   const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
   const week = list?.cases[0] ? weekOfCaseId(list.cases[0].id) : null;
   const navLink = (page: Page) => {
-    const active = route.page === page;
+    const active = route.page === page || (role === 'raj' && route.page === 'timeline' && page === 'home');
     const b = badge[page];
     return (
       <li key={page}>
-        <a href={`#/${page}`} className={active ? 'is-active' : undefined} aria-current={active ? 'page' : undefined}>
-          <span className="side-item">
-            <NavIcon page={page} />
-            {TITLES[page]}
-          </span>
+        <a href={`#/${page}`} aria-current={active ? 'page' : undefined} onClick={() => {
+          if (menuOpen) menuButton.current?.focus();
+          setMenuOpen(false);
+        }}>
+          <NavIcon page={page} />
+          {TITLES[page]}
           {b && b.n > 0 && (
-            <span className={`side-count ${b.tone}`}>
+            <span className={`nav-count ${b.tone}`}>
               {b.n}
               <span className="sr-only"> open</span>
             </span>
@@ -159,14 +177,9 @@ function Shell() {
   };
 
   let body;
-  // Raj's home is the shortage timeline (Karim: "this is the main feature").
-  const page: Page = route.page === 'home' && role === 'raj' ? 'timeline' : route.page;
-  switch (page) {
+  switch (route.page === 'home' && role === 'raj' ? 'timeline' : route.page) {
     case 'timeline':
       body = <TimelinePage />;
-      break;
-    case 'parts':
-      body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} details={details} />;
       break;
     case 'pumps':
       body = <PumpsPage list={list} />;
@@ -174,8 +187,11 @@ function Shell() {
     case 'conflicts':
       body = <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />;
       break;
+    case 'parts':
+      body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} showActions={route.actions ?? false} details={details} />;
+      break;
     case 'shipments':
-      body = <ShipmentsPage list={list} details={details} />;
+      body = <ShipmentsPage list={list} listError={listError} details={details} detailsLoaded={detailsLoaded} />;
       break;
     case 'emails':
       body = <EmailsPage list={list} details={details} />;
@@ -197,7 +213,7 @@ function Shell() {
   }
 
   return (
-    <div className="app">
+    <div className="app harbour">
       <a
         className="skip-link"
         href="#main"
@@ -208,46 +224,54 @@ function Shell() {
       >
         Skip to content
       </a>
-      <aside className="sidebar" aria-label="Navigation">
-        <a className="brand" href="#/home">
+      <header className="app-bar" onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) {
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }
+      }}>
+        <a className="brand" href="#/home" onClick={() => setMenuOpen(false)}>
           <svg className="brand-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <rect x="1" y="1" width="20" height="20" rx="5" fill="currentColor" />
             <path d="M6 14.5h2.4l1.6-5 2 7 1.6-4h2.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Shortage Radar
         </a>
-        <nav className="side-nav" aria-label="Pages">
-          {NAV.map((group) => (
-            <div key={group.label || 'main'} className="side-group">
-              {group.label && <p className="side-label">{group.label}</p>}
-              <ul>{group.items.map(navLink)}</ul>
-            </div>
-          ))}
+        <nav className="app-nav" aria-label="Pages">
+          <ul>
+            {PRIMARY.map(navLink)}
+            <li className="nav-more" ref={more}>
+              <button type="button" ref={menuButton} aria-expanded={menuOpen} aria-controls="record-links"
+                className={morePages.includes(route.page) ? 'is-current' : undefined}
+                onClick={() => setMenuOpen(open => !open)}>
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                  <circle cx="3" cy="9" r="1.6" /><circle cx="9" cy="9" r="1.6" /><circle cx="15" cy="9" r="1.6" />
+                </svg>
+                More
+              </button>
+              <ul id="record-links" hidden={!menuOpen}>{morePages.map(navLink)}</ul>
+            </li>
+          </ul>
         </nav>
-        <div className="side-foot">
-          <ul className="side-settings">{navLink('settings')}</ul>
-          <p className="side-role">
-            <span className="muted small">Viewing as</span> {ROLES[role].name}
-          </p>
+        <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
+          title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
+          <NavIcon page="settings" />
+          <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
+          <span className="profile-name">{ROLES[role].name}</span>
+        </a>
+      </header>
+      <div className="plant-context">
+        <span>{plant}</span>
+        {week && <span>Week {week}</span>}
+        <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
+        <div className="nav-mode">
           {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
-          {mode === 'fixture' && <span className="mode-chip">Read-only: changes are refused</span>}
+          {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
           {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
-          <p className="side-note">Nothing is sent or changed without your approval.</p>
+          <span className="mode-note">Nothing is sent or changed without your approval.</span>
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <p className="topbar-title">{TITLES[page]}</p>
-          <p className="topbar-meta">
-            <span>{plant}</span>
-            {week && <span>Week {week}</span>}
-            <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
-          </p>
-        </header>
-        <main id="main" className="page" tabIndex={-1}>
-          {body}
-        </main>
       </div>
+      <main id="main" className="page" tabIndex={-1}>{body}</main>
     </div>
   );
 }

@@ -1,44 +1,42 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, api, WriteCancelled, type CaseDetail, type Mode } from './api';
-import { Badge, NoticeBanner, SourceLink, SourcesProvider, type NoticeState, type Perform } from './components';
+import { Badge, Disclosure, NoticeBanner, SourceLink, SourcesProvider, type NoticeState, type Perform } from './components';
 import { ConflictsSection } from './conflicts';
 import { Details } from './details';
-import {
-  describeError,
-  errorText,
-  formatDayLong,
-  formatNumber,
-  formatStampShort,
-  partName,
-  plantName,
-  riskLabel,
-  weekOfCaseId,
-} from './format';
+import { describeError, errorText, formatDayShort, formatNumber, formatStampShort, partName, riskLabel } from './format';
 import { useWriter } from './operatorToken';
 import { ShipmentRails } from './rails';
 import { nextStepLine, Stepper } from './steps';
 import { riskSentence } from './story';
-import { boardMax, WeekBoard } from './weekboard';
+import { StockGraph } from './StockGraph';
 import { SupplyBar } from './timeline/SupplyBar';
 import { supplyActions, useMailState, useSupplyOf } from './timeline/SupplyWidget';
+import { ClaimConflictsFor } from './claimConflicts';
 
 interface CasePageProps {
   caseId: string;
   mode: Mode | null;
+  showActions: boolean;
   /** Called after a write succeeds, so the parts queue can show the new state. */
   onChanged?: () => void;
 }
 
 type Scenario = 'working' | 'late';
+type ActionView = 'supplier' | 'shipment';
 type ScopedNotice = NoticeState & { scope: 'steps' | 'conflict' };
 
-export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
+export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps) {
   const write = useWriter();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ScopedNotice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [scenario, setScenario] = useState<Scenario>('working');
+  const [actionView, setActionView] = useState<ActionView | null>(null);
+  const actionsRef = useRef<HTMLElement>(null);
+  const actionsTitle = useRef<HTMLHeadingElement>(null);
+  const actionLink = useRef<HTMLAnchorElement>(null);
+  const wasShowingActions = useRef(false);
   const focusAfterUpdate = useRef(false);
 
   const load = useCallback(async () => {
@@ -61,11 +59,25 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
     if (!focusAfterUpdate.current || !detail) return;
     focusAfterUpdate.current = false;
     const frame = requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>('[data-step-focus]');
-      target?.focus({ preventScroll: false });
+      const target = actionsRef.current?.querySelector<HTMLElement>('[data-step-focus]');
+      if (showActions && target && !target.closest('[hidden]')) target.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail]);
+  }, [detail, showActions]);
+
+  useEffect(() => {
+    if (busy !== null || notice?.tone !== 'error' || !showActions) return;
+    const alert = actionsRef.current?.querySelector<HTMLElement>('.notice-slot[role="alert"]');
+    if (!alert?.closest('[hidden]')) alert?.focus();
+  }, [busy, notice, showActions]);
+
+  const loaded = detail !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    if (showActions) actionsTitle.current?.focus();
+    else if (wasShowingActions.current) actionLink.current?.focus();
+    wasShowingActions.current = showActions;
+  }, [loaded, showActions]);
 
   // Every write goes through the token gate. A 409 is shown and the case reloaded; it is never retried silently.
   const perform: Perform = async <T,>(
@@ -104,22 +116,8 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
 
   const supply = useSupplyOf(detail?.materialId);
   const mail = useMailState();
-  const evidenceById = useMemo(() => new Map([...(supply?.evidence ?? []), ...(detail?.evidence ?? [])].map((e) => [e.id, e])), [detail, supply]);
-  const unconfirmedDays = useMemo(() => new Set((supply?.days ?? []).filter((d) => d.state === 'unconfirmed').map((d) => d.day)), [supply]);
-
-  // The docked source panel shows the evidence behind the risk until the person opens another source.
-  const defaultSource = useMemo(() => {
-    if (!detail) return null;
-    const conflict = detail.conflicts.find((c) => c.status === 'open');
-    const booked = detail.allocations.find((a) => (a.status === 'credited' || a.status === 'unconfirmed') && a.evidenceIds.length > 0);
-    if (booked && detail.risk !== 'clear') return { ids: booked.evidenceIds, title: `Booked delivery: ${booked.shipmentId ?? booked.poLineId}` };
-    if (conflict) {
-      const ids = conflict.claims.flatMap((c) => c.evidenceIds);
-      if (ids.length > 0) return { ids, title: `Shipment ${conflict.shipmentId ?? ''}: the two sources`.trim() };
-    }
-    const stock = detail.working?.stockEvidenceIds ?? detail.comparison?.stockEvidenceIds ?? [];
-    return stock.length > 0 ? { ids: stock, title: 'Starting stock' } : null;
-  }, [detail]);
+  const evidenceById = useMemo(() => new Map([...(supply?.evidence ?? []), ...(detail?.evidence ?? [])].map(e => [e.id, e])), [detail, supply]);
+  const unconfirmedDays = useMemo(() => new Set((supply?.days ?? []).filter(d => d.state === 'unconfirmed').map(d => d.day)), [supply]);
 
   if (!detail) {
     return loadError ? (
@@ -129,7 +127,7 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
           <button type="button" className="btn" onClick={() => void load()}>
             Try again
           </button>
-          <a className="btn" href="#/">
+          <a className="btn" href="#/parts">
             Back to all parts
           </a>
         </div>
@@ -139,132 +137,150 @@ export function CasePage({ caseId, mode, onChanged }: CasePageProps) {
     );
   }
 
-  const week = weekOfCaseId(detail.id);
   const sameViews =
     detail.working !== null &&
     detail.comparison !== null &&
     detail.working.days.length === detail.comparison.days.length &&
     detail.working.days.every((d, i) => d.closing === detail.comparison!.days[i].closing && d.unmet === detail.comparison!.days[i].unmet);
-  const next = nextStepLine(detail, mode);
-  const goToNext = () => {
-    const target = document.querySelector<HTMLElement>('[data-step-focus]') ?? document.querySelector<HTMLElement>('.conflict input[type="radio"]');
-    if (!target) return;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'center' });
-  };
+  const supplier = nextStepLine(detail, mode);
+  const openConflict = detail.conflicts.find((c) => c.status === 'open');
+  const hasShipmentReview = detail.conflicts.length > 0;
+  const hasSupplierWorkflow = supplier.action || detail.drafts.length > 0 || detail.recordedSends.length > 0 || detail.proposals.length > 0;
+  const hasActions = hasSupplierWorkflow || hasShipmentReview;
+  const nextAction = openConflict
+    ? `Review conflicting statuses for ${openConflict.shipmentId ?? 'this shipment'}.`
+    : hasShipmentReview && !hasSupplierWorkflow ? 'Shipment status reviewed.' : supplier.text;
+  const currentActionView = hasShipmentReview && (!hasSupplierWorkflow || (actionView ?? (openConflict ? 'shipment' : 'supplier')) === 'shipment')
+    ? 'shipment' : 'supplier';
   const forecast = scenario === 'late' && detail.comparison && !sameViews ? detail.comparison : detail.working ?? detail.comparison;
   const showingLate = forecast !== null && forecast === detail.comparison && detail.working !== null;
-  const max = boardMax(detail.working, detail.comparison);
+  const differentShortage = forecast && forecast.deficitUnits > 0
+    && (forecast.deficitUnits !== detail.deficitUnits || forecast.firstShortDay !== detail.firstShortDay);
+  const comparison = sameViews || !detail.working ? null : showingLate ? detail.working : detail.comparison;
   const riskTone = detail.risk === 'shortage' ? 'risk' : detail.risk === 'clear' ? 'ok' : 'warn';
-  const comparisonShort = detail.comparison && detail.comparison.deficitUnits > 0 && detail.working && detail.working.deficitUnits === 0;
-  const lateLabel = 'If unconfirmed deliveries are late';
+  const booked = detail.risk === 'conditional'
+    ? detail.allocations.find((a) => (a.status === 'credited' || a.status === 'unconfirmed') && a.evidenceIds.length > 0)
+    : undefined;
+  const part = partName(detail);
+  const encodedCaseId = encodeURIComponent(detail.id);
+  const retiredNotice = detail.retired && (
+    <div className="notice notice-error" role="alert">
+      This part is no longer in the current forecast, so changes are refused. Reload plant data in <a href="#/parts">Parts</a> and open the current part.
+    </div>
+  );
 
-  return (
-    <SourcesProvider evidence={evidenceById} defaultSource={defaultSource}>
+  const overview = (
+    <SourcesProvider evidence={evidenceById}>
       <header className="case-header">
         <div className="case-title-row">
-          <h1>
-            {partName(detail)} <span className="part-id">({detail.materialId})</span>
-          </h1>
+          <h1>{part}</h1>
           <div className="badges">
             <Badge tone={riskTone}>{riskLabel(detail.risk)}</Badge>
             {mode === 'replay' && <Badge tone="replay">Demo mode</Badge>}
           </div>
         </div>
-        <p className="case-where">
-          {plantName(detail.plant)}{week ? `, week ${week}` : ''}
-        </p>
+        {part !== detail.materialId && <p className="case-where">{detail.materialId}</p>}
         <p className="case-story">{riskSentence(detail, detail)}</p>
-        <p className="muted small">
-          Forecast version {detail.projectionRevision}. Data from {formatStampShort(detail.asOf)}.
-          {detail.reviewState === 'proposal_pending' ? ' A supplier reply is waiting for review.' : ''}
-        </p>
-        <div className="next-step">
-          <p>{next.text}</p>
-          {next.action && (
-            <button type="button" className="btn primary" onClick={goToNext}>
-              {next.text.startsWith('Done') ? 'Show the result' : 'Go to this step'}
-            </button>
-          )}
-        </div>
+        {hasActions && (
+          <div className="next-step">
+            <p>{nextAction}</p>
+            <a className="btn primary" href={`#/actions/${encodedCaseId}`} ref={actionLink}>
+              What to do next
+            </a>
+          </div>
+        )}
       </header>
 
-      {detail.retired && (
-        <div className="notice notice-error" role="alert">
-          This part is no longer in the current forecast, so changes are refused. Reload plant data on <a href="#/">the home page</a> and open the current part.
-        </div>
-      )}
-      {detail.unavailableReason && (
-        <div className="notice notice-error" role="alert">
-          No forecast is possible for this part: {detail.unavailableReason}. Shortage figures are withheld.
-        </div>
-      )}
+      {retiredNotice}
 
-      <section className="board-section" aria-labelledby="board-title">
-        <div className="board-head">
-          <h2 id="board-title">Stock at the end of each day</h2>
-          {detail.working && detail.comparison && !sameViews && (
-            <div className="segmented" role="group" aria-label="Which forecast to show">
-              <button type="button" aria-pressed={!showingLate} onClick={() => setScenario('working')}>
-                With booked deliveries
-              </button>
-              <button type="button" aria-pressed={showingLate} onClick={() => setScenario('late')}>
-                {lateLabel}
-              </button>
-            </div>
-          )}
-        </div>
-        {forecast ? (
-          <>
-            <WeekBoard forecast={forecast} max={max} label={showingLate ? lateLabel : 'With booked deliveries'} unconfirmedDays={unconfirmedDays} />
-            <p className="board-note">
-              {sameViews
-                ? 'No unconfirmed deliveries, so both views match.'
-                : showingLate
-                ? 'This board leaves out deliveries nobody has confirmed. The supplier’s reply decides whether it or the other board is real.'
-                : forecast.deficitUnits > 0
-                  ? `Short ${formatNumber(forecast.deficitUnits)} from ${formatDayLong(forecast.firstShortDay)}.`
-                  : 'Every day is covered if the booked deliveries arrive.'}{' '}
-              {comparisonShort && !showingLate && !sameViews && detail.comparison && (
-                <button type="button" className="link-btn" onClick={() => setScenario('late')}>
-                  Show the late case: short {formatNumber(detail.comparison.deficitUnits)} on {formatDayLong(detail.comparison.firstShortDay)}
+      {forecast && (
+        <section className="board-section" aria-labelledby="board-title">
+          <div className="board-head">
+            <h2 id="board-title">Daily stock forecast</h2>
+            {detail.working && detail.comparison && !sameViews && (
+              <div className="segmented" role="group" aria-label="Which forecast to show">
+                <button type="button" aria-pressed={!showingLate} onClick={() => setScenario('working')}>
+                  Booked deliveries
                 </button>
-              )}
+                <button type="button" aria-pressed={showingLate} onClick={() => setScenario('late')}>
+                  Late deliveries
+                </button>
+              </div>
+            )}
+          </div>
+          <StockGraph key={detail.id} forecast={forecast} comparison={comparison} showingLate={showingLate} unconfirmedDays={unconfirmedDays} />
+          {differentShortage && (
+            <p className="board-note">
+              {formatNumber(forecast.deficitUnits)} short{forecast.firstShortDay && ` from ${formatDayShort(forecast.firstShortDay)}`}.
             </p>
-            <p className="board-note muted small">
-              Starting stock: {forecast.stockBasis}.
+          )}
+          <Disclosure title="Forecast details">
+            <p className="small muted">Stock basis: {forecast.stockBasis}.</p>
+            {(forecast.stockEvidenceIds?.length || forecast.demandEvidenceIds?.length || booked) && (
+              <div className="source-links small" role="group" aria-label="Forecast sources">
+                <span className="muted" aria-hidden="true">Sources:</span>
+                <SourceLink ids={forecast.stockEvidenceIds} title="Starting stock" label="Starting stock" />
+                <SourceLink ids={forecast.demandEvidenceIds} title="Daily use" label="Daily use" />
+                {booked && <SourceLink ids={booked.evidenceIds} title={`Booked delivery: ${booked.shipmentId ?? booked.poLineId}`} label="Booked delivery" />}
+              </div>
+            )}
+            <p className="small muted">
+              Forecast version {detail.projectionRevision}
+              {detail.asOf !== detail.snapshotAsOf && ` · Data from ${formatStampShort(detail.asOf)}`}
             </p>
-            <p className="board-note source-links">
-              <SourceLink ids={forecast.stockEvidenceIds} title="Starting stock" label="Source for starting stock" />
-              <SourceLink ids={forecast.demandEvidenceIds} title="Daily use" label="Source for daily use" />
-            </p>
-          </>
-        ) : (
-          <p className="muted">There is no forecast for this part.</p>
-        )}
-      </section>
-
-      <section className="steps-section" aria-labelledby="steps-title">
-        <h2 id="steps-title">What to do next</h2>
-        <NoticeBanner notice={notice?.scope === 'steps' ? notice : null} />
-        <Stepper detail={detail} mode={mode} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} />
-      </section>
-
-      {detail.conflicts.length > 0 && (
-        <section className="conflict-section" aria-labelledby="conflict-heading">
-          <h2 id="conflict-heading" className="sr-only">
-            Sources disagree
-          </h2>
-          <NoticeBanner notice={notice?.scope === 'conflict' ? notice : null} />
-          <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
+          </Disclosure>
         </section>
       )}
 
+      <ClaimConflictsFor materialId={detail.materialId} caseId={detail.id}
+        skipShipments={detail.conflicts.flatMap(c => c.shipmentId ? [c.shipmentId] : [])} />
       {supply && <SupplyBar supply={supply} actions={supplyActions([detail])} mail={mail} heading="Supply by day" />}
-
       <ShipmentRails detail={detail} />
 
       <Details detail={detail} evidenceById={evidenceById} />
     </SourcesProvider>
+  );
+
+  return (
+    <>
+      <div hidden={showActions}>{overview}</div>
+      <section className="part-actions-screen" hidden={!showActions} ref={actionsRef} aria-labelledby="part-actions-title">
+        <header className="case-header part-actions-head">
+          <div>
+            <h1 id="part-actions-title" ref={actionsTitle} tabIndex={-1}>What to do next</h1>
+            <p className="muted small">{part}{part !== detail.materialId && ` · ${detail.materialId}`}</p>
+          </div>
+          <a className="btn" href={`#/cases/${encodedCaseId}`}>Back to part</a>
+        </header>
+        {retiredNotice}
+        {hasSupplierWorkflow && hasShipmentReview && (
+          <div className="segmented part-action-views" role="group" aria-label="Action type">
+            <button type="button" aria-pressed={currentActionView === 'supplier'} onClick={() => setActionView('supplier')}>Supplier follow-up</button>
+            <button type="button" aria-pressed={currentActionView === 'shipment'} onClick={() => setActionView('shipment')}>Shipment status</button>
+          </div>
+        )}
+        {hasSupplierWorkflow && (
+          <div hidden={currentActionView !== 'supplier'}>
+            <SourcesProvider evidence={evidenceById}>
+              <NoticeBanner notice={notice?.scope === 'steps' ? notice : null} />
+              <Stepper detail={detail} mode={mode} busy={busy} perform={perform} reload={load} applyCase={setDetail} evidenceById={evidenceById} visible={showActions && currentActionView === 'supplier'} />
+            </SourcesProvider>
+          </div>
+        )}
+        {hasShipmentReview && (
+          <div hidden={currentActionView !== 'shipment'}>
+            <SourcesProvider evidence={evidenceById}>
+              <NoticeBanner notice={notice?.scope === 'conflict' ? notice : null} />
+              <ConflictsSection detail={detail} busy={busy} perform={perform} applyCase={setDetail} evidenceById={evidenceById} />
+            </SourcesProvider>
+          </div>
+        )}
+        {!hasActions && (
+          <div className="panel empty">
+            <p className="empty-title">Nothing to do now</p>
+          </div>
+        )}
+      </section>
+    </>
   );
 }

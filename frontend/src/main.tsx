@@ -2,6 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
+import './harbour.css';
+import './navigation.css';
+import './workflow.css';
+import './glass.css';
 
 // ?theme=light or ?theme=dark overrides the OS colour scheme so both themes can be checked. Without it the OS decides.
 try {

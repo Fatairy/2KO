@@ -1,0 +1,183 @@
+.stock-graph {
+  overflow-wrap: normal;
+  --ocean: color-mix(in srgb, var(--blue) 64%, #099db9);
+  --comparison: color-mix(in srgb, var(--muted) 67%, #5289b6);
+  --axis: 44px;
+  container: stock / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+
+.harbour .board-head .segmented button[aria-pressed='true'] {
+  background: #143e66;
+  color: #fff;
+}
+
+.stock-legend, .stock-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.stock-legend {
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stock-legend span::before {
+  content: '';
+  width: 22px;
+  border-top: 3px solid var(--ocean);
+  border-radius: 2px;
+}
+
+.stock-legend .stock-alternate::before { border: none; height: 2px; background: repeating-linear-gradient(to right, var(--comparison) 0 5px, transparent 5px 8px); }
+.stock-legend .stock-short::before { border-color: var(--short); }
+.stock-graph .stock-uncertain { --ocean: var(--warn); color: var(--warn-ink); }
+.stock-graph .stock-uncertain strong { background: var(--warn-tint); }
+
+.stock-plot {
+  position: relative;
+  height: clamp(155px, 18cqi, 200px);
+  margin: 32px 0 52px var(--axis);
+}
+
+.stock-gridline {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--rule);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.stock-gridline.baseline { border-top: 1px solid var(--comparison); }
+.stock-gridline span { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); }
+.stock-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stock-plot polyline {
+  fill: none;
+  stroke: var(--ocean);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.stock-plot .stock-dashed { stroke: var(--comparison); stroke-width: 2; stroke-dasharray: 6 6; }
+.stock-plot .stock-deficit { stroke: var(--short); }
+.stock-plot button {
+  position: absolute;
+  top: -30px;
+  height: calc(100% + 70px);
+  border: 0;
+  border-radius: 10px;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+}
+
+.stock-plot button::before {
+  content: '';
+  position: absolute;
+  inset: 30px auto 40px 50%;
+  border-left: 1px dashed transparent;
+}
+
+.stock-plot button:is(:hover, [aria-pressed='true'])::before { border-color: var(--comparison); }
+.stock-track { position: absolute; inset: 30px 0 40px; }
+.stock-warning {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--short-tint);
+  color: var(--short-ink);
+}
+.stock-point {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  background: var(--panel);
+  border: 3px solid var(--ocean);
+  border-radius: 50%;
+}
+
+.stock-point strong {
+  position: absolute;
+  bottom: 13px;
+  padding: 1px 5px;
+  background: var(--panel);
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stock-date {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stock-graph .stock-short { --ocean: var(--short); color: var(--short-ink); }
+.stock-plot button:is(:hover, [aria-pressed='true']) .stock-point {
+  background: var(--ocean);
+  border-color: var(--panel);
+  box-shadow: 0 0 0 2px var(--ocean), 0 0 0 7px color-mix(in srgb, var(--ocean) 15%, transparent);
+}
+.stock-plot button:hover .stock-date { background: var(--mist); }
+.stock-plot button[aria-pressed='true'] .stock-date { background: #143e66; color: white; }
+
+.stock-breakdown {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, 1fr);
+  padding: 14px 18px;
+  gap: 12px;
+  background: var(--mist);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.stock-breakdown strong { display: block; color: var(--ink); font-size: 16px; font-weight: 600; }
+.stock-breakdown .stock-short strong { color: inherit; }
+.stock-breakdown .link-btn { font-size: 12px; }
+.stock-summary { align-self: center; }
+.stock-summary strong { font-size: 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stock-point { transition: box-shadow 160ms ease-out, background 160ms ease-out; }
+  .stock-plot polygon { animation: fill-stock 480ms cubic-bezier(.16,1,.3,1); }
+  @keyframes fill-stock { from { opacity: .2; } to { opacity: 1; } }
+}
+
+@container stock (max-width: 670px) {
+  .stock-breakdown { grid-template-columns: repeat(4, 1fr); padding: 12px; gap: 10px 6px; }
+  .stock-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; }
+  .stock-point strong { font-size: 12px; padding-inline: 2px; }
+  .stock-date { font-size: 12px; padding-inline: 5px; }
+}
+
+@container stock (max-width: 440px) {
+  .stock-plot { margin-left: 0; }
+  .stock-gridline:not(.baseline) span { display: none; }
+  .stock-gridline.baseline span { right: auto; left: 0; background: var(--panel); }
+  .stock-legend { gap: 4px 12px; }
+  .stock-legend span::before { width: 15px; }
+  .stock-date, .stock-point strong, .stock-warning { font-size: 11px; padding-inline: 1px; }
+  .stock-date { padding-inline: 3px; }
+  .stock-breakdown { grid-template-columns: 1fr 1fr; }
+}

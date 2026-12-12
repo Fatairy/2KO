@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, ApiError, WriteCancelled, type CaseDetail, type CaseList, type CaseSummary, type Mode, type RefreshSource } from './api';
 import { CasePage } from './CasePage';
 import { NoticeBanner, type NoticeState } from './components';
-import { describeError, formatNumber, formatStampShort, partName, riskLabel } from './format';
+import { describeError, formatDayShort, formatNumber, formatStampShort, partName } from './format';
 import { useWriter } from './operatorToken';
-import { QueueStrip } from './weekboard';
 
 interface LineBoardProps {
   list: CaseList | null;
@@ -13,14 +12,31 @@ interface LineBoardProps {
   onListChanged: () => Promise<void>;
   /** The part opened from the route; without one the first part at risk opens. */
   caseId: string | null;
+  showActions: boolean;
   /** Every part's detail, loaded once by the shell for all pages. */
   details: Map<string, CaseDetail>;
 }
 
-const SOURCE_LABEL: Record<RefreshSource, string> = {
-  local: 'Reload plant data',
-  portal: 'Refresh from portal',
-};
+const PART_GROUPS = [
+  { id: 'risk', label: 'Shortage risk' },
+  { id: 'review', label: 'To review' },
+  { id: 'unavailable', label: 'No forecast' },
+  { id: 'covered', label: 'Covered' },
+] as const;
+
+type PartGroup = (typeof PART_GROUPS)[number]['id'];
+type PartRow = ReturnType<typeof queueRow>;
+type PartSection = (typeof PART_GROUPS)[number] & { rows: PartRow[] };
+
+function queueRow(summary: CaseSummary, detail: CaseDetail | null) {
+  const atRisk = summary.risk === 'shortage' || summary.risk === 'conditional';
+  const review = summary.reviewState === 'proposal_pending' ? 'Reply to review'
+    : summary.reviewState === 'conflict_open' || detail?.conflicts.some((c) => c.status === 'open') ? 'Sources disagree'
+    : detail?.drafts.some((d) => d.state === 'draft') ? 'Draft to review'
+    : '';
+  const group: PartGroup = atRisk ? 'risk' : review ? 'review' : summary.risk === 'unavailable' ? 'unavailable' : 'covered';
+  return { summary, name: partName(summary), review, group };
+}
 
 /** Reload buttons and their outcome, shared by the queue header. */
 function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
@@ -38,10 +54,10 @@ function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
         const count = result.changedCaseIds.length;
         setNotice({ tone: 'ok', text: hadSnapshot ? `Plant data reloaded: ${count} ${count === 1 ? 'part' : 'parts'} changed` : `Plant data loaded: ${count} ${count === 1 ? 'part' : 'parts'}` });
       } else if (outcome === 'unchanged') {
-        setNotice({ tone: 'ok', text: 'Nothing new. The files match the forecast you already have' });
+        setNotice({ tone: 'ok', text: 'No changes since the last refresh.' });
       } else if (outcome === 'failed') {
         const code = result.lastRefresh?.errorCode ?? 'unknown_error';
-        setNotice({ tone: 'error', text: `The reload failed (${code}). The earlier forecast is still shown and nothing was replaced.` });
+        setNotice({ tone: 'error', text: `Reload failed (${code}). Showing the previous forecast.` });
       }
       await onListChanged();
     } catch (err) {
@@ -55,40 +71,52 @@ function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
   return { busy, notice, refresh };
 }
 
-/** Raj's line board: every part with its week strip on the left, the open part on the right. */
-export function LineBoard({ list, listError, mode, onListChanged, caseId, details }: LineBoardProps) {
+/** Raj's line board: choose a part, then inspect its forecast. */
+export function LineBoard({ list, listError, mode, onListChanged, caseId, showActions, details }: LineBoardProps) {
   const { busy, notice, refresh } = useRefresh(list, onListChanged);
+  const [defaultCaseId, setDefaultCaseId] = useState<string | null>(null);
   const cases = list?.cases ?? [];
-  const attention = cases.filter((c) => c.risk !== 'clear' || c.reviewState !== 'none');
-  const covered = cases.filter((c) => !attention.includes(c));
-  const selected = caseId ?? attention[0]?.id ?? cases[0]?.id ?? null;
+  const rows = cases.map((c) => queueRow(c, details.get(c.id) ?? null));
+  const groups = PART_GROUPS.map((g) => ({ ...g, rows: rows.filter((row) => row.group === g.id) })).filter((g) => g.rows.length > 0);
+  const inferredCaseId = cases.some((c) => c.id === defaultCaseId) ? defaultCaseId : groups[0]?.rows[0].summary.id ?? null;
+  const selected = caseId ?? inferredCaseId;
+  // A completed review can move the part down the list while its result is still open.
+  useEffect(() => {
+    if (caseId === null) setDefaultCaseId(inferredCaseId);
+  }, [caseId, inferredCaseId]);
   const noData = list !== null && cases.length === 0;
   const last = list?.lastRefresh ?? null;
-  const reload = (
-    <div className="queue-actions">
-      <button type="button" className={`btn small-btn${noData ? ' primary' : ''}`} disabled={busy !== null} aria-busy={busy === 'local'} onClick={() => void refresh('local')}>
-        {busy === 'local' ? 'Reloading…' : SOURCE_LABEL.local}
-      </button>
-      {mode === 'live' && (
-        <button type="button" className="btn small-btn" disabled={busy !== null} aria-busy={busy === 'portal'} onClick={() => void refresh('portal')}>
-          {busy === 'portal' ? 'Refreshing…' : SOURCE_LABEL.portal}
-        </button>
-      )}
-    </div>
+  const localReload = (
+    <button
+      type="button"
+      className={`btn small-btn${noData && mode !== 'live' ? ' primary' : ''}`}
+      disabled={busy !== null}
+      aria-busy={busy === 'local'}
+      onClick={() => void refresh('local')}
+    >
+      {busy === 'local' ? 'Reloading…' : mode === 'live' ? 'Reload local files' : 'Reload data'}
+    </button>
   );
 
   return (
     <div className="lineboard">
-      <section className="panel queue" aria-labelledby="queue-title">
-        <header className="panel-head queue-head">
-          <h2 id="queue-title">
-            {list === null
-              ? 'Parts'
-              : attention.length === 0
-                ? 'Nothing needs you this week'
-                : `${attention.length} ${attention.length === 1 ? 'part needs' : 'parts need'} you`}
-          </h2>
-          {reload}
+      <section className="panel parts-toolbar" aria-label="Parts" hidden={showActions}>
+        <header className="parts-toolbar-head">
+          {cases.length > 0 ? <PartPicker groups={groups} selected={selected} /> : <h2>Parts</h2>}
+          <div className="parts-toolbar-actions">
+            {last?.lastSuccessfulAt && <span className="parts-last-refresh muted small">Last refresh: {formatStampShort(last.lastSuccessfulAt)}</span>}
+            {mode === 'live' ? (
+              <details className="queue-refresh">
+                <summary className={`btn small-btn${noData ? ' primary' : ''}`}>{busy === null ? 'Refresh data' : 'Refreshing…'}</summary>
+                <div className="queue-refresh-actions">
+                  {localReload}
+                  <button type="button" className="btn small-btn" disabled={busy !== null} aria-busy={busy === 'portal'} onClick={() => void refresh('portal')}>
+                    {busy === 'portal' ? 'Refreshing…' : 'Refresh from portal'}
+                  </button>
+                </div>
+              </details>
+            ) : localReload}
+          </div>
         </header>
         <NoticeBanner notice={notice} />
         {last && last.result === 'failed' && !notice && (
@@ -102,81 +130,194 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, detail
           </div>
         )}
         {!list && !listError && (
-          <ul className="queue-list" aria-busy="true" aria-label="Loading parts">
-            {[0, 1, 2, 3].map((n) => (
-              <li key={n} className="queue-skeleton" aria-hidden="true">
-                <span />
-                <span />
-              </li>
-            ))}
-          </ul>
+          <p className="parts-loading muted small" role="status">Loading parts…</p>
         )}
         {noData && (
           <div className="empty">
             <p className="empty-title">No plant data yet</p>
-            <p className="muted">Reload plant data to see which parts run short this week.</p>
+            <p className="muted">Reload data to build the forecast.</p>
           </div>
         )}
-        {cases.length > 0 && (
-          <>
-            <ul className="queue-list" aria-label="Parts that need attention">
-              {attention.map((c) => (
-                <QueueItem key={c.id} summary={c} detail={details.get(c.id) ?? null} selected={c.id === selected} />
-              ))}
-            </ul>
-            {covered.length > 0 && (
-              <details className="queue-more" open={covered.some((c) => c.id === selected) || undefined}>
-                <summary className="queue-group">Covered all week · {covered.length}</summary>
-                <ul className="queue-list" aria-label="Parts covered all week">
-                  {covered.map((c) => (
-                    <QueueItem key={c.id} summary={c} detail={details.get(c.id) ?? null} selected={c.id === selected} />
-                  ))}
-                </ul>
-              </details>
-            )}
-            <p className="queue-foot muted small">{list?.asOf ? `Forecast from ${formatStampShort(list.asOf)}` : ''}</p>
-          </>
-        )}
       </section>
-      <div className="case-col">
-        {selected ? (
-          <CasePage key={selected} caseId={selected} mode={mode} onChanged={() => void onListChanged()} />
-        ) : (
-          list && (
-            <div className="panel empty">
-              <p className="empty-title">Open a part</p>
-              <p className="muted">Each part shows its week, what to do next and the source of every number.</p>
-            </div>
-          )
-        )}
-      </div>
+      {selected && (
+        <div className="case-col">
+          <CasePage key={selected} caseId={selected} mode={mode} showActions={showActions} onChanged={() => void onListChanged()} />
+        </div>
+      )}
     </div>
   );
 }
 
-function QueueItem({ summary: c, detail, selected }: { summary: CaseSummary; detail: CaseDetail | null; selected: boolean }) {
-  const href = `#/cases/${encodeURIComponent(c.id)}`;
-  // A part that is only short if deliveries are late shows that week, so its strip matches the figure.
-  const forecast = c.risk === 'conditional' ? detail?.comparison ?? null : detail?.working ?? detail?.comparison ?? null;
-  const openConflicts = detail?.conflicts.filter((x) => x.status === 'open').length ?? 0;
-  let figure: { text: string; tone: string };
-  if (c.risk === 'shortage' || c.risk === 'conditional') figure = { text: `−${formatNumber(c.deficitUnits)}`, tone: 'is-short' };
-  else if (c.reviewState === 'conflict_open' || openConflicts > 0) figure = { text: 'sources disagree', tone: 'is-warn' };
-  else if (c.reviewState === 'proposal_pending') figure = { text: 'reply to review', tone: 'is-act' };
-  else if (c.risk === 'unavailable') figure = { text: 'no forecast', tone: 'is-warn' };
-  else figure = { text: 'covered', tone: 'is-ok' };
+const caseHref = (id: string) => `#/cases/${encodeURIComponent(id)}`;
+const optionId = (id: string) => `part-option-${encodeURIComponent(id)}`;
+
+function PartPicker({ groups, selected }: { groups: PartSection[]; selected: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const rows = groups.flatMap((group) => group.rows);
+  const current = rows.find((row) => row.summary.id === selected);
+  const nameCounts = new Map<string, number>();
+  for (const { name } of rows) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matchedGroups = groups.map((group) => ({
+    ...group,
+    rows: group.rows.filter(({ name, summary }) => {
+      const text = `${name} ${summary.materialId}`.toLowerCase();
+      return terms.every((term) => text.includes(term));
+    }),
+  })).filter((group) => group.rows.length > 0);
+  const matches = matchedGroups.flatMap((group) => group.rows);
+  const activeIndex = Math.max(0, matches.findIndex((row) => row.summary.id === activeId));
+  const active = matches[activeIndex]?.summary.id;
+
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus({ preventScroll: true });
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && active) document.getElementById(optionId(active))?.scrollIntoView({ block: 'nearest' });
+  }, [open, active]);
+
+  const openPicker = () => {
+    setQuery('');
+    setActiveId(selected);
+    setOpen(true);
+  };
+  const closePicker = () => {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+  const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = Math.min(matches.length - 1, Math.max(0, activeIndex + (event.key === 'ArrowDown' ? 1 : -1)));
+      setActiveId(matches[next]?.summary.id ?? null);
+    } else if (event.key === 'Enter' && active) {
+      event.preventDefault();
+      window.location.hash = caseHref(active);
+      closePicker();
+    }
+  };
+
   return (
-    <li>
-      <a className={`queue-item${selected ? ' is-selected' : ''}`} href={href} aria-current={selected ? 'page' : undefined}>
-        <span className="queue-row">
-          <span className="queue-name">{partName(c)}</span>
-          <span className={`queue-figure ${figure.tone}`}>{figure.text}</span>
+    <div
+      className="part-picker"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          closePicker();
+        }
+      }}
+    >
+      <button
+        type="button"
+        className="btn part-picker-trigger"
+        ref={triggerRef}
+        aria-expanded={open}
+        aria-controls={open ? 'part-picker-menu' : undefined}
+        onClick={open ? closePicker : openPicker}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && !open) {
+            event.preventDefault();
+            openPicker();
+          }
+        }}
+      >
+        <span className="muted small">Part</span>
+        <strong>
+          {current?.name ?? 'Choose a part'}
+          {current && nameCounts.get(current.name) !== 1 && ` · ${current.summary.materialId}`}
+        </strong>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3.5 5.5 3.5 3.5 3.5-3.5" /></svg>
+      </button>
+      {open && (
+        <div className="panel part-picker-menu" id="part-picker-menu">
+          <div className="part-picker-search">
+            <input
+              type="search"
+              role="combobox"
+              aria-label="Search parts by name or ID"
+              aria-autocomplete="list"
+              aria-expanded={true}
+              aria-controls="part-picker-options"
+              aria-activedescendant={active ? optionId(active) : undefined}
+              placeholder="Search parts by name or ID"
+              ref={searchRef}
+              value={query}
+              onChange={(event) => { setQuery(event.target.value); setActiveId(null); }}
+              onKeyDown={onSearchKey}
+            />
+          </div>
+          <div className="part-picker-options" id="part-picker-options" role="listbox" aria-label="Parts">
+            {matchedGroups.map((group) => (
+              <div key={group.id} role="group" aria-labelledby={`part-group-${group.id}`}>
+                <div className="queue-group" id={`part-group-${group.id}`}>
+                  <span>{group.label}</span>
+                  <span className="muted">{formatNumber(group.rows.length)}</span>
+                </div>
+                {group.rows.map((row) => (
+                  <PartOption
+                    key={row.summary.id}
+                    row={row}
+                    selected={row.summary.id === selected}
+                    active={row.summary.id === active}
+                    showId={nameCounts.get(row.name) !== 1}
+                    onChoose={closePicker}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className={matches.length ? 'sr-only' : 'part-picker-empty muted'} role="status">
+            {matches.length ? `Results: ${formatNumber(matches.length)}` : 'No matching parts'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PartOption({ row, selected, active, showId, onChoose }: { row: PartRow; selected: boolean; active: boolean; showId: boolean; onChoose: () => void }) {
+  const { summary: c, name, group, review } = row;
+  const short = group === 'risk' && c.deficitUnits !== null;
+  return (
+    <a
+      className={`queue-item${active ? ' is-active' : ''}`}
+      id={optionId(c.id)}
+      href={caseHref(c.id)}
+      role="option"
+      aria-selected={selected}
+      tabIndex={-1}
+      onClick={onChoose}
+    >
+      <span className="part-option-title">
+        <span className="queue-name">{name}</span>
+        {selected && <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m2.5 7 3 3 6-6" /></svg>}
+      </span>
+      {name !== c.materialId && <span className={showId ? 'muted small' : 'sr-only'}>{c.materialId}</span>}
+      {short && (
+        <span className="queue-figure is-short">
+          {formatNumber(c.deficitUnits)} short{c.risk === 'conditional' ? ' if late' : ''}
+          {c.firstShortDay && <span className="queue-date muted"> · {formatDayShort(c.firstShortDay)}</span>}
         </span>
-        {forecast ? <QueueStrip forecast={forecast} /> : <span className="strip strip-empty" aria-hidden="true" />}
-        <span className="sr-only">
-          {riskLabel(c.risk)}. {c.materialId}.
-        </span>
-      </a>
-    </li>
+      )}
+      {review && <span className={`queue-figure ${review === 'Sources disagree' ? 'is-warn' : 'is-act'}`}>{review}</span>}
+    </a>
   );
 }

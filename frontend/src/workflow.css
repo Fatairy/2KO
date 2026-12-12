@@ -1,0 +1,222 @@
+/* The rail shows saved progress; the filled circle shows the open page. */
+.part-actions-screen .part-actions-head {
+  position: relative;
+  align-items: center;
+  padding-block: 16px;
+  background: #123758;
+  border: 0;
+}
+.part-actions-head h1 { color: #fff; }
+.part-actions-head p { color: #c2dcf2; font-size: 14px; }
+.part-actions-head .btn { background: #fff; color: #123758; border-color: transparent; }
+.part-actions-head .btn:hover:not(:disabled) { background: #e4f3ff; border-color: transparent; }
+.part-actions-head .btn:focus-visible { outline-color: #adddff; }
+@media (min-width: 720px) {
+  .part-actions-head::before {
+    content: '';
+    position: absolute;
+    right: 18%;
+    height: 100%;
+    width: 38%;
+    pointer-events: none;
+    background: url('./delivery-route.svg') no-repeat center / contain;
+  }
+  .part-actions-head > div { max-width: 43%; overflow-wrap: anywhere; }
+}
+.workflow { container: workflow / inline-size; }
+.workflow-nav { scrollbar-width: thin; }
+.stage-short { display: none; }
+.workflow-nav li { position: relative; }
+.workflow-nav li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: calc(50% + 22px);
+  width: calc(100% - 44px);
+  height: 2px;
+  background: var(--rule-2);
+  pointer-events: none;
+}
+.workflow-nav li.stage-done::before { background: var(--ok); }
+.stage-done .workflow-number { border: 1px solid var(--ok-rule); }
+.workflow-nav button[aria-current] .workflow-number {
+  border: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.workflow > .panel { min-width: 0; }
+.workflow .panel-head { padding: 19px 24px; }
+.workflow .panel-head h2, .part-actions-screen .conflict .card-head h3 {
+  font-size: 20px;
+  letter-spacing: -.025em;
+  scroll-margin-block-start: 88px;
+}
+.workflow-content { container: stage / inline-size; padding: 22px 24px; }
+.workflow-content :is(h3, h4) { font-size: 16px; letter-spacing: -.015em; }
+.workflow-content :is(.stack, .field-block, .before-after, .table-scroll) { min-width: 0; }
+.workflow-content .actions { gap: 10px; }
+.workflow-content .btn, .conflict .btn { min-height: 41px; padding-inline: 16px; }
+.workflow-content form.stack { max-width: none; }
+.workflow-content .stack > [hidden] + :is(.decision-form, .before-after) { margin-top: 0; }
+.workflow-content .stage-guide, .step-result, .send-summary, .wait-option, .delivery-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.stage-guide, .step-result, .send-summary { justify-content: space-between; }
+.stage-guide p, .step-result p, .delivery-order h3 { margin: 0; }
+.stage-guide { padding: 14px 0; }
+.step-result { padding: 20px; }
+.step-result h3 { font-size: 19px; }
+
+/* Draft: put the order and its action together. */
+.delivery-choices > p { max-width: none; margin-bottom: 18px; color: var(--ink-2); }
+.rec-options { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.rec-options li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+}
+.rec-options .is-rec { background: var(--mist); border-color: color-mix(in srgb, var(--blue) 20%, var(--panel)); }
+.rec-act { grid-column: 2; grid-row: 1 / 3; }
+.delivery-facts, .mail-meta, .correction-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.delivery-facts dd, .mail-meta dd { font-weight: 600; font-size: 14px; margin-top: 3px; }
+.wait-option { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.wait-option strong { color: var(--short-ink); }
+.wait-option a { margin-left: auto; }
+
+/* Compose and collect */
+.mail-editor + .mail-editor, .demo-reply + .demo-reply { border-top: 1px solid var(--rule); padding-top: 22px; margin-top: 22px; }
+.mail-meta { grid-template-columns: 2fr 1fr auto; margin: 16px 0; padding: 12px 16px; background: var(--mist); border-radius: 10px; }
+.mail-meta .field.wide { grid-column: auto; }
+.mail-editor textarea { line-height: 1.65; padding: 12px; field-sizing: content; min-height: 5lh; }
+.mail-editor form > p { margin-bottom: 0; }
+.mail-editor + .disclosure { margin-top: 18px; }
+.reply-inbox { display: grid; gap: 18px; }
+.scenario-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 18px 0;
+  gap: 12px;
+}
+.scenario-picker label {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  padding: 16px;
+  cursor: pointer;
+  border: 1px solid var(--rule-2);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.scenario-picker label:hover { background: var(--hover); }
+.scenario-picker label:has(:checked) { border-color: var(--blue); background: var(--mist); }
+.scenario-picker input { flex: none; margin: 4px 0 0; }
+.scenario-picker strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 15px; }
+.demo-reply .actions { margin: 0; }
+.reply-inbox > .actions { border-top: 1px solid var(--rule); padding-top: 14px; }
+
+/* Keep the original message next to the interpreted delivery. */
+.offer-review, .decision-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+}
+.offer-review { padding: 18px 0; }
+.offer-review > div { min-width: 0; }
+.offer-review h4, .decision-summary h3 { margin-bottom: 4px; }
+.offer-review .quote, .correction-form .quote, .decision-summary .quote {
+  padding: 16px;
+  line-height: 1.65;
+  font-size: 15px;
+  margin: 12px 0;
+  background: var(--mist);
+  border: 0;
+}
+.offer-review .data-table { margin-top: 12px; }
+.offer-review .data-table th { white-space: normal; }
+.offer-review .data-table td.num { font-weight: 600; }
+.workflow-content .offer-review .facts { margin-bottom: 12px; }
+.workflow-content .offer-review .inline-details + p { margin-top: 10px; }
+.workflow-content .review-actions, .workflow-content .preview-actions {
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.workflow-content .preview-actions .primary { margin-left: auto; }
+.correction-form .correction-fields { margin: 18px 0; }
+
+/* Preview and decision use the same impact summary. */
+.forecast-impact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 15px 18px;
+  background: var(--mist);
+  border-radius: 11px;
+}
+.forecast-impact span { color: var(--muted); font-size: 13px; }
+.forecast-impact b { display: inline-block; margin-left: 5px; font-size: 16px; color: var(--ink); }
+.forecast-impact b.warn-text { color: var(--short-ink); }
+.forecast-impact svg { stroke: var(--muted); fill: none; stroke-width: 1.6; }
+.decision-summary h4 { margin: 20px 0 0; font-size: 14px; }
+.decision-rows { list-style: none; padding: 0; margin: 0 0 16px; }
+.decision-rows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.decision-summary .forecast-impact strong { width: 100%; }
+.decision-controls { display: grid; gap: 16px; }
+.decision-controls p { margin: 0; }
+.decision-controls .actions .btn { padding-inline: 10px; }
+.part-actions-screen .conflict { padding: 22px; }
+.part-actions-screen .claim { padding: 18px; }
+.part-actions-screen .claim-status { font-size: 22px; }
+.conflict form { margin-top: 20px; }
+
+@container stage (max-width: 805px) {
+  .offer-review, .decision-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .workflow-content .actions .btn.danger { margin-left: 0; }
+}
+@container stage (max-width: 600px) {
+  .rec-options li { grid-template-columns: minmax(0, 1fr); padding: 15px; }
+  .rec-act { grid-area: auto; }
+  .rec-act .btn { width: 100%; }
+  .wait-option a { margin-left: 0; }
+  .mail-meta { grid-template-columns: 1fr auto; }
+  .mail-meta .field.wide { grid-column: 1 / -1; }
+  .forecast-impact { gap: 6px; padding: 12px; }
+  .forecast-impact strong { width: 100%; }
+  .forecast-impact b { display: block; margin: 0; font-size: 14px; }
+  .forecast-impact span { flex: 1; }
+  .workflow-content .actions .btn { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  .workflow .panel-head, .workflow-content, .part-actions-screen .conflict { padding: 15px; }
+  .workflow .panel-head h2, .part-actions-screen .conflict .card-head h3 { font-size: 17px; }
+  .part-actions-screen .claim { padding: 14px; }
+}
+
+@container workflow (max-width: 750px) {
+  .workflow-nav ol { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .workflow-nav button { font-size: clamp(11px, 3cqi, 13px); padding-inline: 0; gap: 6px; }
+  .stage-full { display: none; }
+  .stage-short { display: inline; }
+  .workflow-nav li:not(:last-child)::before { left: calc(50% + 18px); width: calc(100% - 36px); }
+}
+
+@container workflow (max-width: 345px) {
+  .stage-short { display: none; }
+  .workflow-nav button { min-height: 44px; }
+}

@@ -1,0 +1,134 @@
+/* Harbour glass: a stationary water layer, translucent panes and dark floating controls. */
+.harbour {
+  --water: color-mix(in srgb, var(--bg) 64%, #243b56);
+  --frost: color-mix(in srgb, var(--panel) 72%, transparent);
+  --frost-dense: color-mix(in srgb, var(--panel) 91%, transparent);
+  --rim: color-mix(in srgb, var(--panel) 66%, #ffffff36);
+  --shine: color-mix(in srgb, var(--panel) 44%, #ffffff17);
+  --pane: linear-gradient(122deg, var(--shine), transparent 46%, #79c9ff0c), var(--frost);
+  --depth: inset 0 1px 0 #ffffff40, inset 0 -1px 0 #719aca14, 0 8px 26px #1739660e, 0 2px 4px #17396608;
+  --smoked: linear-gradient(113deg, #ffffff19, transparent 42%, #5dbfff14), #081f3cda;
+  --nav-shadow: inset 0 1px 0 #ffffff4a, inset 0 0 0 1px #c5ebff40, 0 10px 24px #06255530, 0 2px 4px #06255515;
+  --rule: color-mix(in srgb, var(--ink) 12%, transparent);
+  --muted: color-mix(in srgb, var(--ink) 78%, var(--panel));
+  isolation: isolate;
+  background: var(--water);
+}
+
+.harbour::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .42;
+  background:
+    url('./currents.svg') center / 100% 100% no-repeat,
+    linear-gradient(145deg, #7095fb42, transparent 37%, #8de7ff32 65%, #9084ee3d),
+    linear-gradient(32deg, #55b2fd38, var(--bg) 56%, #66c5f32b);
+}
+
+.harbour :is(.panel, .details-group, .board-section, .case-header:not(.part-actions-head), .workflow-nav) {
+  background: var(--pane);
+  border: 1px solid var(--rim);
+  box-shadow: var(--depth);
+  border-radius: 18px;
+}
+
+/* Keep a fixed evidence viewer viewport-relative and the part picker above adjacent panes. */
+.harbour :is(.home-card, .board-section, .case-header, .workflow-nav, .workflow > .panel, .settings-panel, .conflict) {
+  -webkit-backdrop-filter: blur(19px) saturate(128%);
+  backdrop-filter: blur(19px) saturate(128%);
+}
+.harbour .workflow-nav { padding-block: 5px; }
+.harbour .plant-context { color: var(--ink-2); }
+.harbour .nav-mode { color: inherit; }
+
+.harbour :is(.part-picker-menu, .source-panel.is-open, .modal) {
+  background: var(--frost-dense);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow-pop), inset 0 1px 0 #ffffff30;
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+}
+
+.harbour :is(.harbour-welcome, .page-head) {
+  border: 1px solid #ffffffa3;
+  box-shadow: inset 0 1px 0 #ffffffbc, inset 0 -2px 4px #2b6eaa0c, 0 7px 24px #17396612;
+  background-color: #e6f3ffad;
+}
+.harbour-welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: none;
+}
+.harbour-welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./harbour.svg') right bottom / auto 100% no-repeat;
+  mask-image: linear-gradient(to left, black 0 min(33%, 50vh), transparent min(66%, 750px));
+}
+.harbour .harbour-week > span:not(.short-day),
+.harbour :is(.stock-breakdown, .mail-meta, .shipment-facts, .forecast-impact, .library-head) {
+  background: color-mix(in srgb, var(--mist) 58%, #62b5ff1c);
+  box-shadow: inset 0 1px 0 var(--rim);
+}
+.harbour .stock-point strong { background: var(--frost-dense); }
+.harbour :is(.btn.primary, .profile-initials) {
+  background-image: linear-gradient(165deg, #ffffff2e, transparent 58%);
+  box-shadow: inset 0 1px 0 #fff5, 0 3px 9px #1238621f;
+}
+
+.app-bar :is(a[aria-current], button.is-current),
+.app-bar .nav-more button[aria-expanded='true'] {
+  background: linear-gradient(135deg, #b6e0ff4f, #6bbaff36);
+  box-shadow: inset 0 1px 0 #ffffff69, inset 0 0 0 1px #ffffff26, 0 3px 8px #00172f21;
+}
+
+.app-nav #record-links, .part-actions-screen .part-actions-head {
+  background: var(--smoked);
+  box-shadow: var(--nav-shadow);
+  border-color: #c5ebff40;
+}
+
+@media (min-width: 861px) {
+  .app-bar {
+    background: var(--smoked);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    backdrop-filter: blur(26px) saturate(150%);
+  }
+}
+
+@media (max-width: 860px) {
+  .app-nav {
+    background: var(--smoked);
+    box-shadow: var(--nav-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(155%);
+    backdrop-filter: blur(24px) saturate(155%);
+  }
+}
+
+@media (max-width: 680px) {
+  .harbour-welcome::before {
+    background-size: auto 108px;
+    mask-image: linear-gradient(to top, black 77px, transparent 108px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .harbour {
+    --pane: var(--panel);
+    --frost-dense: var(--panel);
+    --smoked: var(--navy);
+    --water: var(--bg);
+    --rim: var(--rule-2);
+  }
+  .harbour::before { display: none; }
+  .harbour :is(.app-bar, .app-nav, .panel, .case-header, .workflow-nav, .board-section, .source-panel, .modal) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

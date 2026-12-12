@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Evidence } from './api';
 import { evidenceApi } from './evidence/api';
 import { EvidenceViewer } from './evidence/EvidenceViewer';
@@ -27,7 +27,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'risk
 /** The outcome of the last action. The region stays in the page so screen readers announce changes politely. It never scrolls the page. */
 export function NoticeBanner({ notice }: { notice: NoticeState | null }) {
   return (
-    <div className="notice-slot" aria-live={notice?.tone === 'error' ? 'assertive' : 'polite'} role={notice?.tone === 'error' ? 'alert' : 'status'}>
+    <div className="notice-slot" aria-live={notice?.tone === 'error' ? 'assertive' : 'polite'} role={notice?.tone === 'error' ? 'alert' : 'status'} tabIndex={notice?.tone === 'error' ? -1 : undefined}>
       {notice && (notice.silent ? <span className="sr-only">{notice.text}</span> : <div className={`notice notice-${notice.tone}`}>{notice.text}</div>)}
     </div>
   );
@@ -100,7 +100,7 @@ const SourcesContext = createContext<SourcesApi | null>(null);
 export const useSources = () => useContext(SourcesContext);
 
 /** File name, the place in it, and how the value was read, from an evidence locator such as "acme/erp/open_shipments.csv:22". */
-export function describeLocator(item: Evidence): { file: string; where: string; how: string } {
+export function describeLocator(item: Evidence) {
   const how: Record<string, string> = {
     plan: 'Weekly plan row',
     inbound: 'Weekly plan inbound row',
@@ -108,6 +108,7 @@ export function describeLocator(item: Evidence): { file: string; where: string; 
     purchase_order: 'SAP purchase order row',
     stock: 'SAP stock row',
     receipt: 'SAP goods receipt row',
+    goods_receipt: 'SAP goods receipt row',
     bom: 'Bill of materials row',
     tracker: 'Logistics tracker row',
     reply: 'Supplier email',
@@ -140,7 +141,9 @@ export function describeLocator(item: Evidence): { file: string; where: string; 
     file = path.split('/').pop() ?? path;
     where = m ? `row ${m[2]}` : '';
   }
-  return { file, where, how: `${how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ')} · ${origin[item.origin] ?? item.origin.replace(/_/g, ' ')}` };
+  const kind = how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ');
+  const provenance = origin[item.origin] ?? item.origin.replace(/_/g, ' ');
+  return { file, where, kind: kind.replace(/ row$/, ''), provenance, how: `${kind} · ${provenance}` };
 }
 
 /** One source shown as its sheet with the cited text marked, under a caption saying where it is and how it was read. */
@@ -188,6 +191,7 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
     },
     [evidence],
   );
+  const titleId = useId();
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -207,11 +211,21 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
 
   useEffect(() => {
     if (!open) return;
+    const dialog = headingRef.current?.closest('dialog') ?? null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+      if (event.key !== 'Escape' || event.defaultPrevented || headingRef.current?.closest('[hidden]')) return;
+      const activeDialog = event.target instanceof Element ? event.target.closest('dialog:modal') : null;
+      if (activeDialog !== dialog) return;
+      event.preventDefault();
+      close();
     };
+    const clear = () => setOpen(null);
+    dialog?.addEventListener('close', clear);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      dialog?.removeEventListener('close', clear);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, close]);
 
   const shown: { ids: string[]; title: string; claimId?: string } | null = open ?? defaultSource;
@@ -221,16 +235,14 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
       <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
         <div className="with-sources-main">{children}</div>
         {panel && (
-          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby="source-panel-title" hidden={!shown}>
+          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby={titleId} hidden={!shown}>
             <div className="source-panel-head">
-              <h2 id="source-panel-title" tabIndex={-1} ref={headingRef}>
+              <h2 id={titleId} tabIndex={-1} ref={headingRef}>
                 {panel.title}
               </h2>
-              {open && (
-                <button type="button" className="btn small-btn" onClick={close}>
-                  Close
-                </button>
-              )}
+              {open && <button type="button" className="btn small-btn" onClick={close}>
+                Close source
+              </button>}
             </div>
             <ul className="source-list">
               {panel.ids.map((id) => {
