@@ -98,10 +98,10 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 |---|---|---|---|---|
 | Gmail send grant script (send + readonly + openid email, refresh) | ✅ | supplier-loop | `supplier-loop` | Granted for 2koteamlio@gmail.com; probe sent and read back (msg 1a269cd7c1bf6dec) |
 | AI suggests 2–4 options with a recommendation; a person picks | ✅ | supplier-loop | `supplier-loop` | `backend/supplier_loop.py` + `#/loop` page; live on PO 4500318980/1, $0.001 per run |
-| Chosen option → draft → Approve & send (team-owned address first) | 🔧 | supplier-loop | `supplier-loop` | Built + tested (stub); live send to Hwaseong waits for Karim's yes |
-| Reply read → extracted claims with `message_span` evidence | 🔧 | supplier-loop | `supplier-loop` | Built + tested (stub); live run pending the send |
-| Typed update function → preview → accept → state + UI change | 🔧 | supplier-loop | `supplier-loop` | `update_po_line` / `update_shipment`, accept via `Loop.decide` (Omar's `review()` is W51-case only) |
-| Reminders on silence; background Reply Reader | ⬜ | | | |
+| Chosen option → draft → Approve & send (team-owned address first) | ✅ | supplier-loop | `supplier-loop` | Live: Karim approved; sent to Hwaseong 10:46 UTC (msg 1a269dc909ecc689) |
+| Reply read → extracted claims with `message_span` evidence | ✅ | supplier-loop | `supplier-loop` | Live: reply in 4 min; 1 Feb / 19,000 pcs verified at chars 14–127; bundle passes validate.py |
+| Typed update function → preview → accept → state + UI change | ✅ | supplier-loop | `supplier-loop` | Live proposal `update_po_line` 25 Jan → 1 Feb, left pending on purpose for the demo; accept tested |
+| Reminders on silence; background Reply Reader | ✅ | supplier-loop | `supplier-loop` | Reader live every 60 s; reminders drafted after 24 h, sent only on approval (stub-tested) |
 
 ## Running alongside
 
