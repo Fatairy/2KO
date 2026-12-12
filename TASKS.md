@@ -77,7 +77,7 @@ Folder: `frontend/`.
 | Searchable Parts dropdown | ✅ | parts-ui | `ui/parts-view` | Search by part name or ID above the forecast. Build, 145 tests, keyboard selection, and mobile checks passed. |
 | Simplify Parts decisions | ✅ | parts-ui | `ui/parts-view` | Select source cards directly; confirmation still requires a reason. Verified simulated acceptance, manual correction, and rejection. |
 | Dedicated next-action screen | ✅ | parts-ui | `ui/parts-view` | `#/actions/{caseId}` with six horizontal stages. Build, 145 tests, browser navigation, and mobile layout checks passed. |
-| Harbour blue Home preview | 🔧 | parts-ui | `ui/parts-view` | Home-only rebrand and responsive forecast. |
+| Harbour blue Home preview | ✅ | parts-ui | `ui/parts-view` | Home only, custom Hamburg illustration and daily quantities. Build and desktop/mobile role previews checked. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
