@@ -455,3 +455,25 @@ Acme has no control on confirmations today: buyers type dates into EKET by hand 
 | 5 | Nils's output is a **supplier-part ↔ Acme-material mapping list with evidence**, in a form he can act on ("Ticket, please"). | Stream 3; a later view for Nils |
 | 6 | Each contract clause maps to the buyer's **next action**, e.g. the Dongguan Chinese New Year clause 3.2 (shutdown schedule due 30 Nov) → "ask for the schedule". Maren: "not another contract dashboard". | Streams 1, 5; section 13 options |
 
+
+## 15. Finish the product: one app on Karim E's UI (decided by Karim 12 Dec)
+
+**Decision.** Karim E's React UI on `main` (`design/options/CHOICES.md`, `frontend/src/pages.tsx`) is the base. Our two screens move into it:
+- **Pumps**: the per-pump runway from `design/ux` (plan, can-build, limiting part, throughput by day, shared-part decision). This is a new page next to Parts.
+- **Shortage timeline**: required bar and supply bar from v8. This is our view, and its widgets (milestone rail, ? / envelope / ✓ icons) go into the Shipments page.
+
+The HTML prototypes stay as references; nothing new is built outside `frontend/`. SQLite stays the only store (`backend/schema.sql`).
+
+**What's left**, tracked in TASKS section 8:
+
+| Area | Task | Why |
+|---|---|---|
+| Backend | Port the supplier loop onto the MCP mail adapter (options, typed `update_*`, `message_span`, reminders, background reader) | `supplier-loop` conflicts with `main`'s `mail.py` |
+| Backend + data | `documents` + `claims` tables; load the extractor's claims (OCs, scans, contracts, notices) into SQLite | The extractor runs alone; the app only reads CSV/XLSX |
+| Backend | Evidence: serve the page or scan with the quote's box, and the email with the highlighted sentence | Every number shows its source |
+| Backend | Conflicts over claims: OC vs SAP date, tracker vs ERP, scan vs goods receipt quantity, small print | Felix's view; round two, changes 1–2 |
+| Backend | Pump throughput per day and shared-part allocation; usable stock without the failed lot | Pumps page |
+| Backend | One rule check: written confirmation of rev C (ECN-118), plus Pune's expired release and its failed lot | Clara's view, cut to what fits |
+| Data | Replay 11 Dec → 12 Dec and a "since last sync" feed | Demo story |
+| Frontend | Pumps page, timeline widgets in Shipments, evidence viewer, decision card with options, palette | Screens |
+| Release | Merge branches, full tests + build, demo script, pitch video | Jury, 13 Dec |
