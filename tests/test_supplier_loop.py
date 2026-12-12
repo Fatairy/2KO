@@ -85,14 +85,23 @@ class StubGmail:
     def __init__(self, reply_body: str = REPLY):
         self.sent, self.reply_body = [], reply_body
 
-    def send(self, *, to, subject, body):
+    silent = False
+
+    def send(self, *, to, subject, body, thread_id=None, in_reply_to=None):
         self.sent.append((to, subject, body))
-        return SendResult(message_id="m-out-1", thread_id="t-1")
+        self.threading = (thread_id, in_reply_to)
+        return SendResult(message_id=f"m-out-{len(self.sent)}", thread_id="t-1")
+
+    def thread_messages(self, thread_id):
+        return [InboundMessage("m-out-1", "t-1", "team@example.test", "supplier@example.test", "PO", sl.now_iso(), "x",
+                               rfc_message_id="<abc@mail.gmail.com>")]
 
     def replies(self, thread_id, sent_message_id):
-        assert (thread_id, sent_message_id) == ("t-1", "m-out-1")
+        assert thread_id == "t-1"
+        if self.silent:
+            return []
         return [InboundMessage("m-in-1", "t-1", "Seo-yeon Kim <supplier@example.test>", "team@example.test",
-                               "Re: PO", "2026-12-12T11:05:00Z", self.reply_body)]
+                               "Re: PO", sl.now_iso(), self.reply_body)]
 
 
 def make_loop(tmp_path, data, model=None, gmail=None, live=True) -> sl.Loop:
@@ -328,3 +337,61 @@ def test_recorded_live_run_matches_the_core_contract():
     spans = [e for e in b["evidence"] if e["locator"]["kind"] == "message_span"]
     assert spans and spans[0]["excerpt"].endswith("on 1 February 2027.")
     assert {c["field"]: c["value"] for c in b["claims"] if ":mail:" in c["id"]} == {"confirmed_date": "2027-02-01", "quantity": 19000}
+
+
+# ------------------------------------------------------------------ automatic: background reader and reminders
+
+
+def sent_case(loop):
+    case = loop.generate_options(CASE)
+    d = loop.choose(CASE, case["options"]["id"], "ask")["drafts"][0]
+    return loop.approve_send(d["id"], d["revision"])
+
+
+def later(hours):
+    from datetime import datetime, timedelta, timezone
+
+    return datetime.now(timezone.utc) + timedelta(hours=hours)
+
+
+def test_background_tick_reads_the_reply_without_the_page(tmp_path, data):
+    loop = make_loop(tmp_path, data)
+    sent_case(loop)
+    out = loop.tick()
+    assert out["read"] == [CASE] and out["reminders"] == []
+    case = loop.case(CASE)
+    assert case["replies"] and case["updates"][0]["state"] == "proposed"
+    assert loop.tick()["read"] == []  # read once
+
+
+def test_silence_drafts_one_reminder_in_the_same_thread(tmp_path, data):
+    gmail = StubGmail()
+    gmail.silent = True
+    loop = make_loop(tmp_path, data, gmail=gmail)
+    sent_case(loop)
+    assert loop.tick(now=later(1))["reminders"] == []
+    assert loop.case(CASE)["reminder"]["isDue"] is False
+    out = loop.tick(now=later(sl.REMINDER_HOURS + 1))
+    assert len(out["reminders"]) == 1
+    assert loop.tick(now=later(sl.REMINDER_HOURS + 2))["reminders"] == []  # one open draft at a time
+    d = [x for x in loop.case(CASE)["drafts"] if x["state"] == "draft"][0]
+    assert d["option_key"] == "reminder" and d["subject"].startswith("Re: ") and "> Dear Seo-yeon Kim" in d["body"]
+    assert len(gmail.sent) == 1  # a reminder is only drafted; a person sends it
+    loop.approve_send(d["id"], d["revision"])
+    assert len(gmail.sent) == 2 and gmail.threading == ("t-1", "<abc@mail.gmail.com>")
+
+
+def test_reminders_stop_after_the_limit_and_after_a_reply(tmp_path, data):
+    gmail = StubGmail()
+    gmail.silent = True
+    loop = make_loop(tmp_path, data, gmail=gmail)
+    sent_case(loop)
+    for n in range(sl.MAX_REMINDERS):
+        did = loop.tick(now=later(48 * (n + 1)))["reminders"][0]
+        loop.approve_send(did, 1)
+    assert loop.tick(now=later(500))["reminders"] == []
+    (tmp_path / "b").mkdir()
+    loop2 = make_loop(tmp_path / "b", data)
+    sent_case(loop2)
+    loop2.tick()
+    assert loop2.tick(now=later(100))["reminders"] == []  # the supplier answered

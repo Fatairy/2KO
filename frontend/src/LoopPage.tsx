@@ -46,6 +46,7 @@ export function LoopListPage() {
               </a>
               <span className="muted"> · {c.supplier}</span>{' '}
               {c.pendingUpdates > 0 && <span className="badge badge-warn">Update waiting for you</span>}
+              {c.reminderReady && <span className="badge badge-warn">Reminder ready to approve</span>}
               {c.updated && <span className="badge badge-ok">Updated from supplier reply</span>}
             </li>
           ))}
@@ -211,6 +212,14 @@ export function LoopCasePage({ caseId }: { caseId: string }) {
       {(draft || data.sends.length > 0) && (
         <section className="loop-block">
           <h2>2 · Email</h2>
+          {draft?.option_key === 'reminder' && (
+            <p className="callout">No reply came, so a reminder was drafted automatically in the same thread. It is sent only when you approve it.</p>
+          )}
+          {data.reminder && !draft && (
+            <p className="muted small">
+              No reply yet. If none arrives, a reminder is drafted at {formatStamp(data.reminder.dueAt)} for you to approve.
+            </p>
+          )}
           {draft && <DraftEditor key={`${draft.id}-${draft.revision}`} draft={draft} busy={!!busy} caseId={caseId} run={run} />}
           {data.sends.map((s) => (
             <div key={s.id} className="notice">
@@ -225,7 +234,7 @@ export function LoopCasePage({ caseId }: { caseId: string }) {
               <button className="btn" disabled={!!busy} onClick={() => run('Checking Gmail', (t) => loopApi.sync(caseId, t))}>
                 Check Gmail replies
               </button>
-              {waiting && <span className="muted small">Checking every minute while this page is open.</span>}
+              {waiting && <span className="muted small">Gmail is checked every minute in the background, even with this page closed.</span>}
             </div>
           )}
           {data.sends.some((s) => s.status === 'simulated') && <PasteReply caseId={caseId} busy={!!busy} run={run} />}

@@ -342,6 +342,8 @@ Options → a person picks → approve & send → Reply Reader → claims with `
 | Reply → claims: quote located verbatim (or whitespace-tolerant) in the reply's own text, not in our quoted mail; unlocated quote = `unverified`, never used for an update | `reply_claims`, `locate_quote` | Live |
 | Typed updates: `update_po_line(confirmed_date, quantity)` checks order date, ordered and received quantity; `update_shipment(eta, status)` checks ETD and status order | `update_po_line`, `update_shipment` | Live |
 | Accept: re-runs the update function, refuses if the state moved since the proposal, writes `loop_state` with the email evidence ids | `Loop.decide` | Live |
+| Background Reply Reader: a daemon thread in live mode runs `Loop.tick()` every `LOOP_POLL_SECONDS` (60): reads new replies for every case with a sent email, even with no page open; `LOOP_BACKGROUND=0` turns it off; `POST /api/loop/tick` runs one pass | `Loop.tick`, `register` | Live (checked 12 Dec: no new mail, no reminder, Hwaseong already answered) |
+| Reminders on silence: after `LOOP_REMINDER_HOURS` (24) with no reply to the last send, a reminder is **drafted** in the same Gmail thread (`threadId` + `In-Reply-To`), at most `LOOP_MAX_REMINDERS` (2) per case, one open draft at a time; it goes out only on a person's Approve & send | `reminder_due`, `draft_reminder` | Tested with stubs; not yet sent live |
 | UI: `#/loop` list, `#/loop/<case>` with state + sources, option cards, draft editor, Approve & send (confirm shows the exact text), reply with highlighted spans, before/after card, history; checks Gmail every 60 s while a send waits | `frontend/src/LoopPage.tsx`, `loopApi.ts` | Built |
 
 Why not `Service.review()`: it accepts proposals for W51 shortage cases and their allocations. PO 4500318980/1 is a January line outside any W51 case, so the loop keeps its own `loop_*` tables in the same database and reuses the spend ledger, the Gmail adapter and the operator guard. Merging the two accept paths is a follow-up for B and A.
@@ -350,8 +352,8 @@ Why not `Service.review()`: it accepts proposals for W51 shortage cases and thei
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | 131 passed, 8 skipped |
-| `.venv/bin/python -m pytest -q tests/test_supplier_loop.py` | 16 passed (Gmail and OpenAI stubbed, synthetic CSVs) |
+| `.venv/bin/python -m pytest -q` | 135 passed, 8 skipped |
+| `.venv/bin/python -m pytest -q tests/test_supplier_loop.py` | 20 passed (Gmail and OpenAI stubbed, synthetic CSVs; one checks the recorded live run) |
 | `npm --prefix frontend run build` | Passed |
 | `PORT=8010 scripts/run_loop_live.sh` | Live mode on 127.0.0.1:8010; token in `~/.config/2ko/operator_token` |
 

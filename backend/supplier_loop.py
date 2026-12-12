@@ -21,6 +21,8 @@ import json
 import os
 import re
 import sqlite3
+import threading
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -36,6 +38,11 @@ GR_FILE = "acme/erp/goods_receipts.csv"
 SHP_FILE = "acme/erp/open_shipments.csv"
 MODEL = os.environ.get("LOOP_MODEL", "gpt-5.6-luna")  # experiments/extraction/RESULTS.md winner
 PROMPT_VERSION = "loop-v1"
+REMINDER_HOURS = float(os.environ.get("LOOP_REMINDER_HOURS", "24"))  # silence before a reminder is drafted
+MAX_REMINDERS = int(os.environ.get("LOOP_MAX_REMINDERS", "2"))  # per case
+POLL_SECONDS = float(os.environ.get("LOOP_POLL_SECONDS", "60"))  # background Reply Reader
+BACKGROUND_ACTOR = "Reply Reader (automatic)"
+_sync_lock = threading.Lock()  # the page and the background reader never read the same thread at once
 SHIPMENT_STATUSES = ["booked", "in_transit", "delayed", "arrived_port", "customs", "in_delivery", "delivered"]
 
 SCHEMA = """
@@ -595,7 +602,7 @@ class Loop:
             c = build_case(self.conn, self.erp, cid)
             pending = self.conn.execute("SELECT COUNT(*) FROM loop_updates WHERE case_id = ? AND state = 'proposed'", (cid,)).fetchone()[0]
             out.append({"id": cid, "kind": c["kind"], "title": c["title"], "supplier": c["supplier"]["name"],
-                        "pendingUpdates": pending, "updated": any(v["source"] == "update" for v in c["state"].values())})
+                        "pendingUpdates": pending, "reminderReady": bool(self.conn.execute("SELECT 1 FROM loop_drafts WHERE case_id = ? AND option_key = 'reminder' AND state = 'draft'", (cid,)).fetchone()), "updated": any(v["source"] == "update" for v in c["state"].values())})
         return out
 
     def case(self, case_id: str) -> dict[str, Any]:
@@ -617,6 +624,7 @@ class Loop:
             for k in ("args", "before", "after", "warnings", "evidence_ids", "claim_ids"):
                 u[k] = json.loads(u.pop(f"{k}_json"))
         c["updates"] = ups
+        c["reminder"] = self.reminder_due(case_id)
         c["events"] = [{**e, "detail": json.loads(e.pop("detail_json"))} for e in q("SELECT * FROM loop_events WHERE case_id = ? ORDER BY id")]
         accepted = [u for u in ups if u["state"] == "accepted"]
         c["decisions"] = [{"id": f"dec:{u['id']}", "targetType": "proposal", "targetId": u["id"], "decision": "accept",
@@ -718,7 +726,8 @@ class Loop:
             self._event(d["case_id"], "draft_approved", {"draftId": draft_id, "revision": d["revision"], "recipient": d["recipient"]})
         if self.live:
             try:
-                r = self.gmail().send(to=d["recipient"], subject=d["subject"], body=d["body"])
+                threading_kw = self._thread_of(d) if d["option_key"] == "reminder" else {}
+                r = self.gmail().send(to=d["recipient"], subject=d["subject"], body=d["body"], **threading_kw)
                 outcome = ("sent", r.message_id, r.thread_id, None)
             except mail.MailNotConfigured as exc:
                 outcome = ("failed", None, None, str(exc))
@@ -732,6 +741,10 @@ class Loop:
 
     # ---- replies
     def sync_replies(self, case_id: str) -> dict[str, Any]:
+        with _sync_lock:
+            return self._sync(case_id)
+
+    def _sync(self, case_id: str) -> dict[str, Any]:
         sends = self.conn.execute("SELECT * FROM loop_sends WHERE case_id = ? AND status = 'sent'", (case_id,)).fetchall()
         if not sends:
             raise LoopError(409, "nothing_sent", "no sent email in this case to read replies for")
@@ -742,6 +755,8 @@ class Loop:
             except mail.MailNotConfigured as exc:
                 raise LoopError(409, "mailbox_unavailable", str(exc))
             for m in replies:
+                if m.received_at < s["approved_at"]:
+                    continue  # an older message in the thread
                 if self.conn.execute("SELECT 1 FROM loop_replies WHERE message_id = ?", (m.message_id,)).fetchone():
                     continue
                 self._ingest(case_id, s["id"], m.message_id, m.sender, m.received_at, m.subject, m.body, "gmail_metadata")
@@ -749,6 +764,76 @@ class Loop:
         with write_txn(self.conn):
             self._event(case_id, "replies_checked", {"new": new})
         return self.case(case_id)
+
+    # ---- automatic: reminders on silence, background Reply Reader
+    def _thread_of(self, draft: sqlite3.Row) -> dict[str, Any]:
+        """thread_id and In-Reply-To for a reminder, from the send it follows up."""
+        orig = self.conn.execute("SELECT * FROM loop_sends WHERE id = ?", (draft["options_id"],)).fetchone()
+        if orig is None or not orig["thread_id"]:
+            return {}
+        rfc = ""
+        try:
+            first = next((m for m in self.gmail().thread_messages(orig["thread_id"]) if m.message_id == orig["message_id"]), None)
+            rfc = first.rfc_message_id if first else ""
+        except Exception:
+            pass  # still threads by threadId; the header only helps the supplier's mail client
+        return {"thread_id": orig["thread_id"], "in_reply_to": rfc or None}
+
+    def reminder_due(self, case_id: str, now: datetime | None = None) -> dict[str, Any] | None:
+        """The send that has waited past REMINDER_HOURS without a reply, if a reminder may be drafted for it."""
+        last = self.conn.execute("SELECT * FROM loop_sends WHERE case_id = ? AND status IN ('sent', 'simulated') "
+                                 "ORDER BY approved_at DESC, rowid DESC LIMIT 1", (case_id,)).fetchone()
+        if last is None:
+            return None
+        if self.conn.execute("SELECT 1 FROM loop_replies WHERE case_id = ? AND received_at >= ?", (case_id, last["approved_at"])).fetchone():
+            return None
+        if self.conn.execute("SELECT 1 FROM loop_drafts WHERE case_id = ? AND state = 'draft'", (case_id,)).fetchone():
+            return None
+        sent_reminders = self.conn.execute("SELECT COUNT(*) FROM loop_drafts WHERE case_id = ? AND option_key = 'reminder'", (case_id,)).fetchone()[0]
+        if sent_reminders >= MAX_REMINDERS:
+            return None
+        sent_at = datetime.strptime(last["approved_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        due = sent_at.timestamp() + REMINDER_HOURS * 3600
+        return {"send": dict(last), "dueAt": datetime.fromtimestamp(due, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "isDue": (now or datetime.now(timezone.utc)).timestamp() >= due}
+
+    def draft_reminder(self, case_id: str, send: dict[str, Any]) -> str:
+        """A short follow-up in the same thread. Drafted automatically; a person approves it like any email."""
+        c = build_case(self.conn, self.erp, case_id)
+        lines = [l for l in send["body"].rstrip().splitlines()]
+        sign = "\n".join(lines[-2:]) if len(lines) >= 2 else "Acme Procurement"
+        when = send["approved_at"][:10]
+        quoted = "\n".join("> " + l for l in send["body"].splitlines())
+        body = (f"Dear {c['supplier']['contactName']},\n\nA short reminder about my email of {when} below. "
+                f"Could you let us know by return?\n\nBest regards,\n{sign}\n\nOn {when}, Acme Procurement wrote:\n{quoted}\n")
+        subject = send["subject"] if send["subject"].lower().startswith("re:") else f"Re: {send['subject']}"
+        did = _id("ldr", case_id, send["id"], "reminder")
+        with write_txn(self.conn):
+            self.conn.execute("INSERT INTO loop_drafts(id, case_id, options_id, option_key, recipient, subject, body, revision, state, created_at, updated_at) "
+                              "VALUES (?,?,?,'reminder',?,?,?,1,'draft',?,?)",
+                              (did, case_id, send["id"], send["recipient"], subject, body, now_iso(), now_iso()))
+            self._event(case_id, "reminder_drafted", {"draftId": did, "followsSend": send["id"], "silentHours": REMINDER_HOURS})
+        return did
+
+    def tick(self, now: datetime | None = None) -> dict[str, Any]:
+        """One background pass: read new replies for every case with a sent email, then draft due reminders."""
+        out = {"read": [], "reminders": [], "errors": []}
+        cases = [r[0] for r in self.conn.execute("SELECT DISTINCT case_id FROM loop_sends WHERE status IN ('sent', 'simulated')")]
+        for cid in cases:
+            if self.live and self.conn.execute("SELECT 1 FROM loop_sends WHERE case_id = ? AND status = 'sent'", (cid,)).fetchone():
+                before = self.conn.execute("SELECT COUNT(*) FROM loop_replies WHERE case_id = ?", (cid,)).fetchone()[0]
+                try:
+                    with _sync_lock:
+                        self._sync(cid)
+                except LoopError as exc:
+                    out["errors"].append({"case": cid, "code": exc.code})
+                    continue
+                if self.conn.execute("SELECT COUNT(*) FROM loop_replies WHERE case_id = ?", (cid,)).fetchone()[0] > before:
+                    out["read"].append(cid)
+            due = self.reminder_due(cid, now)
+            if due and due["isDue"]:
+                out["reminders"].append(self.draft_reminder(cid, due["send"]))
+        return out
 
     def paste_reply(self, case_id: str, *, sender: str, body: str, received_at: str | None = None, origin: str = "user_attested") -> dict[str, Any]:
         mid = "paste-" + hashlib.sha256(body.encode()).hexdigest()[:16]
@@ -870,6 +955,24 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
 
     app.state.loop_model = None  # tests inject a stub here
 
+    def background() -> None:
+        from .db import connect
+
+        while True:
+            time.sleep(POLL_SECONDS)
+            try:
+                conn = connect(settings.db_path, init_schema=False)
+                try:
+                    init(conn)
+                    Loop(conn, settings.data_dir, actor=BACKGROUND_ACTOR, live=True, model=app.state.loop_model or model_fn).tick()
+                finally:
+                    conn.close()
+            except Exception as exc:  # keep reading; the next pass retries
+                print(f"[supplier-loop] background pass failed: {type(exc).__name__}: {exc}", flush=True)
+
+    if settings.mode == "live" and settings.data_dir and os.environ.get("LOOP_BACKGROUND", "1") == "1":
+        threading.Thread(target=background, name="loop-reply-reader", daemon=True).start()
+
     @app.exception_handler(LoopError)
     async def loop_error(_req: Any, exc: LoopError):
         return JSONResponse(status_code=exc.status, content={"code": exc.code, "message": exc.message})
@@ -915,6 +1018,11 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
     def paste(case_id: str, body: Paste, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         return loop(svc).paste_reply(case_id, sender=body.sender, body=body.body, received_at=body.receivedAt)
+
+    @app.post("/api/loop/tick")
+    def tick(request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
+        guard(request)
+        return loop(svc).tick()
 
     @app.post("/api/loop/updates/{update_id}/decide")
     def decide(update_id: str, body: Decide, request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:

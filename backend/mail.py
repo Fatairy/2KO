@@ -73,12 +73,17 @@ class GmailAdapter:
 
         return httpx.Client(timeout=10.0, transport=self.transport)
 
-    def send(self, *, to: str, subject: str, body: str) -> SendResult:
+    def send(self, *, to: str, subject: str, body: str, thread_id: str | None = None,
+             in_reply_to: str | None = None) -> SendResult:
+        """Send one message; with thread_id and in_reply_to it lands in that Gmail thread (a reminder)."""
         # Everything before the request is a refusal: nothing has reached Gmail yet.
         grant = self._grant()
         try:
             message = EmailMessage()
             message["To"] = to
+            if in_reply_to:
+                message["In-Reply-To"] = in_reply_to
+                message["References"] = in_reply_to
             message["Subject"] = subject
             message.set_content(body)
             raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
@@ -86,7 +91,7 @@ class GmailAdapter:
             raise MailNotConfigured(f"the message could not be built: {type(exc).__name__}") from exc
         try:
             with self._client() as client:
-                resp = client.post(SEND_URL, headers={"Authorization": f"Bearer {grant['access_token']}"}, json={"raw": raw})
+                resp = client.post(SEND_URL, headers={"Authorization": f"Bearer {grant['access_token']}"}, json={"raw": raw, **({"threadId": thread_id} if thread_id else {})})
         except Exception as exc:  # the request may have reached Gmail: never retry the send
             raise DispatchUnknown(f"no acknowledgement from Gmail: {type(exc).__name__}") from exc
         # From here on the request was sent: any surprise is an unknown outcome, never a retry.
@@ -144,6 +149,7 @@ class InboundMessage:
     subject: str
     received_at: str  # ISO 8601 UTC, from Gmail's internalDate
     body: str  # text/plain part, CRLF normalised to LF; char spans index into this string
+    rfc_message_id: str = ""  # the Message-ID header, for In-Reply-To
 
 
 def _plain_text(payload: dict[str, Any]) -> str:
@@ -167,5 +173,6 @@ def parse_message(data: dict[str, Any]) -> InboundMessage:
         message_id=str(data["id"]), thread_id=str(data.get("threadId", "")), sender=headers.get("from", ""),
         to=headers.get("to", ""), subject=headers.get("subject", ""),
         received_at=at.strftime("%Y-%m-%dT%H:%M:%SZ"), body=_plain_text(data.get("payload", {})),
+        rfc_message_id=headers.get("message-id", ""),
     )
 
