@@ -1,0 +1,5 @@
+# Acme portal data. Hackathon terms: do not commit or share outside the team.
+acme-data/
+acme-data.zip
+.env
+mcp.json
