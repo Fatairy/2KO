@@ -12,7 +12,7 @@ Every change to [`../index.html`](../index.html) first saves the current page he
 | [v6](v6-steps-in-bar.html) | Shipment steps shown inside the bar's own row (no extra rows) | `3df0ffa` |
 | [v7](v7-two-bars.html) | Two bars per part: Required (coloured per day) and Supply (stock and trucks, ribbons into the days); bell on the right; shipments & issues on demand | `5fba01a` |
 | [v8](v8-slim-panel.html) | **Agreed UX design (12 Dec).** v7 with a slim decision panel: who and by when, one headline, the sources, one effect line, the action; the rest under Details | `b64a6a9` |
-
-| current | v8 without the red "now" line; today is marked only by the red date in the header | — |
+| [v9](v9-no-now-line.html) | v8 without the red "now" line; today is marked only by the red date in the header | `4b83a04` |
+| current | v9 plus a **Pumps** view: pump cards, throughput per pump (the minimum across its parts) and a per-pump screen | — |
 
 Open them through the local server: `http://127.0.0.1:8771/ux/versions/v3-question-marks.html`.

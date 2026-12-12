@@ -140,6 +140,29 @@ svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-
 button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:4px} button.link:hover{color:var(--ink)}
 #deps path{transition:opacity .12s}
 .nb.quiet span{display:none}
+/* pumps view */
+.pcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px}
+.pcard{border:1px solid var(--rule2);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--panel)}
+.pcard:hover{border-color:var(--ink3)} .pcard.on{border:2px solid var(--ink);padding:11px 13px}
+.pcard .ph{display:flex;align-items:center;gap:8px;font-size:14px} .pcard .ph .faint{margin-left:auto}
+.pcard .pk{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin:10px 0;font-size:11.5px;color:var(--ink2);line-height:1.3}
+.pcard .pk span{display:block;font:650 17px var(--mono);color:var(--ink)}
+.pcard .pv{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.35;border-top:1px solid var(--rule);padding-top:8px}
+.pv .sw,.sw.ok,.sw.amb{flex:none;width:14px;height:10px;border-radius:2px;margin-top:3px}
+.sw.ok{background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok-bd)} .sw.amb{background:repeating-linear-gradient(135deg,#F6D58E 0 4px,#FFF4DC 4px 8px)} .sw.red{background:var(--ds)}
+.gin{border-top:1px solid var(--rule)}
+.rq.thin{top:9px;height:14px}
+.dlv{position:absolute;top:26px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:3px;font:600 10.5px var(--mono);padding:1px 6px;border-radius:9px;white-space:nowrap;z-index:4}
+.dlv.ok{background:var(--ok-bg);color:var(--ok)} .dlv.amb{background:#FFF4DC;color:#7A4A00;border:1px dashed #E0A93A}
+.lab .qm{position:static;margin:0 0 0 4px;flex:none}
+.qm.res{border-color:var(--ok);color:var(--ok)} .qm.res:hover{background:var(--ok);color:#fff}
+.prow .lab{align-items:flex-start;padding-top:8px}
+.pl{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px} .pn{font-weight:600}
+.qty{font:700 11px var(--mono);background:var(--accent-soft);border-radius:4px;padding:0 4px}
+.shr{color:#5B3CC4}
+.ecn{font-size:11px;color:#5B3CC4;background:var(--ms-bg);border-radius:4px;padding:0 5px;align-self:flex-start}
+.tp{background:#FAFBFC}
+
 /* slim card */
 .drawer .dp{grid-template-columns:minmax(360px,440px) minmax(0,1fr)}
 @media (max-width:1100px){ .drawer .dp{grid-template-columns:1fr;overflow:auto;display:block} .drawer .dp .card{border-right:0;border-bottom:1px solid var(--rule);overflow:visible} .drawer .dp .ev{overflow:visible} }
@@ -1239,7 +1262,7 @@ function renderGantt(){
   requestAnimationFrame(drawDeps);
 }
 function drawDeps(){
-  const g=$('#gantt'); if(!g) return; const G=g.getBoundingClientRect();
+  const g=$('#gantt'); if(!g || !$('#deps')) return; const G=g.getBoundingClientRect();
   let svg='';
   PARTS.forEach(p=>{ if(!S.flow[p.key]) return;
     const {sup,days}=pegAll(p), cum={};
@@ -1311,6 +1334,156 @@ function cardHTML(it){
         ${d?.sent?`<div class="me"><span class="mono">${esc(d.sent)}</span><span>You: marked the mail sent</span></div>`:''}</div>
     </details>`;
 }
+
+/* =====================================================================================
+   PUMPS (v10): per-pump throughput. A pump needs ALL its parts, so on each day it runs
+   only as far as its weakest part. Parts that several pumps share draw on one stock.
+   Data: 12 Dec 10:13 snapshot (stock_snapshot, open_shipments, bom, weekly_plan W51);
+   only derived numbers are in this page.
+   ===================================================================================== */
+const PD = {"pumps":{"FG-ECP-12":{"id":"FG-ECP-12","name":"Electric Coolant Pump ECP-12 (12 V, 80 W)","perday":1600,"week":8000,"fg":6938,"fgsafety":4500,"bom":{"CMP-ECP-002":1,"CMP-ECP-003":1,"CMP-ECP-004":1,"CMP-ECP-005":1,"CMP-ECP-006":1,"CMP-ECP-008":1,"CMP-ECP-009":1,"CMP-ECP-010":1},"canbuild":14062,"limit":"CMP-ECP-002"},"FG-ECP-48":{"id":"FG-ECP-48","name":"Electric Coolant Pump ECP-48 (48 V, 400 W)","perday":4800,"week":24000,"fg":14800,"fgsafety":12000,"bom":{"CMP-ECP-001":1,"CMP-ECP-003":1,"CMP-ECP-004":1,"CMP-ECP-005":1,"CMP-ECP-006":1,"CMP-ECP-008":1,"CMP-ECP-009":1,"CMP-ECP-010":1},"canbuild":49627,"limit":"CMP-ECP-009"},"FG-ECP-HV":{"id":"FG-ECP-HV","name":"Electric Coolant Pump ECP-HV (400/800 V, 1 kW)","perday":900,"week":4500,"fg":2135,"fgsafety":1800,"bom":{"CMP-ECP-001":1,"CMP-ECP-003":1,"CMP-ECP-004":1,"CMP-ECP-006":2,"CMP-ECP-007":1,"CMP-ECP-008":1,"CMP-ECP-009":1,"CMP-ECP-010":1,"CMP-ECP-011":1},"canbuild":7065,"limit":"CMP-ECP-007"}},"parts":{"CMP-ECP-001":{"id":"CMP-ECP-001","name":"Motor Control Board MCB-48 (ECP-48 / ECP-HV)","rev":"A","book":56965,"usable":56965,"safety":55000,"note":"","rows":[[2,"5000413565",6765],[3,"5000413568",5400],[4,"5000413577",22000],[5,"5000413580",20000],[6,"5000413581",2800]],"use":{"FG-ECP-12":0,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-002":{"id":"CMP-ECP-002","name":"Motor Control Board MCB-12 (ECP-12)","rev":"A","book":14062,"usable":14062,"safety":9000,"note":"","rows":[[7,"5000413583",5600],[8,"5000413589",4700],[9,"5000413590",3762]],"use":{"FG-ECP-12":1,"FG-ECP-48":0,"FG-ECP-HV":0}},"CMP-ECP-003":{"id":"CMP-ECP-003","name":"Impeller (PPS GF40)","rev":"C","book":82627,"usable":82627,"safety":36600,"note":"","rows":[[10,"5000413567",18627],[11,"5000413571",40000],[12,"5000413586",24000]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-004":{"id":"CMP-ECP-004","name":"Rotor Assembly with Magnets","rev":"A","book":64627,"usable":64627,"safety":73000,"note":"","rows":[[13,"5000413563",25127],[14,"5000413575",39500]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-005":{"id":"CMP-ECP-005","name":"Pump Housing (die-cast aluminium)","rev":"A","book":50762,"usable":50762,"safety":66000,"note":"","rows":[[15,"5000413578",14762],[16,"5000413587",36000]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":0}},"CMP-ECP-006":{"id":"CMP-ECP-006","name":"Mounting Bracket (die-cast aluminium)","rev":"A","book":70892,"usable":70892,"safety":40200,"note":"","rows":[[17,"5000413543",70892]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":2}},"CMP-ECP-007":{"id":"CMP-ECP-007","name":"HV Pump Housing with Cooling Jacket (die-cast aluminium)","rev":"A","book":8465,"usable":7065,"safety":3600,"note":"1,400 failed inspection (lot 5000413585): not counted","rows":[[18,"5000413569",715],[19,"5000413572",6350],[20,"5000413585",1400]],"use":{"FG-ECP-12":0,"FG-ECP-48":0,"FG-ECP-HV":1}},"CMP-ECP-008":{"id":"CMP-ECP-008","name":"Type Label (PET, laser-markable)","rev":"A","book":162627,"usable":162627,"safety":36600,"note":"","rows":[[21,"5000413582",162627]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-009":{"id":"CMP-ECP-009","name":"Shipping Carton with Insert","rev":"A","book":49627,"usable":49627,"safety":36600,"note":"","rows":[[22,"5000413573",29627],[23,"5000413592",20000]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-010":{"id":"CMP-ECP-010","name":"Installation Leaflet (12 languages)","rev":"A","book":208627,"usable":208627,"safety":36600,"note":"","rows":[[24,"5000413537",76627],[25,"5000413576",132000]],"use":{"FG-ECP-12":1,"FG-ECP-48":1,"FG-ECP-HV":1}},"CMP-ECP-011":{"id":"CMP-ECP-011","name":"HV Warning Label Set (orange)","rev":"B","book":105865,"usable":105865,"safety":3600,"note":"batch 5000413588 is booked as 80,000; the delivery note says 8,000","rows":[[26,"5000413511",6665],[27,"5000413526",3200],[28,"5000413561",16000],[29,"5000413588",80000]],"use":{"FG-ECP-12":0,"FG-ECP-48":0,"FG-ECP-HV":1}}},"deliveries":[{"id":"SHP-2026-04281","m":"CMP-ECP-001","q":12000,"mode":"air","eta":"2026-12-12","dock":"2026-12-12","sure":true,"how":"at customs, Frankfurt","row":19,"status":"customs"},{"id":"SHP-2026-04288","m":"CMP-ECP-001","q":9000,"mode":"air","eta":"2026-12-14","dock":"2026-12-14","sure":true,"how":"booked","row":23,"status":"booked"},{"id":"SHP-2026-04237","m":"CMP-ECP-001","q":60000,"mode":"sea","eta":"2026-12-15","dock":"2026-12-17","sure":false,"how":"port ETA 15 Dec \u00b7 no dock date","row":3,"status":"in_transit"},{"id":"SHP-2026-04245","m":"CMP-ECP-001","q":20500,"mode":"sea","eta":"2026-12-19","dock":"2026-12-21","sure":false,"how":"port ETA 19 Dec \u00b7 no dock date","row":6,"status":"in_transit"},{"id":"SHP-2026-04242","m":"CMP-ECP-002","q":11200,"mode":"sea","eta":"2026-12-13","dock":"2026-12-15","sure":false,"how":"port ETA 13 Dec \u00b7 no dock date","row":4,"status":"in_transit"},{"id":"SHP-2026-04293","m":"CMP-ECP-002","q":5200,"mode":"air","eta":"2026-12-19","dock":"2026-12-19","sure":true,"how":"booked","row":24,"status":"booked"},{"id":"SHP-2026-04248","m":"CMP-ECP-003","q":46000,"mode":"sea","eta":"2026-12-18","dock":"2026-12-20","sure":false,"how":"port ETA 18 Dec \u00b7 no dock date","row":8,"status":"in_transit"},{"id":"SHP-2026-04234","m":"CMP-ECP-004","q":42000,"mode":"sea","eta":"2026-12-10","dock":"2026-12-12","sure":true,"how":"truck slot booked 12 Dec 07:30","row":2,"status":"in_delivery"},{"id":"SHP-2026-04243","m":"CMP-ECP-005","q":35000,"mode":"sea","eta":"2026-12-12","dock":"2026-12-14","sure":false,"how":"port ETA 12 Dec \u00b7 no dock date","row":5,"status":"in_transit"},{"id":"SHP-2026-04246","m":"CMP-ECP-007","q":6000,"mode":"sea","eta":"2026-12-18","dock":"2026-12-20","sure":false,"how":"port ETA 18 Dec \u00b7 no dock date","row":7,"status":"in_transit"},{"id":"SHP-2026-04308","m":"CMP-ECP-009","q":70000,"mode":"road","eta":"2026-12-20","dock":"2026-12-20","sure":true,"how":"booked","row":29,"status":"booked"}],"rate":{"FG-ECP-12":1600,"FG-ECP-48":4800,"FG-ECP-HV":900}};
+EV.p005_stock={kind:'row', file:'acme/erp/stock_snapshot.csv', row:16, col:'quantity', header:['snapshot_date','site','material_id','batch','quantity','uom','safety_stock'], cells:['2026-12-12','PLT-HAM','CMP-ECP-005','5000413587','36000','PC','66000'], excerpt:'CMP-ECP-005: 50,762 in two batches', method:'SAP export row'};
+EV.shp43={kind:'row', file:'acme/erp/open_shipments.csv', row:5, col:'eta', header:['shipment_id','mode','po_numbers','material_ids','etd','eta','status','updated_at'], cells:['SHP-2026-04243','sea','4500318932|4500318937','CMP-ECP-005|CMP-ECP-006','2026-11-10','2026-12-12','in_transit','2026-12-12T07:29'], excerpt:'eta=2026-12-12 (port Hamburg); no dock date', method:'SAP export row'};
+const PUMPS=['FG-ECP-12','FG-ECP-48','FG-ECP-HV'];
+const PSHORT={'FG-ECP-12':'ECP-12','FG-ECP-48':'ECP-48','FG-ECP-HV':'ECP-HV'};
+const PARTICON={'CMP-ECP-001':'cpu','CMP-ECP-002':'cpu','CMP-ECP-003':'fan','CMP-ECP-004':'rotor','CMP-ECP-005':'box','CMP-ECP-006':'box','CMP-ECP-007':'drop','CMP-ECP-008':'tag','CMP-ECP-009':'box','CMP-ECP-010':'tag','CMP-ECP-011':'tag'};
+const ECN={'CMP-ECP-003':'ECN-118: moves to rev C','CMP-ECP-011':'ECN-119: rev A → B'};
+/* decisions linked to parts; the 12 Dec data already settled two of the 11 Dec cards */
+const PITEMS={'CMP-ECP-001':['cnf-980'],'CMP-ECP-004':['cnf-04234'],'CMP-ECP-005':['alloc-005'],'CMP-ECP-007':['rule-lot','gap-04246'],'CMP-ECP-009':['chase-04287'],'CMP-ECP-011':['cnf-wz']};
+const RESOLVED={'chase-04287':'Settled by the 12 Dec data: SHP-04287 received 12 Dec 06:42 (GR 5000413592, 20,000)','cnf-04234':'Settled by the 12 Dec data: carrier booked a truck slot for 12 Dec 07:30'};
+S.view='parts'; S.pump=null;
+
+/* the allocation decision: one shared part, two pumps */
+ITEMS.push({id:'alloc-005', part:'005', ref:'CMP-ECP-005', kind:'Allocation · shared part', subject:'CMP-ECP-005 pump housing · ECP-12 and ECP-48', owner:'Maren (plant)',
+  by:'2026-12-21', byLabel:'Mon 21', byWhy:'Wed 23 is the first day the housings may not reach both lines',
+  title:'Housings for ECP-12 and ECP-48 run out on Wed 23 unless SHP-04243 docks.',
+  short:'Housing 005 shared: who gets it on Wed 23?',
+  sub:'Both pumps use one pump housing each, from the same 50,762 in stock. Stock covers both lines through Tue 22; on Wed 23 it covers 5,962 of the 6,400 needed. SHP-04243 (35,000) reached the port on 12 Dec but has no dock date.',
+  claims:[{label:'Stock, housing 005', value:'50,762', st:'confirmed', ev:'p005_stock', fresh:'snapshot 12 Dec', note:'two batches; safety stock 66,000'},
+          {label:'SHP-2026-04243', value:'port 12 Dec · dock ?', st:'missing', ev:'shp43', fresh:'12 Dec 07:29', note:'35,000 housings, no dock date'}],
+  delta:'', action:'Build ECP-48 first on Wed 23 (4,800 housings); ECP-12 gets the remaining 1,162 until SHP-04243 docks. The plan change goes to the line leads.',
+  primary:'ECP-48 first', alt:'ECP-12 first', changesTimeline:true,
+  reason:'ECP-48 is the higher-volume line; ECP-12 has 6,938 finished pumps in stock (3.9 days).',
+  history:[{t:'12 Dec 10:13',x:'Snapshot: 50,762 housings; SHP-04243 at port, no dock date'}]});
+IT['alloc-005']=ITEMS[ITEMS.length-1];
+AVATAR['alloc-005']='M';
+HEAD['alloc-005']='ECP-12 and ECP-48 share one stock of housings. On Wed 23 it covers 5,962 of 6,400 unless SHP-04243 docks.';
+EFFECT['alloc-005']=['amb','After approving: ECP-48 runs on Wed 23 with certainty; ECP-12 waits for SHP-04243 (−438)'];
+
+function partDemand(m){ return PUMPS.reduce((t,p)=>t+(PD.parts[m].use[p]||0)*PD.rate[p],0); }
+function partSupply(m){
+  const pt=PD.parts[m], s=[{id:'stock', q:pt.usable, slot:0, sure:true}];
+  PD.deliveries.filter(x=>x.m===m).sort((a,b)=>a.dock<b.dock?-1:1).forEach(x=>{ const sl=slotOf(x.dock); if(sl!==null) s.push({id:x.id, q:x.q, slot:sl, sure:x.sure}); });
+  return s;
+}
+/* same rule as the part timeline: certain supply first, an unconfirmed delivery only fills what nothing certain can */
+function pegPart(m){
+  const dem=partDemand(m), sup=partSupply(m), left=sup.map(s=>s.q), days=[];
+  SLOTS.forEach((sl,i)=>{ let need=dem; const pcs=[];
+    sup.map((s,j)=>j).sort((a,b)=>(sup[a].sure?0:1)-(sup[b].sure?0:1)).forEach(j=>{ const s=sup[j]; if(s.slot>i||left[j]<=0||need<=0) return; const t=Math.min(left[j],need); left[j]-=t; need-=t; pcs.push({id:s.id,q:t,sure:s.sure}); });
+    const sure=pcs.filter(c=>c.sure).reduce((t,c)=>t+c.q,0);
+    days.push({pcs, short:need, sure, need:dem, st: need>0?'red':pcs.some(c=>!c.sure)?'amb':'ok'}); });
+  return days;
+}
+function allocChoice(){ const d=S.decided['alloc-005']; return d ? (d.action==='approved'?'FG-ECP-48':d.alt?'FG-ECP-12':null) : null; }
+/* a part's status for one pump on one day: shared parts follow the allocation decision once it is made */
+function partStatusFor(p,m,i){
+  const dy=pegPart(m)[i]; if(dy.st==='ok') return 'ok';
+  const users=PUMPS.filter(q=>PD.parts[m].use[q]>0);
+  if(m==='CMP-ECP-005' && users.length>1 && allocChoice()){
+    const first=allocChoice(), needFirst=PD.parts[m].use[first]*PD.rate[first];
+    if(p===first) return dy.sure>=needFirst?'ok':dy.st;
+    return dy.st;
+  }
+  return dy.st;
+}
+const RANK={ok:0,amb:1,red:2};
+function pumpDays(p){
+  const parts=Object.keys(PD.pumps[p].bom);
+  return SLOTS.map((sl,i)=>{ let st='ok', lim=[];
+    parts.forEach(m=>{ const s=partStatusFor(p,m,i); if(RANK[s]>RANK[st]){st=s; lim=[m];} else if(s!=='ok' && s===st) lim.push(m); });
+    return {st, lim}; });
+}
+function pumpVerdict(p){
+  const ds=pumpDays(p), i=ds.findIndex(d=>d.st!=='ok');
+  if(i<0) return {txt:'Runs every day to Wed 23 on certain supply', st:'ok'};
+  const m=ds[i].lim[0], dl=pegPart(m)[i].pcs.find(c=>!c.sure);
+  return {i, st:ds[i].st, m, txt:`Runs to ${SLOTS[i-1]?.l||'—'} for sure · ${SLOTS[i].l} depends on ${dl?dl.id.replace('SHP-2026-','SHP-'):'?'} (${shortName(m)})`};
+}
+function shortName(m){ return PD.parts[m].name.replace(/\s*\(.*\)/,'').replace('Motor Control Board ','board ').replace('Assembly with Magnets','').trim(); }
+function pumpBar(p, big){
+  const ds=pumpDays(p); let h='';
+  for(let i=0;i<ND;i++){ const d=new Date(dt(AX0).getTime()+i*864e5), iso=d.toISOString().slice(0,10), wd=d.getDay();
+    if(iso<TODAY && wd!==0 && wd!==6) h+=`<div class="rq done" style="left:calc(${i/ND*100}% + 1px);width:calc(${100/ND}% - 2px)">done</div>`; }
+  ds.forEach((dy,i)=>{ const x=dayIdx(SLOTS[i].d); const tip=`${SLOTS[i].l}: ${fmt(PD.rate[p])} ${PSHORT[p]}`+(dy.st==='ok'?' · all parts certain':` · ${dy.st==='amb'?'depends on an unconfirmed delivery of':'short of'} ${dy.lim.map(shortName).join(', ')}`);
+    h+=`<div class="rq" style="left:calc(${x/ND*100}% + 1px);width:calc(${100/ND}% - 2px)" title="${esc(tip)}"><div class="pc ${dy.st==='amb'?'amb':dy.st==='red'?'red':'ok'}" style="width:100%"></div><span class="rt ${dy.st==='amb'?'a':dy.st==='red'?'r':''}">${dy.st==='ok'?k(PD.rate[p]):dy.st==='amb'?'?':'−'}</span></div>`; });
+  return h;
+}
+function actBadge(id){
+  const it=IT[id]; if(!it) return '';
+  if(RESOLVED[id]) return `<span class="qm res" title="${esc(RESOLVED[id])}" onclick="event.stopPropagation();openItem('${id}')">${ic('check','width:11px;height:11px')}</span>`;
+  const d=S.decided[id];
+  if(d) return `<span class="qm res" title="Decided ${esc(d.at)}" onclick="event.stopPropagation();openItem('${id}')">${ic('check','width:11px;height:11px')}</span>`;
+  return `<span class="qm ${it.kind.startsWith('Missing')?'ms':''}" title="${esc(it.short)} · by ${esc(it.byLabel)}" onclick="event.stopPropagation();openItem('${id}')">?</span>`;
+}
+function partRowBar(m){
+  const days=pegPart(m); let h='';
+  days.forEach((dy,i)=>{ const x=dayIdx(SLOTS[i].d);
+    let inner=''; dy.pcs.forEach(c=>inner+=`<div class="pc ${c.sure?'ok':'amb'}" style="width:${c.q/dy.need*100}%"></div>`);
+    if(dy.short>0) inner+=`<div class="pc red" style="width:${dy.short/dy.need*100}%"></div>`;
+    const tip=`${SLOTS[i].l}: all pumps need ${fmt(dy.need)}`+dy.pcs.map(c=>` · ${fmt(c.q)} from ${c.id==='stock'?'stock':c.id.replace('SHP-2026-','SHP-')}${c.sure?'':' (unconfirmed)'}`).join('')+(dy.short?` · short ${fmt(dy.short)}`:'');
+    h+=`<div class="rq thin" style="left:calc(${x/ND*100}% + 1px);width:calc(${100/ND}% - 2px)" title="${esc(tip)}">${inner}</div>`; });
+  PD.deliveries.filter(x=>x.m===m).forEach(x=>{ const di=dayIdx(x.dock); if(di<0||di>=ND) return;
+    h+=`<span class="dlv ${x.sure?'ok':'amb'}" style="left:${(di+0.5)/ND*100}%" title="${esc(x.id)} · ${fmt(x.q)} · ${esc(x.how)}${x.sure?'':' · dock day assumed port + 2 days'}">${ic(MODEI[x.mode]||'ship','width:12px;height:12px')}+${k(x.q)}${x.sure?'':' ?'}</span>`; });
+  return h;
+}
+function daysOnStock(m){ return PD.parts[m].usable/partDemand(m); }
+function pumpCard(p){
+  const P_=PD.pumps[p], v=pumpVerdict(p);
+  return `<div class="pcard ${S.pump===p?'on':''}" onclick="S.pump='${p}';render()">
+    <div class="ph"><span class="pico">${ic('fan')}</span><b>${PSHORT[p]}</b><span class="faint small">${esc(P_.name.replace(/^Electric Coolant Pump \S+ /,''))}</span></div>
+    <div class="pk"><div><span>${fmt(P_.perday)}</span>per day · ${fmt(P_.week)} in W51</div><div><span>${fmt(P_.fg)}</span>finished in stock</div>
+      <div><span>${fmt(P_.canbuild)}</span>can build from stock alone · limit <b>${esc(shortName(P_.limit))}</b></div></div>
+    <div class="pv ${v.st}"><span class="sw ${v.st}"></span>${esc(v.txt)}</div></div>`;
+}
+function axisRow(lbl,right){
+  let h=`<div class="row axis"><div class="lab">${lbl}</div><div class="track" style="height:38px">${axisBg()}`;
+  for(let i=0;i<ND;i++){ const d=new Date(dt(AX0).getTime()+i*864e5); const wd=d.getDay(); const iso=d.toISOString().slice(0,10);
+    h+=`<span class="${wd===0||wd===6?'we':''} ${iso===TODAY?'today':''}" style="left:${i/ND*100}%;width:${100/ND}%">${DOW[wd].slice(0,2)}<b>${d.getDate()}</b></span>`; }
+  return h+`</div><div class="later">${right}</div></div>`;
+}
+function renderPumps(){
+  let h=`<div class="pcards">${PUMPS.map(pumpCard).join('')}</div>`;
+  if(!S.pump){
+    h+=`<div class="gin">`+axisRow('Pump throughput','')+PUMPS.map(p=>{ const v=pumpVerdict(p);
+      return `<div class="row part" style="cursor:pointer" onclick="S.pump='${p}';render()"><div class="lab"><span class="pico">${ic('fan')}</span><span class="nm">${PSHORT[p]}</span><div class="meta">${fmt(PD.rate[p])}/day · plan W51</div></div><div class="track" style="height:52px">${axisBg()}${pumpBar(p)}</div><div class="later small" style="color:var(${v.st==='ok'?'--ok':'--st'})">${v.st==='ok'?'runs to Wed 23':'from '+SLOTS[v.i].l+': ?'}</div></div>`; }).join('')+`</div>`;
+    h+=`<div class="foot" style="margin:10px 0 0">Each block is one production day; the number is how many pumps the plan builds that day. Green: every part is there for certain. Amber: it depends on a delivery nobody has confirmed. Red: a part is short. Click a pump for its parts.</div>`;
+  } else {
+    const p=S.pump, P_=PD.pumps[p], v=pumpVerdict(p), parts=Object.keys(P_.bom).sort((a,b)=>{ const sa=pumpDays(p).findIndex((d,i)=>partStatusFor(p,a,i)!=='ok'), sb=pumpDays(p).findIndex((d,i)=>partStatusFor(p,b,i)!=='ok'); return (sa<0?99:sa)-(sb<0?99:sb) || daysOnStock(a)-daysOnStock(b); });
+    h+=`<div class="gin">`+axisRow(`<button class="link" onclick="S.pump=null;render()">← All pumps</button>`,'Runs on stock')+
+      `<div class="row part tp"><div class="lab"><span class="pico">${ic('fan')}</span><span class="nm">${PSHORT[p]} · throughput</span><div class="meta">${fmt(P_.perday)}/day · needs all ${parts.length} parts</div></div><div class="track" style="height:52px">${axisBg()}${pumpBar(p)}</div><div class="later small" style="color:var(${v.st==='ok'?'--ok':'--st'});font-weight:600">${v.st==='ok'?'to Wed 23':'stops being certain '+SLOTS[v.i].l}</div></div>`;
+    parts.forEach(m=>{ const pt=PD.parts[m], users=PUMPS.filter(q=>pt.use[q]>0), others=users.filter(q=>q!==p);
+      const dos=daysOnStock(m), its=(PITEMS[m]||[]).filter(id=>id!=='alloc-005'||others.length);
+      const low=pt.usable<pt.safety;
+      h+=`<div class="row prow"><div class="lab"><span style="width:6px"></span>${ic(PARTICON[m]||'box','color:var(--ink2)')}<div class="pl"><div><span class="pn">${esc(shortName(m))}</span> <span class="faint mono small">${m.replace('CMP-ECP-','')}</span> <span class="qty">×${pt.use[p]}</span></div>
+          <div class="small muted">${fmt(pt.usable)} usable${pt.usable!==pt.book?` <span class="faint">(SAP ${fmt(pt.book)})</span>`:''}${others.length?` · <span class="shr" title="Draws on the same stock">shared with ${others.map(q=>PSHORT[q]).join(', ')}</span>`:''}</div>
+          ${ECN[m]?`<div class="ecn">${esc(ECN[m])}</div>`:''}${pt.note?`<div class="small faint" style="line-height:1.3">${esc(pt.note)}</div>`:''}</div>
+          <span class="sp"></span>${its.map(actBadge).join('')}</div>
+        <div class="track" style="height:${pt.note||ECN[m]?64:46}px">${axisBg()}${partRowBar(m)}</div>
+        <div class="later small"><b class="mono">${dos.toFixed(1)}</b> days on stock${low?`<div style="color:var(--st)">below safety (${k(pt.safety)})</div>`:''}</div></div>`; });
+    h+=`<div class="row"><div class="lab small faint" style="grid-column:1 / span 3;padding:8px 12px">Not shown: CMP-MAG-005 magnet segments. They are fitted inside the rotor (004) by the supplier and never stocked, so the plan's CHECK on them is a false alarm.</div></div></div>`;
+    h+=`<div class="foot" style="margin:10px 0 0">A part's bar is shared demand: what all pumps that use it need that day. Truck/ship marks show a delivery on the day it can be used; "?" = no dock date, assumed port ETA + 2 days. ${fmt(P_.fg)} finished ${PSHORT[p]} are in stock on top of this.</div>`;
+  }
+  $('#gantt').innerHTML=h; $('#deps')&&($('#deps').innerHTML='');
+}
+const _renderTop2=renderTop;
+renderTop=function(){ _renderTop2();
+  const sc=$('#scen'); sc.style.display=''; sc.innerHTML=`<button class="${S.view==='parts'?'on':''}" onclick="S.view='parts';render()">Parts</button><button class="${S.view==='pumps'?'on':''}" onclick="S.view='pumps';render()">Pumps</button>`; };
+function render(){
+  renderTop(); if(S.view==='pumps') renderPumps(); else renderGantt();
+  if($('#drawer').classList.contains('on')) renderDecision();
+}
+openItem = function(id){ _openItem(id); if(S.view==='pumps') renderPumps(); else renderGantt(); };
 
 render();
 </script>
