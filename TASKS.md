@@ -61,7 +61,7 @@ Folder: `frontend/`.
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
 | Design: look, UX rules, components + clickable prototype | ✅ | Karim L (design session) | `experiment` | `design/DESIGN.md` + `design/prototype/index.html` (real W51 cases; render pages locally first). Build the screens below from it |
-| Design: colour palette + visual language for change / conflict / stale / decide / decided | 🔧 | design-palette | `claude/design-palette-395d6a` | 3–4 options side by side in `design/palettes/index.html`, tokens in `PALETTES.md` |
+| Design: colour palette + visual language for change / conflict / stale / decide / decided | ✅ | design-palette | `claude/design-palette-395d6a` | 4 options in `design/palettes/index.html` (CVD sim, live WCAG); tokens + recommendation (A · Slate & Cobalt) in `design/palettes/PALETTES.md`. Not merged |
 | Design: timeline UX for shortage matching (3–4 directions, research, recommendation) | 🔧 | design-ux | `claude/design-ux-57e310` | `design/ux/index.html` (switch between directions), `RESEARCH.md`, `OPTIONS.md` |
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
