@@ -1235,14 +1235,11 @@ function renderGantt(){
         <div class="meta">${k(p.demand)}/day · safety ${k(p.safety)}</div></div><div class="track" style="height:52px">${axisBg()}${requiredBar(p)}</div><div class="later" style="display:flex;align-items:center">${bellHTML(p)}</div></div>`;
     if(X){ h+=supplyRow(p); if(S.det[p.key]) h+=detailRows(p); }
   });
-  h+=`<div class="now" id="nowline"><span>now</span></div>`;
   $('#gantt').innerHTML=h;
   requestAnimationFrame(drawDeps);
 }
 function drawDeps(){
   const g=$('#gantt'); if(!g) return; const G=g.getBoundingClientRect();
-  const tr=g.querySelector('.axis .track').getBoundingClientRect();
-  $('#nowline').style.left=(tr.left-G.left+(dayIdx(TODAY)+0.37)/ND*tr.width)+'px';
   let svg='';
   PARTS.forEach(p=>{ if(!S.flow[p.key]) return;
     const {sup,days}=pegAll(p), cum={};
