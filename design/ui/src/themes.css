@@ -1,0 +1,205 @@
+/* ======================================================================
+   2KO UI directions: 5 themes on the v8 shortage timeline.
+   Each theme sets colour, type, shape and motion tokens. Components only
+   read tokens; switch with <html data-theme="1..5" data-motion="full|subtle|off">.
+   ====================================================================== */
+
+/* ---------- 1 · Cobalt Calm ---------- */
+html[data-theme="1"]{
+  --bg:#F6F7F9; --panel:#FFFFFF; --panel-2:#FAFBFC; --fill:#EEF0F3; --weekend:#F7F8FA; --grid:#EEF0F3;
+  --ink:#101828; --ink2:#475467; --ink3:#6B7588; --rule:#E4E7EC; --rule2:#CDD3DB; --on-ink:#FFFFFF;
+  --ok:#0D7A5F; --ok-bg:#DDF3EC; --ok-bd:#9AD6C3;
+  --es:#2952CC; --es-bg:#E8EEFC; --es-bd:#A9BBEF;
+  --ds:#C0263F; --ds-bg:#FDEBEE; --ds-bd:#F0B1BD; --short:#C0263F;
+  --st:#9A5800; --st-bg:#FFF2D6; --st-bd:#EBC27A;
+  --ms:#6E43C9; --ms-bg:#F1EBFD; --ms-bd:#C6B2F2; --low:#FBE3A6;
+  --amb-bg:#FFF4DC; --amb-stripe:#F2CF84; --amb-ink:#7A4A00; --amb-bd:#D9A23A;
+  --accent:#2952CC; --accent-soft:#EEF2FD; --accent-ink:#FFFFFF;
+  --hl-stroke:#2952CC; --hl-fill:rgba(255,208,0,.35); --hl-tag:#2952CC; --chg:#2952CC;
+  --sans:"Geist","Inter",system-ui,sans-serif; --mono:"Geist Mono","JetBrains Mono",ui-monospace,monospace;
+  --r-s:4px; --r-m:8px; --r-l:12px; --shadow-card:0 1px 2px rgba(16,24,40,.05);
+  --chrome:var(--panel); --chrome-ink:var(--ink);
+  --dur:200ms; --dur-slow:520ms; --ease:cubic-bezier(.2,.7,.2,1); --ease-drawer:cubic-bezier(.2,.7,.2,1); --dur-drawer:260ms;
+  --stagger:22ms; --row-stagger:60ms;
+  --enter-cell:wipe; --enter-row:fadein; --enter-ribbon:ribbonin; --qm-anim:none; --now-anim:none; --chg-anim:ring;
+}
+
+/* ---------- 2 · Night Shift (dark ops) ---------- */
+html[data-theme="2"]{
+  color-scheme:dark;
+  --bg:#0B0F14; --panel:#12171E; --panel-2:#0F141A; --fill:#1D242E; --weekend:#0E1318; --grid:#19202A;
+  --ink:#E6EBF2; --ink2:#A3ADBC; --ink3:#7F8999; --rule:#222A35; --rule2:#38424F; --on-ink:#0B0F14;
+  --ok:#3FC79A; --ok-bg:#12302A; --ok-bd:#24614F;
+  --es:#6CB4FF; --es-bg:#14263B; --es-bd:#2D5583;
+  --ds:#FF5C7A; --ds-bg:#3A1620; --ds-bd:#7A2A3E; --short:#FF5C7A;
+  --st:#F2A93B; --st-bg:#33270F; --st-bd:#77561C;
+  --ms:#B28CFF; --ms-bg:#251B3D; --ms-bd:#54428A; --low:#4A3A12;
+  --amb-bg:#2A2110; --amb-stripe:#5C4416; --amb-ink:#F6C46A; --amb-bd:#9C7224;
+  --accent:#38D0F0; --accent-soft:#0F2A33; --accent-ink:#04141A;
+  --hl-stroke:#F2A93B; --hl-fill:rgba(242,169,59,.32); --hl-tag:#B87800; --chg:#38D0F0;
+  --sans:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  --r-s:3px; --r-m:5px; --r-l:8px; --shadow-card:none;
+  --chrome:#0E1319; --chrome-ink:var(--ink);
+  --dur:140ms; --dur-slow:380ms; --ease:cubic-bezier(.3,0,.3,1); --ease-drawer:cubic-bezier(.3,0,.2,1); --dur-drawer:180ms;
+  --stagger:28ms; --row-stagger:0ms;
+  --enter-cell:scanin; --enter-row:fadein; --enter-ribbon:ribbonin; --qm-anim:ring; --now-anim:glow; --chg-anim:glow;
+}
+
+/* ---------- 3 · Mono Signal ---------- */
+html[data-theme="3"]{
+  --bg:#FFFFFF; --panel:#FFFFFF; --panel-2:#FAFAFA; --fill:#EFEFEF; --weekend:#F7F7F7; --grid:#F0F0F0;
+  --ink:#0A0A0A; --ink2:#4A4A4A; --ink3:#767676; --rule:#E6E6E6; --rule2:#CFCFCF; --on-ink:#FFFFFF;
+  --ok:#3D3D3D; --ok-bg:#E8E8E8; --ok-bd:#CDCDCD;
+  --es:#1848E8; --es-bg:#EDF1FE; --es-bd:#A9BAF6;
+  --ds:#D03A0C; --ds-bg:#FDEEE8; --ds-bd:#EFB49E; --short:#D03A0C;
+  --st:#6E5800; --st-bg:#FFF6B0; --st-bd:#E6C800;
+  --ms:#5E5E5E; --ms-bg:#F2F2F2; --ms-bd:#ABABAB; --low:#FFF1A8;
+  --amb-bg:#FFF8C2; --amb-stripe:#FFE14D; --amb-ink:#5E4A00; --amb-bd:#D9B800;
+  --accent:#0A0A0A; --accent-soft:#F2F2F2; --accent-ink:#FFFFFF;
+  --hl-stroke:#0A0A0A; --hl-fill:rgba(255,225,77,.55); --hl-tag:#0A0A0A; --chg:#FFE14D;
+  --sans:"Source Sans 3",system-ui,sans-serif; --mono:"Source Code Pro",ui-monospace,monospace;
+  --r-s:2px; --r-m:3px; --r-l:4px; --shadow-card:none;
+  --chrome:var(--panel); --chrome-ink:var(--ink);
+  --dur:160ms; --dur-slow:300ms; --ease:cubic-bezier(.4,0,.2,1); --ease-drawer:cubic-bezier(.4,0,.2,1); --dur-drawer:200ms;
+  --stagger:0ms; --row-stagger:0ms;
+  --enter-cell:none; --enter-row:none; --enter-ribbon:none; --qm-anim:none; --now-anim:none; --chg-anim:marker;
+}
+
+/* ---------- 4 · Horizon (SAP-familiar) ---------- */
+html[data-theme="4"]{
+  --bg:#F5F6F7; --panel:#FFFFFF; --panel-2:#F9FAFB; --fill:#EAECEE; --weekend:#F2F4F6; --grid:#EEF0F2;
+  --ink:#1D2D3E; --ink2:#475E75; --ink3:#5B738B; --rule:#E5E8EB; --rule2:#C9D1D9; --on-ink:#FFFFFF;
+  --ok:#256F3A; --ok-bg:#EBF5E0; --ok-bd:#B5D69B;
+  --es:#0064D9; --es-bg:#EBF5FE; --es-bd:#9CC7F5;
+  --ds:#AA0808; --ds-bg:#FFEAF4; --ds-bd:#F2A7C3; --short:#AA0808;
+  --st:#A34B00; --st-bg:#FFF8D6; --st-bd:#E9C46A;
+  --ms:#6C32A9; --ms-bg:#F5ECFF; --ms-bd:#CBB0EB; --low:#FFF3B8;
+  --amb-bg:#FFF8D6; --amb-stripe:#F5D97A; --amb-ink:#7A4A00; --amb-bd:#E3B23C;
+  --accent:#0064D9; --accent-soft:#EBF5FE; --accent-ink:#FFFFFF;
+  --hl-stroke:#0064D9; --hl-fill:rgba(0,100,217,.16); --hl-tag:#0064D9; --chg:#0064D9;
+  --sans:"Noto Sans",system-ui,sans-serif; --mono:"Noto Sans Mono",ui-monospace,monospace;
+  --r-s:6px; --r-m:10px; --r-l:16px; --shadow-card:0 0 0 1px rgba(85,107,130,.06),0 2px 6px rgba(85,107,130,.10);
+  --chrome:var(--panel); --chrome-ink:var(--ink);
+  --dur:250ms; --dur-slow:450ms; --ease:cubic-bezier(.4,0,.2,1); --ease-drawer:cubic-bezier(.4,0,.2,1); --dur-drawer:300ms;
+  --stagger:0ms; --row-stagger:70ms;
+  --enter-cell:fadein; --enter-row:fadeup; --enter-ribbon:ribbonin; --qm-anim:none; --now-anim:none; --chg-anim:pulse;
+}
+
+/* ---------- 5 · Harbour (navy chrome, violet, lively) ---------- */
+html[data-theme="5"]{
+  --bg:#F3F5F8; --panel:#FFFFFF; --panel-2:#F8FAFC; --fill:#E7EBF0; --weekend:#EEF2F6; --grid:#EDF0F4;
+  --ink:#0B1F3A; --ink2:#46586F; --ink3:#64748B; --rule:#E2E7EE; --rule2:#C7D0DB; --on-ink:#FFFFFF;
+  --ok:#0B7C74; --ok-bg:#DCF2EF; --ok-bd:#93D3CB;
+  --es:#3559E0; --es-bg:#E9EEFD; --es-bd:#AEBFF5;
+  --ds:#D13A3A; --ds-bg:#FDECEC; --ds-bd:#F3B0B0; --short:#E5484D;
+  --st:#A15C00; --st-bg:#FFF3D1; --st-bd:#F0C255;
+  --ms:#4F6B8A; --ms-bg:#EDF2F7; --ms-bd:#A3B5C8; --low:#FFE8A3;
+  --amb-bg:#FFF3D1; --amb-stripe:#FFD166; --amb-ink:#6E4600; --amb-bd:#E0A800;
+  --accent:#5B3FD9; --accent-soft:#EFEBFD; --accent-ink:#FFFFFF;
+  --hl-stroke:#5B3FD9; --hl-fill:rgba(255,209,102,.45); --hl-tag:#5B3FD9; --chg:#5B3FD9;
+  --sans:"Manrope",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  --r-s:6px; --r-m:10px; --r-l:14px; --shadow-card:0 1px 3px rgba(11,31,58,.06),0 6px 16px rgba(11,31,58,.05);
+  --chrome:#0B1F3A; --chrome-ink:#FFFFFF;
+  --dur:220ms; --dur-slow:620ms; --ease:cubic-bezier(.2,.8,.2,1); --ease-drawer:cubic-bezier(.34,1.4,.64,1); --dur-drawer:440ms;
+  --stagger:16ms; --row-stagger:80ms;
+  --enter-cell:popin; --enter-row:fadeup; --enter-ribbon:pour; --qm-anim:ring; --now-anim:none; --chg-anim:pop;
+}
+
+/* ---------- shape + type from tokens ---------- */
+html[data-theme] body{font-family:var(--sans)}
+html[data-theme] .gantt{border-radius:var(--r-l);box-shadow:var(--shadow-card)}
+html[data-theme] .bar,html[data-theme] .sb,html[data-theme] .nchip,html[data-theme] .sc,html[data-theme] .pop,html[data-theme] .act{border-radius:var(--r-m)}
+html[data-theme] .seg{border-radius:var(--r-m)} html[data-theme] .seg button{border-radius:calc(var(--r-m) - 2px)}
+html[data-theme] .rq,html[data-theme] .cell,html[data-theme] .btn,html[data-theme] .claim,html[data-theme] .reason,html[data-theme] .fb{border-radius:var(--r-s)}
+html[data-theme] .btn.primary{transition:background var(--dur) var(--ease),transform var(--dur) var(--ease)}
+html[data-theme] .btn.primary:hover{filter:brightness(1.08)}
+html[data-theme] .btn:active{transform:scale(.97)}
+html[data-theme] .drawer{transition:transform var(--dur-drawer) var(--ease-drawer);background:var(--panel)}
+html[data-theme] .toast{transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);transform:translate(-50%,10px)}
+html[data-theme] .toast.on{transform:translate(-50%,0)}
+html[data-theme] .nchip,html[data-theme] .sb,html[data-theme] .bar,html[data-theme] .sc{transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform var(--dur) var(--ease),opacity var(--dur) var(--ease)}
+html[data-theme] .pop.on{animation:fadeup var(--dur) var(--ease) both}
+
+/* chrome (header) */
+html[data-theme] header{background:var(--chrome);color:var(--chrome-ink)}
+html[data-theme="5"] header{border-bottom-color:#0B1F3A}
+html[data-theme="5"] header .brand span,html[data-theme="5"] header .snap,html[data-theme="5"] header .nosend{color:#AFC0D6}
+html[data-theme="5"] header .seg{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
+html[data-theme="5"] header .seg button{color:#C9D4E3}
+html[data-theme="5"] header .seg button.on{background:#FFFFFF;color:#0B1F3A;box-shadow:none}
+html[data-theme="5"] header .av{background:rgba(255,255,255,.14);color:#E6ECF5}
+html[data-theme="2"] .pagewrap{background:#fff}
+html[data-theme="2"] .bar:hover,html[data-theme="2"] .sb:hover{filter:brightness(1.15)}
+
+/* theme 5: things lift under the pointer */
+html[data-theme="5"] .sb[onclick]:hover,html[data-theme="5"] .nchip:hover,html[data-theme="5"] .sc:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(11,31,58,.10)}
+
+/* ---------- keyframes ---------- */
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes scanin{0%{opacity:0;filter:brightness(2.2)}55%{opacity:1;filter:brightness(1.7)}100%{opacity:1;filter:none}}
+@keyframes popin{0%{opacity:0;transform:scale(.55)}65%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pour{from{opacity:0;transform:scaleY(0)}}
+@keyframes ribbonin{from{opacity:0}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ds) 55%,transparent)}70%{box-shadow:0 0 0 8px color-mix(in srgb,var(--ds) 0%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 10px 1px color-mix(in srgb,var(--ds) 70%,transparent)}}
+@keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(11deg)}60%{transform:rotate(-7deg)}80%{transform:rotate(4deg)}}
+/* change flash: what just changed after a decision */
+@keyframes c-ring{0%{box-shadow:inset 0 0 0 2.5px var(--chg),0 0 0 3px color-mix(in srgb,var(--chg) 35%,transparent)}100%{box-shadow:inset 0 0 0 2.5px transparent,0 0 0 10px transparent}}
+@keyframes c-glow{0%{box-shadow:0 0 0 2px var(--chg),0 0 16px 2px var(--chg)}100%{box-shadow:0 0 0 2px transparent,0 0 0 0 transparent}}
+@keyframes c-marker{0%{transform:scaleX(0);opacity:1}35%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes c-pulse{0%,100%{box-shadow:0 0 0 0 transparent}25%{box-shadow:0 0 0 4px color-mix(in srgb,var(--chg) 40%,transparent)}60%{box-shadow:0 0 0 4px color-mix(in srgb,var(--chg) 25%,transparent)}}
+@keyframes c-pop{0%{transform:scale(1)}30%{transform:scale(1.16);box-shadow:0 6px 16px color-mix(in srgb,var(--chg) 35%,transparent)}100%{transform:scale(1)}}
+
+/* ---------- entrance (only while <body class="intro">) ---------- */
+body.intro .rq:not(.done){animation:var(--enter-cell) var(--dur-slow) var(--ease) both;animation-delay:calc(var(--col,0) * var(--stagger) + var(--row,0) * var(--row-stagger))}
+body.intro .rq.done{animation:fadein var(--dur-slow) var(--ease) both}
+body.intro .row.part .lab,body.intro .row.part .later{animation:var(--enter-row) var(--dur-slow) var(--ease) both;animation-delay:calc(var(--row,0) * var(--row-stagger))}
+body.intro .sb{animation:var(--enter-row) var(--dur-slow) var(--ease) both;animation-delay:calc(var(--col,0) * var(--stagger) + 120ms)}
+body.intro #deps path{transform-box:fill-box;transform-origin:50% 0;animation:var(--enter-ribbon) calc(var(--dur-slow) * 1.4) var(--ease) both;animation-delay:calc(var(--dur-slow) * .7)}
+html[data-theme="5"] body.intro .bell.r,html[data-theme="5"] body.intro .bell.a{animation:wiggle .7s ease-in-out 1 both;animation-delay:calc(var(--dur-slow) + 400ms)}
+body.intro .needs .nchip{animation:var(--enter-row) var(--dur-slow) var(--ease) both;animation-delay:calc(var(--col,0) * 40ms)}
+
+/* ---------- ambient ---------- */
+.qm:not(.wait){animation:var(--qm-anim) 2.6s ease-out infinite}
+.qm:hover,.qm.on{animation:none}
+.now{animation:var(--now-anim) 2.4s ease-in-out infinite}
+
+/* ---------- drawer content arrives in order ---------- */
+.drawer.opening .card>*{animation:fadeup var(--dur-slow) var(--ease) both}
+.drawer.opening .card>*:nth-child(2){animation-delay:40ms} .drawer.opening .card>*:nth-child(3){animation-delay:80ms}
+.drawer.opening .card>*:nth-child(4){animation-delay:120ms} .drawer.opening .card>*:nth-child(5){animation-delay:160ms}
+.drawer.opening .card>*:nth-child(n+6){animation-delay:200ms}
+.drawer.opening .ev{animation:fadein var(--dur-slow) var(--ease) both;animation-delay:120ms}
+.drawer.opening .hlbox{animation:var(--chg-hl,c-ring) 1.2s var(--ease) both;animation-delay:420ms}
+
+/* ---------- change flash ---------- */
+.nchip.chg{position:relative}
+html[data-theme] .rq.chg,html[data-theme] .sb.chg,html[data-theme] .bell.chg,html[data-theme] .nchip.chg{animation-duration:1.4s;animation-timing-function:var(--ease);animation-fill-mode:both;animation-iteration-count:2}
+html[data-theme="1"] .chg{animation-name:c-ring}
+html[data-theme="2"] .chg{animation-name:c-glow}
+html[data-theme="4"] .chg{animation-name:c-pulse}
+html[data-theme="5"] .chg{animation-name:c-pop;animation-iteration-count:1!important}
+html[data-theme="3"] .chg{animation:none}
+html[data-theme="3"] .chg::after{content:"";position:absolute;inset:-2px;background:var(--chg);mix-blend-mode:multiply;transform-origin:0 50%;animation:c-marker 1.6s var(--ease) both;pointer-events:none;border-radius:inherit;z-index:2}
+
+/* ---------- motion levels ---------- */
+html[data-motion="subtle"] body.intro *,html[data-motion="subtle"] .qm,html[data-motion="subtle"] .now{animation:none!important}
+html[data-motion="off"] *,html[data-motion="off"] *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){html[data-theme] *,html[data-theme] *::after{animation:none!important;transition:none!important}}
+
+/* ---------- direction dock ---------- */
+#dock{position:fixed;left:14px;bottom:14px;z-index:40;background:var(--panel);color:var(--ink);border:1px solid var(--rule2);border-radius:var(--r-l);box-shadow:0 8px 28px rgba(0,0,0,.16);padding:10px 12px;font:12px/1.35 var(--sans);width:330px}
+#dock.min{width:auto} #dock.min .body{display:none}
+#dock .hd{display:flex;align-items:center;gap:8px;font-weight:650}
+#dock .hd .tg{margin-left:auto;border:0;background:transparent;color:var(--ink2);font-size:14px;padding:0 4px}
+#dock .th{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:9px 0 6px}
+#dock .th button{border:1px solid var(--rule2);background:var(--panel);border-radius:var(--r-s);padding:5px 0 4px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink2);font-size:10.5px}
+#dock .th button i{display:flex;gap:2px} #dock .th button i b{width:8px;height:8px;border-radius:2px;display:block}
+#dock .th button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--ink);font-weight:650}
+#dock .nm{font-weight:650;font-size:12.5px} #dock .ds{color:var(--ink2);margin:2px 0 8px}
+#dock .mo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#dock .mo .seg{background:var(--bg)} #dock .mo .seg button{padding:3px 8px;font-size:11.5px}
+#dock .mo .rp{margin-left:auto;border:1px solid var(--rule2);background:var(--panel);border-radius:var(--r-s);padding:3px 9px;font-size:11.5px;color:var(--ink)}
+#dock .hint{color:var(--ink3);font-size:11px;margin-top:7px}
