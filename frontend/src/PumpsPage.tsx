@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { pumpsApi, type AllocationDecision, type CaseList, type PumpDetail, type PumpPart, type PumpSummary } from './api';
 import { Badge, Disclosure, SourceLink, SourcesProvider, useSources } from './components';
 import { errorText, formatDayShort, formatNumber, partName } from './format';
-import { Info, RequiredBar, type BlockDay } from './timeline/SupplyBar';
+import { Info, RequiredBar, SupplyLegend, type BlockDay } from './timeline/SupplyBar';
+import { PageHead } from './PageHead';
 
 // Pumps (design/ux v9): one pump at a time. One number: pumps we can build for sure against the plan. Under it
 // the runway: the pump's bar (each day as far as its scarcest part allows), then the parts that stop it.
@@ -123,7 +124,7 @@ export function PumpsPage({ list }: { list: CaseList | null }) {
 
   return (
     <>
-      <h1 className="sr-only">Pumps</h1>
+      <PageHead title="Pumps" lead="Compare confirmed output with the plan and see which parts limit production." />
       {(error || detailError) && (
         <div className="notice notice-error" role="alert">
           {error ?? detailError}
@@ -236,7 +237,7 @@ function PumpRunway({ detail, list, onOpenDecision, previewing }: { detail: Pump
         )}
       </header>
 
-      <div className="pp-grid" style={{ gridTemplateColumns: `minmax(11rem, 15rem) repeat(${days.length}, minmax(0, 1fr))` }}>
+      <div className="pp-grid" style={{ ['--days' as string]: days.length }}>
         <span />
         {days.map((d) => (
           <span key={d.day} className="sb-dayname">
@@ -244,20 +245,21 @@ function PumpRunway({ detail, list, onOpenDecision, previewing }: { detail: Pump
           </span>
         ))}
         <strong className="pp-label pp-pump">{detail.shortName}</strong>
-        <div style={{ gridColumn: `2 / span ${days.length}` }}>
+        <div className="pp-bars">
           <RequiredBar days={pumpDays} label={`${detail.shortName} per day`} tall />
         </div>
         {parts.map((p) => (
           <PartRow key={p.materialId} part={p} detail={detail} list={list} onOpenDecision={onOpenDecision} />
         ))}
       </div>
+      <SupplyLegend />
       {folded > 0 && (
         <button type="button" className="link-btn pp-fold" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
           {showAll ? 'Fewer parts' : `+${folded} parts certain to ${formatDayShort(last)}`}
         </button>
       )}
       <Disclosure title="Details" hint={`${detail.parts.length} parts`}>
-        <PumpDetails detail={detail} />
+        <div className="pp-table"><PumpDetails detail={detail} /></div>
       </Disclosure>
     </section>
   );
@@ -308,7 +310,7 @@ function PartRow({ part, detail, list, onOpenDecision }: { part: PumpPart; detai
           </button>
         )}
       </span>
-      <div style={{ gridColumn: `2 / span ${detail.days.length}` }}>
+      <div className="pp-bars">
         <RequiredBar days={blocks} label={`${name}, all pumps`} quiet={!limiting} />
       </div>
     </>

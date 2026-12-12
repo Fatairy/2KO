@@ -5,6 +5,7 @@ import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
 import { PumpsPage } from './PumpsPage';
 import { TimelinePage } from './timeline/TimelinePage';
+import { PageHead } from './PageHead';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
@@ -174,13 +175,23 @@ function Shell() {
   let body;
   switch (route.page === 'home' && role === 'raj' ? 'timeline' : route.page) {
     case 'timeline':
-      body = <TimelinePage />;
+      body = <>
+        {route.page === 'home' ? (
+          <header className="harbour-welcome">
+            <div><h1>Production timeline</h1><a href="#/overview">Open overview</a></div>
+          </header>
+        ) : <PageHead title="Timeline" lead="Check pump output and trace shortages to parts and deliveries." />}
+        <TimelinePage />
+      </>;
       break;
     case 'pumps':
       body = <PumpsPage list={list} />;
       break;
     case 'conflicts':
-      body = <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />;
+      body = <>
+        <PageHead title="Conflicts" lead="Compare sources that disagree and review the evidence before choosing a value." />
+        <ClaimConflictsPage list={list} focusId={route.conflictId ?? null} />
+      </>;
       break;
     case 'parts':
       body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} showActions={route.actions ?? false} details={details} />;

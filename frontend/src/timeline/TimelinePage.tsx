@@ -17,7 +17,7 @@ import { EvidenceViewer } from '../evidence/EvidenceViewer';
 import { describeError } from '../format';
 import { loopApi, type LoopCase, type LoopCaseSummary, type MailStateInfo } from '../loopApi';
 import { isOpen, useClaimConflicts } from '../claimConflicts';
-import { SourceIcon } from './SupplyBar';
+import { SourceIcon, SupplyLegend } from './SupplyBar';
 
 // The shortage timeline (design/ux v13, Karim: "this is the main feature"). On top, the pump runway: how many
 // pumps are certain this week and which parts stop it. Below, one row per part over the days: past days done,
@@ -322,7 +322,9 @@ export function TimelinePage() {
             rev={rev}
           />
         )}
-        <Grid board={board} issues={issues} isExpanded={isExpanded} toggle={(m) => setExpanded((x) => ({ ...x, [m]: !isExpanded(m) }))} onIssue={setOpenIssue} />
+        <div className="tlm-scroll" role="region" aria-label="Part and delivery timeline" tabIndex={0}>
+          <Grid board={board} issues={issues} isExpanded={isExpanded} toggle={(m) => setExpanded((x) => ({ ...x, [m]: !isExpanded(m) }))} onIssue={setOpenIssue} />
+        </div>
         {error && <p className="tlm-error">{error}</p>}
       </div>
       <Drawer
@@ -436,7 +438,7 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
   return (
     <section className="tlm-pp" aria-label="Pump runway">
       <div className="tlm-ptop">
-        <div className="tlm-psw" role="tablist">
+        <div className="tlm-psw" role="tablist" aria-label="Pump">
           {pumps.map((p) => (
             <button key={p.productId} type="button" role="tab" aria-selected={p.productId === pump} className={p.productId === pump ? 'on' : ''} onClick={() => setPump(p.productId)}>
               {p.shortName}
@@ -449,7 +451,7 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
             <button type="button" className="tlm-big" onClick={() => sources?.show(d.evidenceIds, `${d.shortName}: plan and stock`)} title="Open the sources">
               {fmt(d.certainUnits)}
             </button>
-            <span className="tlm-of">of {fmt(d.planUnits)} for sure</span>
+            <span className="tlm-of">of {fmt(d.planUnits)} confirmed</span>
             <span
               className="tlm-itip"
               title={`Plan ${fmt(d.perDay)} a day, ${dayLabel(d.days[0].day)} to ${dayLabel(d.days[d.days.length - 1].day)}. ${fmt(d.finishedStock)} finished in stock. ${fmt(d.canBuild)} can be built from stock alone (limit: ${partLabel(d.parts.find((p) => p.materialId === d.limitingPart)?.name ?? d.limitingPart)}).`}
@@ -527,6 +529,7 @@ function Runway({ pumps, pump, setPump, allocate, issues, board, onIssue, rev }:
           </div>
         </div>
       )}
+      <SupplyLegend />
     </section>
   );
 }
