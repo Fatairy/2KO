@@ -191,6 +191,15 @@ function Shell() {
     };
   }, [list, route, updatePending]);
 
+  // Emails and Replies: the backend watches Gmail every minute; reload what they show at the same pace.
+  useEffect(() => {
+    if (route.page !== 'emails' && route.page !== 'replies') return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadList();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [route.page, loadList]);
+
   const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
   const { conflicts: claimConflicts } = useClaimConflicts(liveVersion);

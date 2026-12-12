@@ -47,11 +47,34 @@ class SentEmail:
     sent_at: str  # Europe/Berlin local ISO, as the Reply Reader uses
 
 
-def read_sent(adapter: mail.GmailAdapter, limit: int = 100) -> list[SentEmail]:
-    """Every sent message in the mailbox, oldest first. Read-only."""
+def is_supplier_subject(subject: str) -> bool:
+    return bool(CHASE_SUBJECT.match(subject) or LOOP_SUBJECT.match(subject))
+
+
+def known_sent_ids(conn) -> set[str]:
+    """Gmail ids of sends already on file (Chaser and supplier loop)."""
+    ids = {r[0] for r in conn.execute("SELECT provider_message_id FROM sends WHERE provider_message_id IS NOT NULL")}
+    try:
+        ids |= {r[0] for r in conn.execute("SELECT message_id FROM loop_sends WHERE message_id IS NOT NULL")}
+    except Exception:  # no supplier-loop tables yet
+        pass
+    return ids
+
+
+def read_sent(adapter: mail.GmailAdapter, limit: int = 100, *, skip: set[str] | frozenset[str] = frozenset(),
+              supplier_only: bool = False) -> list[SentEmail]:
+    """Sent messages in the mailbox, oldest first. Read-only.
+
+    skip: Gmail ids already on file, never downloaded again. supplier_only: download only messages whose
+    subject (from the search result) looks like a supplier chase, so a repeated check stays cheap.
+    """
     rows = mail.parse_search(adapter._read("search_gmail_messages", {"query": "in:sent", "page_size": limit, "include_headers": True}))
     out: list[SentEmail] = []
     for row in rows:
+        if row["id"] in skip:
+            continue
+        if supplier_only and row.get("subject") is not None and not is_supplier_subject(row["subject"]):
+            continue
         msg = mail.parse_message(adapter._read("get_gmail_message_content", {
             "message_id": row["id"], "format": "full", "body_format": "text", "include_headers": True}))
         sent_at = mail._local_iso(msg.get("Date", ""))
