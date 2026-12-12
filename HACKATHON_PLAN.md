@@ -354,3 +354,29 @@ The live status of every task is in [`TASKS.md`](TASKS.md). People and agents up
 **Working rules:**
 - Each stream works in its own git worktree and branch.
 - Status updates go straight to `main`: commit `TASKS.md` only, then pull and push.
+
+## 12. Data versioning and "since last sync" (decided by Karim, 12 Dec)
+
+The 12 Dec portal sync changed 24 files. It closed the carton case (PO `4500318981` delivered, GR `5000413592`) and added new supplier notices. Data updates are part of the product, not just plumbing.
+
+**1. Keep every snapshot.** Before each portal pull, copy the versions about to be replaced into `Karim/data/snapshots/<date>/`, together with the old `files.json`. Never delete or overwrite a snapshot. The first is `snapshots/2026-12-11/`. Snapshots stay local, because `Karim/data/` is git-ignored.
+
+**2. Versioning in the system.** This extends section 3's import, where each import is a snapshot with file hashes and forecasts get numbered revisions.
+- Store each sync's files by hash, plus a **sync record**: time, portal listing, and files added, changed or removed.
+- **Diff two syncs at row level** for CSV/XLSX, keyed by PO line, shipment, goods receipt, stock batch or component. Ignore noise such as GPS position-only updates.
+- **New documents go through the extractor** (stream 1), so they arrive as new claims.
+
+**3. Show it: a "Since last sync" feed.** One event per meaningful change, with what it affects and a link to its source. Events that need action become approval cards (sections 4 and 8). Examples from the 11 → 12 Dec diff:
+
+| Event | Affects | Source |
+|---|---|---|
+| Carton PO 4500318981 delivered: 20,000 received | Carton risk closes | GR 5000413592, scan `20261212_WZ-261211-918.jpg`, OC OA26614214 |
+| SHP-2026-04249 ETA 24 → 26 Dec, `delayed` | Its PO line's dock date | `open_shipments.csv` |
+| SHP-2026-04234 `arrived_port` → `in_delivery` (truck slot 07:30) | Felix's conflict; Raj's timeline | `open_shipments.csv` vs tracker v37 |
+| Impeller CMP-ECP-003 drawing rev B → C (ECN-2026-118, effective 14 Dec) | Clara's rule 1 no longer applies | ECN PDF, `components.csv` |
+| ProRotor lead time 63 → 77 days for orders from 1 Jan | Rotor planning parameter | Lead-time notice 2026-12-12 |
+| Dongguan +6% from 1 Jan, incl. confirmed POs, reply by 18 Dec | New PO 4500319000 raised at the old price | Price-adjustment notice 2026-12-11, PO CSV |
+
+**4. Demo.** Replay the 11 Dec snapshot, then 12 Dec, and show the system reacting. This also keeps the carton story, which is now resolved on the live data.
+
+**Owner:** this is A's (Omar's) import area. Check ownership with Omar before anyone builds it.
