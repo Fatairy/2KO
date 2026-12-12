@@ -142,24 +142,27 @@ button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var
 .nb.quiet span{display:none}
 #needs[hidden],#legend[hidden],#foot[hidden]{display:none}
 /* pump page v12: runway */
-.pp{padding:18px 22px 26px;max-width:1100px}
+.pumpw{margin:14px 18px 0}
+.pp{border:1px solid var(--rule);border-radius:12px;background:var(--panel);padding:14px 18px 12px;max-width:820px}
+.pp .ptop{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.pp .psw{margin:0} .pp .phead{margin:0}
 .psw{display:inline-flex;border:1px solid var(--rule2);border-radius:8px;overflow:hidden;margin-bottom:16px}
 .psw button{border:0;background:none;padding:6px 14px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
 .psw button.on{background:var(--ink);color:#fff}
 .phead{display:flex;align-items:baseline;gap:10px;margin-bottom:22px}
-.phead .big{font:650 34px var(--mono);color:var(--ink)} .phead .of{color:var(--ink2);font-size:14px}
+.phead .big{font:650 24px var(--mono);color:var(--ink)} .phead .of{color:var(--ink2);font-size:14px}
 .itip{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid var(--rule2);border-radius:50%;font-size:10.5px;color:var(--ink3);cursor:help;font-style:italic}
 .rw-wrap{position:relative;padding-left:34px}
 .feeds{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .fd{fill:none;stroke:#C3C8CE;stroke-width:1.2} .fd.hot{stroke:#C98A1B;stroke-width:2}
 .stopl{stroke:#C98A1B;stroke-width:1.5;stroke-dasharray:4 3}
-.rwr{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:center;gap:14px}
-.rwr.pump{margin-bottom:26px} .rwr.feed{margin-bottom:12px}
+.rwr{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px}
+.rwr.pump{margin-bottom:16px} .rwr.feed{margin-bottom:7px}
 .rl{display:flex;align-items:center;gap:6px;font-size:13px;cursor:default;white-space:nowrap}
 .rwr.pump .rl{font-size:15px}
 .rl .qm{position:static;margin:0 0 0 2px;flex:none}
 .rt{display:grid;grid-template-columns:repeat(8,1fr);height:16px}
-.rwr.pump .rt{height:28px}
+.rwr.pump .rt{height:22px} .rt{height:12px!important} .rwr.pump .rt{height:22px!important} .rwr.axis .rt{height:auto!important}
 .rb{border-radius:4px;margin:0 1px}
 .rb.ok{background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok-bd)}
 .rb.gr{background:#E3E6EA}
@@ -167,7 +170,7 @@ button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var
 .rb.amb{background:repeating-linear-gradient(135deg,#F6D58E 0 5px,#FFF4DC 5px 10px);box-shadow:inset 0 0 0 1px #E0A93A}
 .rb.red{background:var(--ds)}
 .rwr.more .rl{font-size:12px}
-.rwr.axis{margin-top:10px} .rwr.axis .rt{height:auto}
+.rwr.axis{margin-top:6px} .rwr.axis .rt{height:auto}
 .rwr.axis span{text-align:center;font:500 11px var(--mono);color:var(--ink3)} .rwr.axis span.stop{color:#B07612;font-weight:700}
 
 header .demo{display:flex;align-items:center;gap:12px;padding:4px 10px;border:1px dashed var(--rule2);border-radius:8px;margin-left:6px}
@@ -368,7 +371,7 @@ table.row th.hit{color:#9A6700}
 </header>
 <div class="needs" id="needs" hidden></div>
 <div class="legend" id="legend" hidden></div>
-<main id="main"><div class="gantt" id="gantt"></div><div class="foot" id="foot" hidden></div></main>
+<main id="main"><div class="pumpw" id="pumpw"></div><div class="gantt" id="gantt"></div><div class="foot" id="foot" hidden></div></main>
 <aside class="drawer" id="drawer"><button class="x" onclick="closeDrawer()" title="Close (Esc)">×</button><div class="dp" id="drawer-body"></div></aside>
 <div class="toast" id="toast"></div>
 <div class="pop" id="pop" onmouseenter="clearTimeout(showPop._t)" onmouseleave="hidePop()"></div>
@@ -1543,8 +1546,8 @@ function renderPumps(){
     const dl=PD.deliveries.filter(d=>d.m===x.m).map(d=>`${d.id.replace('SHP-2026-','SHP-')} +${fmt(d.q)} ${d.sure?'':'(unconfirmed) '}${SLOTS[slotOf(d.dock)]?.l||d.dock}`);
     return [`${pt.name} ${x.m.replace('CMP-ECP-','')} · ×${pt.use[p]} per pump`, `${fmt(pt.usable)} usable${pt.usable!==pt.book?` (SAP ${fmt(pt.book)})`:''} · ${x.dos.toFixed(1)} days on stock`,
       others.length?`Shared with ${others.map(q=>PSHORT[q]).join(', ')}`:'', dl.length?`Deliveries: ${dl.join(', ')}`:'', ECN[x.m]||'', pt.note||''].filter(Boolean).join('\n'); };
-  let h=`<div class="pp"><div class="psw">${PUMPS.map(q=>`<button class="${q===p?'on':''}" onclick="S.pump='${q}';render()">${PSHORT[q]}</button>`).join('')}</div>
-    <div class="phead"><span class="big">${fmt(sure)}</span><span class="of">of ${fmt(plan)} for sure</span>${iTip(pumpTip)}</div>
+  let h=`<div class="pp"><div class="ptop"><div class="psw">${PUMPS.map(q=>`<button class="${q===p?'on':''}" onclick="S.pump='${q}';render()">${PSHORT[q]}</button>`).join('')}</div>
+    <div class="phead"><span class="big">${fmt(sure)}</span><span class="of">of ${fmt(plan)} for sure</span>${iTip(pumpTip)}</div></div>
     <div class="rw-wrap" id="rwrap"><svg class="feeds" id="feeds"></svg>
       <div class="rwr pump" id="rw-pump"><div class="rl"><b>${PSHORT[p]}</b></div><div class="rt">${barHTML(st,true)}</div></div>`;
   shown.forEach(x=>{ const its=(PITEMS[x.m]||[]).filter(id=>id!=='alloc-005'||PUMPS.some(q=>q!==p&&PD.parts[x.m].use[q]>0));
@@ -1552,7 +1555,7 @@ function renderPumps(){
       <div class="rt">${x.end<SLOTS.length?barHTML(x.st,true):`<div class="rb gr past" style="grid-column:1 / -1"></div>`}</div></div>`; });
   if(rest.length) h+=`<div class="rwr feed more"><div class="rl faint" title="${esc(rest.map(x=>`${PLBL[x.m]} ${x.m.replace('CMP-ECP-','')} · ${x.dos.toFixed(1)} days`).join('\n'))}">+${rest.length} parts, all past ${SLOTS[SLOTS.length-1].l}</div><div class="rt"></div></div>`;
   h+=`<div class="rwr axis"><div class="rl"></div><div class="rt">${SLOTS.map((s,i)=>`<span class="${i===stop?'stop':''}">${s.l.replace(/^(\w\w)\w/,'$1')}</span>`).join('')}</div></div></div></div>`;
-  $('#gantt').innerHTML=h; $('#deps')&&($('#deps').innerHTML='');
+  $('#pumpw').innerHTML=h;
   requestAnimationFrame(()=>drawFeeds(stop));
 }
 function drawFeeds(stop){
@@ -1568,7 +1571,12 @@ function drawFeeds(stop){
     g+=`<line x1="${x}" x2="${x}" y1="${pump.top-W.top-4}" y2="${yb+4}" class="stopl"/>`; }
   svg.innerHTML=g;
 }
-addEventListener('resize',()=>{ if(S.view==='pumps') renderPumps(); });
+addEventListener('resize',()=>renderPumps());
+/* v13: the pump runway is a widget on top of the parts timeline, not a page */
+S.view='parts';
+renderTop=function(){ _renderTop2(); const sc=$('#scen'); sc.innerHTML=''; sc.style.display='none'; };
+function render(){ renderTop(); renderPumps(); renderGantt(); if($('#drawer').classList.contains('on')) renderDecision(); }
+openItem=function(id){ _openItem(id); renderPumps(); renderGantt(); };
 
 render();
 </script>
