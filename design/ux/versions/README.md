@@ -14,6 +14,7 @@ Every change to [`../index.html`](../index.html) first saves the current page he
 | [v8](v8-slim-panel.html) | **Agreed UX design (12 Dec).** v7 with a slim decision panel: who and by when, one headline, the sources, one effect line, the action; the rest under Details | `b64a6a9` |
 | [v9](v9-no-now-line.html) | v8 without the red "now" line; today is marked only by the red date in the header | `4b83a04` |
 | [v10](v10-pumps.html) | v9 plus a **Pumps** view: pump cards, throughput per pump (the minimum across its parts) and a per-pump screen | `beceb33` |
-| current | v10 slimmed: no "Needs a decision" strip, no legend, no footnotes; the clock, snapshot and person switch are boxed as "demo only" | — |
+| [v11](v11-slim.html) | v10 slimmed: no "Needs a decision" strip, no legend, no footnotes; the clock, snapshot and person switch are boxed as "demo only" | `7ab027f` |
+| current | One pump per page as a runway: one number (pumps for sure), parts feed up into the pump bar, which ends where its shortest part ends | — |
 
 Open them through the local server: `http://127.0.0.1:8771/ux/versions/v3-question-marks.html`.

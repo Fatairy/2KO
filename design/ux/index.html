@@ -141,6 +141,35 @@ button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var
 #deps path{transition:opacity .12s}
 .nb.quiet span{display:none}
 #needs[hidden],#legend[hidden],#foot[hidden]{display:none}
+/* pump page v12: runway */
+.pp{padding:18px 22px 26px;max-width:1100px}
+.psw{display:inline-flex;border:1px solid var(--rule2);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.psw button{border:0;background:none;padding:6px 14px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+.psw button.on{background:var(--ink);color:#fff}
+.phead{display:flex;align-items:baseline;gap:10px;margin-bottom:22px}
+.phead .big{font:650 34px var(--mono);color:var(--ink)} .phead .of{color:var(--ink2);font-size:14px}
+.itip{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid var(--rule2);border-radius:50%;font-size:10.5px;color:var(--ink3);cursor:help;font-style:italic}
+.rw-wrap{position:relative;padding-left:34px}
+.feeds{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.fd{fill:none;stroke:#C3C8CE;stroke-width:1.2} .fd.hot{stroke:#C98A1B;stroke-width:2}
+.stopl{stroke:#C98A1B;stroke-width:1.5;stroke-dasharray:4 3}
+.rwr{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:center;gap:14px}
+.rwr.pump{margin-bottom:26px} .rwr.feed{margin-bottom:12px}
+.rl{display:flex;align-items:center;gap:6px;font-size:13px;cursor:default;white-space:nowrap}
+.rwr.pump .rl{font-size:15px}
+.rl .qm{position:static;margin:0 0 0 2px;flex:none}
+.rt{display:grid;grid-template-columns:repeat(8,1fr);height:16px}
+.rwr.pump .rt{height:28px}
+.rb{border-radius:4px;margin:0 1px}
+.rb.ok{background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok-bd)}
+.rb.gr{background:#E3E6EA}
+.rb.past{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.rb.amb{background:repeating-linear-gradient(135deg,#F6D58E 0 5px,#FFF4DC 5px 10px);box-shadow:inset 0 0 0 1px #E0A93A}
+.rb.red{background:var(--ds)}
+.rwr.more .rl{font-size:12px}
+.rwr.axis{margin-top:10px} .rwr.axis .rt{height:auto}
+.rwr.axis span{text-align:center;font:500 11px var(--mono);color:var(--ink3)} .rwr.axis span.stop{color:#B07612;font-weight:700}
+
 header .demo{display:flex;align-items:center;gap:12px;padding:4px 10px;border:1px dashed var(--rule2);border-radius:8px;margin-left:6px}
 .dtag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);white-space:nowrap}
 /* pumps view */
@@ -1488,6 +1517,58 @@ function render(){
   if($('#drawer').classList.contains('on')) renderDecision();
 }
 openItem = function(id){ _openItem(id); if(S.view==='pumps') renderPumps(); else renderGantt(); };
+
+/* =====================================================================================
+   PUMP PAGE v12: one pump per page, runway. Each part is a bar that lasts until it stops
+   being certain for this pump; parts feed up into the pump bar, which can only be as
+   long as its shortest feeder. Text lives in hovers.
+   ===================================================================================== */
+S.pump = S.pump || 'FG-ECP-12';
+function partRun(p,m){ const st=SLOTS.map((s,i)=>partStatusFor(p,m,i)); const e=st.findIndex(x=>x!=='ok'); return {st, end:e<0?SLOTS.length:e}; }
+function runs(st){ const r=[]; st.forEach((s,i)=>{ if(r.length&&r[r.length-1].s===s) r[r.length-1].n++; else r.push({s,i,n:1}); }); return r; }
+function barHTML(st, color){
+  return runs(st).map(r=>`<div class="rb ${r.s==='ok'?(color?'ok':'gr'):r.s}" style="grid-column:${r.i+1} / span ${r.n}"></div>`).join('');
+}
+const PLBL={'CMP-ECP-001':'Board MCB-48','CMP-ECP-002':'Board MCB-12','CMP-ECP-003':'Impeller','CMP-ECP-004':'Rotor','CMP-ECP-005':'Pump housing','CMP-ECP-006':'Bracket','CMP-ECP-007':'HV housing','CMP-ECP-008':'Type label','CMP-ECP-009':'Carton','CMP-ECP-010':'Leaflet','CMP-ECP-011':'HV warning label'};
+function iTip(t){ return `<span class="itip" title="${esc(t)}">i</span>`; }
+function renderPumps(){
+  const p=S.pump, P_=PD.pumps[p], pd=pumpDays(p), st=pd.map(d=>d.st);
+  const sure=st.filter(s=>s==='ok').length*P_.perday, plan=SLOTS.length*P_.perday;
+  const stop=st.findIndex(s=>s!=='ok');
+  const parts=Object.keys(P_.bom).map(m=>({m,...partRun(p,m),dos:daysOnStock(m)})).sort((a,b)=>a.end-b.end||a.dos-b.dos);
+  const hot=parts.filter(x=>x.end<SLOTS.length), cool=parts.filter(x=>x.end>=SLOTS.length);
+  const shown=[...hot, ...cool.slice(0, Math.max(0, 3-hot.length))], rest=cool.slice(Math.max(0, 3-hot.length));
+  const pumpTip=`Plan ${fmt(P_.perday)} a day, ${SLOTS[0].l} to ${SLOTS[SLOTS.length-1].l}. ${fmt(P_.fg)} finished in stock. ${fmt(P_.canbuild)} can be built from stock alone (limit: ${shortName(P_.limit)}).`;
+  const partTip=x=>{ const pt=PD.parts[x.m], others=PUMPS.filter(q=>q!==p&&pt.use[q]>0);
+    const dl=PD.deliveries.filter(d=>d.m===x.m).map(d=>`${d.id.replace('SHP-2026-','SHP-')} +${fmt(d.q)} ${d.sure?'':'(unconfirmed) '}${SLOTS[slotOf(d.dock)]?.l||d.dock}`);
+    return [`${pt.name} ${x.m.replace('CMP-ECP-','')} · ×${pt.use[p]} per pump`, `${fmt(pt.usable)} usable${pt.usable!==pt.book?` (SAP ${fmt(pt.book)})`:''} · ${x.dos.toFixed(1)} days on stock`,
+      others.length?`Shared with ${others.map(q=>PSHORT[q]).join(', ')}`:'', dl.length?`Deliveries: ${dl.join(', ')}`:'', ECN[x.m]||'', pt.note||''].filter(Boolean).join('\n'); };
+  let h=`<div class="pp"><div class="psw">${PUMPS.map(q=>`<button class="${q===p?'on':''}" onclick="S.pump='${q}';render()">${PSHORT[q]}</button>`).join('')}</div>
+    <div class="phead"><span class="big">${fmt(sure)}</span><span class="of">of ${fmt(plan)} for sure</span>${iTip(pumpTip)}</div>
+    <div class="rw-wrap" id="rwrap"><svg class="feeds" id="feeds"></svg>
+      <div class="rwr pump" id="rw-pump"><div class="rl"><b>${PSHORT[p]}</b></div><div class="rt">${barHTML(st,true)}</div></div>`;
+  shown.forEach(x=>{ const its=(PITEMS[x.m]||[]).filter(id=>id!=='alloc-005'||PUMPS.some(q=>q!==p&&PD.parts[x.m].use[q]>0));
+    h+=`<div class="rwr feed ${x.end===stop?'lim':''}" data-lim="${x.end===stop?1:0}"><div class="rl" title="${esc(partTip(x))}">${esc(PLBL[x.m])} <span class="mono faint">${x.m.replace('CMP-ECP-','')}</span>${x.end<SLOTS.length?its.map(actBadge).join(''):''}</div>
+      <div class="rt">${x.end<SLOTS.length?barHTML(x.st,true):`<div class="rb gr past" style="grid-column:1 / -1"></div>`}</div></div>`; });
+  if(rest.length) h+=`<div class="rwr feed more"><div class="rl faint" title="${esc(rest.map(x=>`${PLBL[x.m]} ${x.m.replace('CMP-ECP-','')} · ${x.dos.toFixed(1)} days`).join('\n'))}">+${rest.length} parts, all past ${SLOTS[SLOTS.length-1].l}</div><div class="rt"></div></div>`;
+  h+=`<div class="rwr axis"><div class="rl"></div><div class="rt">${SLOTS.map((s,i)=>`<span class="${i===stop?'stop':''}">${s.l.replace(/^(\w\w)\w/,'$1')}</span>`).join('')}</div></div></div></div>`;
+  $('#gantt').innerHTML=h; $('#deps')&&($('#deps').innerHTML='');
+  requestAnimationFrame(()=>drawFeeds(stop));
+}
+function drawFeeds(stop){
+  const w=$('#rwrap'), svg=$('#feeds'); if(!w||!svg) return;
+  const W=w.getBoundingClientRect(), pump=$('#rw-pump').getBoundingClientRect(), rows=[...w.querySelectorAll('.rwr.feed')];
+  svg.setAttribute('width',W.width); svg.setAttribute('height',W.height);
+  const yP=pump.bottom-W.top+2, mid=r=>{ const b=r.getBoundingClientRect(); return (b.top+b.bottom)/2-W.top; };
+  const X1=18, X2=9, L=26; let g=`<defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>`;
+  const cool=rows.filter(r=>r.dataset.lim!=='1'), lim=rows.filter(r=>r.dataset.lim==='1');
+  if(cool.length){ const yb=Math.max(...cool.map(mid)); g+=`<path d="M${X1} ${yb} V${yP+4}" class="fd" marker-end="url(#fa)"/>`; cool.forEach(r=>g+=`<path d="M${L} ${mid(r)} H${X1}" class="fd"/>`); }
+  lim.forEach(r=>g+=`<path d="M${L} ${mid(r)} H${X2} V${yP+4}" class="fd hot" marker-end="url(#fa)"/>`);
+  if(stop>=0 && lim.length){ const tr=$('#rw-pump .rt').getBoundingClientRect(), x=tr.left-W.left+tr.width*stop/SLOTS.length-1, yb=Math.max(...lim.map(r=>r.getBoundingClientRect().bottom-W.top));
+    g+=`<line x1="${x}" x2="${x}" y1="${pump.top-W.top-4}" y2="${yb+4}" class="stopl"/>`; }
+  svg.innerHTML=g;
+}
+addEventListener('resize',()=>{ if(S.view==='pumps') renderPumps(); });
 
 render();
 </script>
