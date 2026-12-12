@@ -683,6 +683,7 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
   const [ribbons, setRibbons] = useState<ReactNode>(null);
   const [hi, setHi] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
+  const [laterOpen, setLaterOpen] = useState(false);
   const left = (i: number) => `calc(${(i / nd) * 100}% + 1px)`;
   const width = `calc(${100 / nd}% - 2px)`;
   const hold = s.notes.find((n) => n.kind === 'failed_lot');
@@ -864,7 +865,23 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
               })}
             </div>
             <div className="tlm-later tlm-laterlist">
-              {later.slice(0, 4).map((x) => {
+              {(() => {
+                const pins = [
+                  ...later.map((x) => srcIssue(x)).filter((x): x is NonNullable<typeof x> => !!x),
+                  ...laterIssues.filter((x) => !later.some((l) => l.id === x.shipmentId)),
+                ];
+                const n = later.length + laterIssues.filter((x) => !later.some((l) => l.id === x.shipmentId)).length;
+                if (!n) return null;
+                return (
+                  <div className="tlm-latersum">
+                    <button type="button" className="tlm-link" aria-expanded={laterOpen} onClick={() => setLaterOpen((v) => !v)}
+                      title={later.map((x) => `${x.label} · ${k(x.qty)}${x.delivery ? ' · ' + dateLabel(x.delivery.arrives) : ''}`).join('\n')}>
+                      <G n={laterOpen ? 'down' : 'right'} size={11} /> {n} later
+                    </button>
+                    {pins.map((iss) => <Pin key={iss.id} issue={iss} board={board} onOpen={onIssue} inline />)}
+                    {laterOpen && (
+                      <div className="tlm-laterpop" role="dialog" aria-label="Later deliveries">
+              {later.map((x) => {
                 const iss = srcIssue(x);
                 return (
                   <div key={x.id} className="tlm-laterchip">
@@ -875,13 +892,17 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
                   </div>
                 );
               })}
-              {later.length > 4 && <span className="tlm-faint tlm-small">+{later.length - 4} later</span>}
               {laterIssues.filter((x) => !later.some((l) => l.id === x.shipmentId)).map((x) => (
                 <div key={x.id} className="tlm-laterchip">
                   <span className="tlm-small">{x.label}</span>
                   <Pin issue={x} board={board} onOpen={onIssue} inline />
                 </div>
               ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
           <div className="tlm-row tlm-detbtn">
