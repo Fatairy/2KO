@@ -140,6 +140,9 @@ svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-
 button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:4px} button.link:hover{color:var(--ink)}
 #deps path{transition:opacity .12s}
 .nb.quiet span{display:none}
+#needs[hidden],#legend[hidden],#foot[hidden]{display:none}
+header .demo{display:flex;align-items:center;gap:12px;padding:4px 10px;border:1px dashed var(--rule2);border-radius:8px;margin-left:6px}
+.dtag{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);white-space:nowrap}
 /* pumps view */
 .pcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px}
 .pcard{border:1px solid var(--rule2);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--panel)}
@@ -325,15 +328,18 @@ table.row th.hit{color:#9A6700}
 <body>
 <header>
   <div class="brand">2KO<span>Shortage timeline · PLT-HAM</span></div>
-  <div class="snap">Now <span class="mono">Sat 12 Dec 08:55</span> · snapshot W51 <span class="mono">11 Dec 19:00</span></div>
+  <div class="demo" title="Prototype controls: the clock, the snapshot and the person switch are for the demo, not part of the product">
+    <span class="dtag">demo only</span>
+    <div class="snap">Now <span class="mono">Sat 12 Dec 08:55</span> · snapshot W51 <span class="mono">11 Dec 19:00</span></div>
+    <div class="seg" id="who"></div>
+  </div>
   <div class="spacer"></div>
-  <div class="seg" id="who"></div>
   <div class="seg" id="scen"></div>
   <div class="nosend" id="nosend"></div>
 </header>
-<div class="needs" id="needs"></div>
-<div class="legend" id="legend"></div>
-<main id="main"><div class="gantt" id="gantt"></div><div class="foot" id="foot"></div></main>
+<div class="needs" id="needs" hidden></div>
+<div class="legend" id="legend" hidden></div>
+<main id="main"><div class="gantt" id="gantt"></div><div class="foot" id="foot" hidden></div></main>
 <aside class="drawer" id="drawer"><button class="x" onclick="closeDrawer()" title="Close (Esc)">×</button><div class="dp" id="drawer-body"></div></aside>
 <div class="toast" id="toast"></div>
 <div class="pop" id="pop" onmouseenter="clearTimeout(showPop._t)" onmouseleave="hidePop()"></div>
@@ -1457,7 +1463,6 @@ function renderPumps(){
   if(!S.pump){
     h+=`<div class="gin">`+axisRow('Pump throughput','')+PUMPS.map(p=>{ const v=pumpVerdict(p);
       return `<div class="row part" style="cursor:pointer" onclick="S.pump='${p}';render()"><div class="lab"><span class="pico">${ic('fan')}</span><span class="nm">${PSHORT[p]}</span><div class="meta">${fmt(PD.rate[p])}/day · plan W51</div></div><div class="track" style="height:52px">${axisBg()}${pumpBar(p)}</div><div class="later small" style="color:var(${v.st==='ok'?'--ok':'--st'})">${v.st==='ok'?'runs to Wed 23':'from '+SLOTS[v.i].l+': ?'}</div></div>`; }).join('')+`</div>`;
-    h+=`<div class="foot" style="margin:10px 0 0">Each block is one production day; the number is how many pumps the plan builds that day. Green: every part is there for certain. Amber: it depends on a delivery nobody has confirmed. Red: a part is short. Click a pump for its parts.</div>`;
   } else {
     const p=S.pump, P_=PD.pumps[p], v=pumpVerdict(p), parts=Object.keys(P_.bom).sort((a,b)=>{ const sa=pumpDays(p).findIndex((d,i)=>partStatusFor(p,a,i)!=='ok'), sb=pumpDays(p).findIndex((d,i)=>partStatusFor(p,b,i)!=='ok'); return (sa<0?99:sa)-(sb<0?99:sb) || daysOnStock(a)-daysOnStock(b); });
     h+=`<div class="gin">`+axisRow(`<button class="link" onclick="S.pump=null;render()">← All pumps</button>`,'Runs on stock')+
@@ -1472,7 +1477,6 @@ function renderPumps(){
         <div class="track" style="height:${pt.note||ECN[m]?64:46}px">${axisBg()}${partRowBar(m)}</div>
         <div class="later small"><b class="mono">${dos.toFixed(1)}</b> days on stock${low?`<div style="color:var(--st)">below safety (${k(pt.safety)})</div>`:''}</div></div>`; });
     h+=`<div class="row"><div class="lab small faint" style="grid-column:1 / span 3;padding:8px 12px">Not shown: CMP-MAG-005 magnet segments. They are fitted inside the rotor (004) by the supplier and never stocked, so the plan's CHECK on them is a false alarm.</div></div></div>`;
-    h+=`<div class="foot" style="margin:10px 0 0">A part's bar is shared demand: what all pumps that use it need that day. Truck/ship marks show a delivery on the day it can be used; "?" = no dock date, assumed port ETA + 2 days. ${fmt(P_.fg)} finished ${PSHORT[p]} are in stock on top of this.</div>`;
   }
   $('#gantt').innerHTML=h; $('#deps')&&($('#deps').innerHTML='');
 }

@@ -9,6 +9,8 @@ python3 -m http.server 8771 --bind 127.0.0.1 --directory design   # from the rep
 
 ## How it works
 
+- **Slim screen:** no legend, no "Needs a decision" strip, no footnotes. Decisions are reached from the `?` and the bell on each part. The dashed **demo only** box in the top bar (clock, snapshot, person switch) is for the prototype, not the product; Parts / Pumps is part of the product.
+
 - **Required bar per part** (always visible): one block per production day; the colour is the verdict. Grey done, green covered by something certain, amber hatched covered only if an unconfirmed delivery comes, red short.
 - **Supply bar** (▸ on a part): stock and each delivery on the day it arrives. Left icon = what it is (stock, truck, ship, plane, failed lot); right icon = the action (`?` open question, envelope waiting for a reply, ✓ decided). Ribbons pour each into the days it fills; certain supply fills first.
 - **What to look at** (right column): a bell when the part has a problem; hover names the first problem and lists the decisions by decide-by.
@@ -25,7 +27,7 @@ python3 -m http.server 8771 --bind 127.0.0.1 --directory design   # from the rep
 | [`index.html`](index.html) | The current design (self-contained, real W51 data) |
 | [`OPTIONS.md`](OPTIONS.md) | The design in detail, and the four earlier directions compared |
 | [`RESEARCH.md`](RESEARCH.md) | What real tools do and what goes wrong; sources |
-| [`versions/`](versions/README.md) | Every earlier page (v1–v9); a copy goes there before each change |
+| [`versions/`](versions/README.md) | Every earlier page (v1–v10); a copy goes there before each change |
 | [`directions.html`](directions.html) | The four first directions A–D |
 
 Page images come from `design/prototype/local-pages/` (git-ignored; render them with `design/prototype/render_pages.py`).
