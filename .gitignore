@@ -1,0 +1,14 @@
+# Local secrets (matches .env at any depth, e.g. Karim/.env)
+.env
+
+# Local Acme snapshot and app runtime state
+/acme-data/
+/.local/
+
+# macOS and tooling
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+frontend/dist/
