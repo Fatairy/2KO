@@ -517,9 +517,10 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
 /* ---------------------------------------------------------------- Sources */
 
 /** The evidence id in a link such as #/sources?evidence=<id>, which opens that source on arrival. */
-function linkedEvidence(): string | null {
-  const q = window.location.hash.split('?')[1];
-  return q ? new URLSearchParams(q).get('evidence') : null;
+function linkedEvidence(): { id: string; claimId?: string } | null {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const id = q.get('evidence');
+  return id ? { id, claimId: q.get('claim') ?? undefined } : null;
 }
 
 export function SourcesPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
@@ -540,7 +541,7 @@ export function SourcesPage({ list, details }: { list: CaseList | null; details:
   const shown = q ? rows.filter(({ d, e }) => `${e.locator} ${e.excerpt} ${partName(d)} ${describeLocator(e).how}`.toLowerCase().includes(q)) : rows;
   const byId = new Map(rows.map(({ e }) => [e.id, e]));
   return (
-    <SourcesProvider evidence={byId} initialOpen={linked ? { ids: [linked], title: 'Source' } : null} key={linked ?? ''}>
+    <SourcesProvider evidence={byId} initialOpen={linked ? { ids: [linked.id], title: 'Source', claimId: linked.claimId } : null} key={linked ? `${linked.id}|${linked.claimId ?? ''}` : ''}>
       <PageHead title="Sources" lead="Every source behind the numbers, with the cited text marked: SAP rows, the weekly plan, the tracker and supplier emails." />
       <div className="field-block source-search">
         <label htmlFor="source-q">Search sources</label>

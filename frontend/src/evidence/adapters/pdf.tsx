@@ -36,6 +36,7 @@ export function PdfView({ record }: AdapterProps) {
   const [page, setPage] = useState(loc?.page ?? 1);
   const [zoomSet, setZoom] = useState<number | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [drawn, setDrawn] = useState(false);
   const [scrollerRef, width] = useWidth<HTMLDivElement>();
   // Opens zoomed in until the boxed value is about 60 px wide, so it is readable in the narrow panel; the page is centred on it.
   const zoom = zoomSet ?? (loc && !missing && width ? Math.min(3, Math.max(1, +(60 / (Math.max(0.02, loc.bbox[2] - loc.bbox[0]) * width)).toFixed(2))) : 1);
@@ -77,6 +78,7 @@ export function PdfView({ record }: AdapterProps) {
       canvas.width = Math.floor(viewport.width * dpr);
       canvas.height = Math.floor(viewport.height * dpr);
       setSize({ w: viewport.width, h: viewport.height });
+      setDrawn(false);
       task = p.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
       layer.replaceChildren();
       layer.style.setProperty('--scale-factor', String(scale));
@@ -84,6 +86,7 @@ export function PdfView({ record }: AdapterProps) {
       const tl = new lib.TextLayer({ textContentSource: p.streamTextContent(), container: layer, viewport });
       text = tl;
       await Promise.all([task.promise, tl.render()]);
+      if (live) setDrawn(true);
       if (live && !centred.current && boxRef.current) {
         centred.current = true;
         centreIn(scrollerRef.current, boxRef.current);
@@ -138,7 +141,7 @@ export function PdfView({ record }: AdapterProps) {
           <Boxes record={record} page={page} mainRef={boxRef} />
           <div ref={textRef} className="textLayer" />
         </div>
-        {!size && <Loading label="Drawing the page…" />}
+        {!drawn && <Loading label="Drawing the page…" />}
       </div>
     </div>
   );

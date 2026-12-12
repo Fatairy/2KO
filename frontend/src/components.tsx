@@ -85,7 +85,8 @@ export function Disclosure({ title, hint, children, id }: { title: string; hint?
 // Sources: any number with evidence behind it can open this small panel without leaving the page.
 
 interface SourcesApi {
-  show: (ids: string[], title: string) => void;
+  /** claimId names the claim the person asked about, so the viewer lights its value in a row that backs several. */
+  show: (ids: string[], title: string, claimId?: string) => void;
 }
 
 const SourcesContext = createContext<SourcesApi | null>(null);
@@ -160,17 +161,17 @@ interface SourcesProviderProps {
   /** Shown in the docked panel until the person opens another source. */
   defaultSource?: { ids: string[]; title: string } | null;
   /** Opened on arrival, for example from a link to one source. */
-  initialOpen?: { ids: string[]; title: string } | null;
+  initialOpen?: { ids: string[]; title: string; claimId?: string } | null;
 }
 
 export function SourcesProvider({ evidence, children, defaultSource = null, initialOpen = null }: SourcesProviderProps) {
-  const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(initialOpen);
+  const [open, setOpen] = useState<{ ids: string[]; title: string; claimId?: string } | null>(initialOpen);
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const show = useCallback((ids: string[], title: string) => {
+  const show = useCallback((ids: string[], title: string, claimId?: string) => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setOpen({ ids, title });
+    setOpen({ ids, title, claimId });
   }, []);
 
   const close = useCallback(() => {
@@ -191,7 +192,7 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  const shown = open ?? defaultSource;
+  const shown: { ids: string[]; title: string; claimId?: string } | null = open ?? defaultSource;
   return (
     <SourcesContext.Provider value={{ show }}>
       <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
@@ -214,7 +215,7 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
                 // The viewer shows the file itself; evidence the backend cannot open falls back to the excerpt card.
                 return (
                   <li key={id}>
-                    <EvidenceViewer id={id} fallback={item ? <EvidencePage item={item} /> : undefined} />
+                    <EvidenceViewer id={id} claimId={shown.claimId} fallback={item ? <EvidencePage item={item} /> : undefined} />
                   </li>
                 );
               })}
@@ -227,11 +228,11 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
 }
 
 /** A small text button that opens the source panel for the given evidence ids. Renders nothing when there are none. */
-export function SourceLink({ ids, title, label = 'Source' }: { ids: string[] | undefined; title: string; label?: string }) {
+export function SourceLink({ ids, title, label = 'Source', claimId }: { ids: string[] | undefined; title: string; label?: string; claimId?: string }) {
   const api = useContext(SourcesContext);
   if (!api || !ids || ids.length === 0) return null;
   return (
-    <button type="button" className="link-btn" onClick={() => api.show(ids, title)} aria-label={label === 'Source' ? `Source: ${title}` : label}>
+    <button type="button" className="link-btn" onClick={() => api.show(ids, title, claimId)} aria-label={label === 'Source' ? `Source: ${title}` : label}>
       {label}
     </button>
   );

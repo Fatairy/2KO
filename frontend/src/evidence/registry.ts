@@ -3,10 +3,12 @@ import { ImageView } from './adapters/image';
 import { MessageView } from './adapters/message';
 import { PdfView } from './adapters/pdf';
 import { SheetView } from './adapters/sheet';
-import type { EvidenceRecord, Locator, SourceEvidence } from './types';
+import type { EvidenceRecord, Locator, SourceClaim, SourceEvidence } from './types';
 
 export interface AdapterProps {
   record: EvidenceRecord;
+  /** The claim the person opened the source for, when known (a row can hold many claims). */
+  focus: SourceClaim | null;
 }
 
 export type HowIcon = 'text' | 'ocr' | 'row' | 'mail';

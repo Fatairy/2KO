@@ -26,7 +26,21 @@ function columnIndex(header: string[], column: string | null | undefined): numbe
  * A CSV or XLSX source drawn like Excel: column letters, row numbers as Excel shows them
  * (the header is row 1), about seven rows around the cited one, and the sheet tab underneath.
  */
-export function SheetView({ record }: AdapterProps) {
+/** The column a claim was read from: the claim's own column, else a header that names its field or meaning. */
+function claimColumn(header: string[], focus: AdapterProps['focus']): number {
+  if (!focus) return -1;
+  const own = (focus as { column?: string | null }).column;
+  if (own) return columnIndex(header, own);
+  const byField = columnIndex(header, focus.field);
+  if (byField >= 0) return byField;
+  const meaning = (focus.meaning ?? '').toLowerCase();
+  if (!meaning) return -1;
+  const hits = header.map((h, i) => [h.toLowerCase().replace(/_/g, ' ').trim(), i] as const).filter(([h]) => h.length > 2 && meaning.includes(h));
+  hits.sort((a, b) => b[0].length - a[0].length);
+  return hits.length ? hits[0][1] : -1;
+}
+
+export function SheetView({ record, focus }: AdapterProps) {
   const e = record.evidence;
   const loc = e.locator?.kind === 'table_row' ? e.locator : null;
   const missing = quoteMissing(e);
@@ -50,7 +64,7 @@ export function SheetView({ record }: AdapterProps) {
   if (data.state === 'loading') return <Loading />;
   const { header, rows } = data.value;
   const total = data.value.total;
-  const col = missing ? -1 : columnIndex(header, loc?.column);
+  const col = missing ? -1 : loc?.column ? columnIndex(header, loc.column) : claimColumn(header, focus);
   const width = Math.max(header.length, ...rows.map((r) => r.cells.length));
   const letters = Array.from({ length: width }, (_, i) => columnLetter(i));
   const shownTarget = rows.some((r) => r.row === target);

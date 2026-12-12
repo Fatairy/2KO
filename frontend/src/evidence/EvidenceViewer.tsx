@@ -30,8 +30,18 @@ function subjectLabel(c: SourceClaim): string {
 const STATE_TONE: Record<string, string> = { superseded: 'badge-warn', disputed: 'badge-warn', unverified: 'badge-replay' };
 
 /** What the claim says, in one line. With no claim attached, the quote stands in for it. */
-function ClaimLine({ record }: { record: EvidenceRecord }) {
-  const c = record.claims?.[0];
+function ClaimLine({ record, focus }: { record: EvidenceRecord; focus: SourceClaim | null }) {
+  const c = focus;
+  const all = record.claims ?? [];
+  if (!c && all.length > 1) {
+    // A whole row (or page) backs several claims and none was named: say whose they are, not one of them.
+    return (
+      <p className="ev-claim">
+        {subjectLabel(all[0]) && <span className="ev-claim-subject">{subjectLabel(all[0])}</span>}
+        <span className="muted">{all.length} values from this source</span>
+      </p>
+    );
+  }
   if (!c) {
     return (
       <p className="ev-claim">
@@ -62,21 +72,30 @@ function PersonNote({ record }: { record: EvidenceRecord }) {
   );
 }
 
-function Frame({ record, large, setLarge }: { record: EvidenceRecord; large: boolean; setLarge: (v: boolean) => void }) {
+const bareHash = (h: string | null | undefined) => (h ?? '').replace(/^sha256:/, '');
+
+/** The claim to show: the one asked for, else the only one. */
+function focusClaim(record: EvidenceRecord, claimId: string | undefined): SourceClaim | null {
+  const all = record.claims ?? [];
+  return (claimId ? all.find((c) => c.id === claimId) : undefined) ?? (all.length === 1 ? all[0] : null);
+}
+
+function Frame({ record, claimId, large, setLarge }: { record: EvidenceRecord; claimId?: string; large: boolean; setLarge: (v: boolean) => void }) {
+  const focus = focusClaim(record, claimId);
   const e = record.evidence;
   const adapter = adapterFor(e);
   const how = adapter?.how(e);
   const where = adapter?.where(e) ?? '';
   const path = record.document?.path ?? e.file;
   // The evidence keeps the hash of the file it was read from; a different hash on the document means a sync replaced it.
-  const changed = !!(record.document?.sha256 && e.fileHash && record.document.sha256 !== e.fileHash);
+  const changed = !!(record.document?.sha256 && e.fileHash && bareHash(record.document.sha256) !== bareHash(e.fileHash));
   const View = adapter?.View;
-  const extracted = record.claims?.[0]?.extractedBy;
+  const extracted = (focus ?? record.claims?.[0])?.extractedBy;
 
   return (
     <figure className={`ev${large ? ' ev-large' : ''}`} aria-label={`Source: ${fileName(path)}`}>
       <div className="ev-head">
-        <ClaimLine record={record} />
+        <ClaimLine record={record} focus={focus} />
         {View && (
           <button type="button" className="ev-tool ev-tool-text ev-enlarge" onClick={() => setLarge(!large)} aria-pressed={large} autoFocus={large}>
             {large ? 'Smaller' : 'Larger'}
@@ -84,7 +103,7 @@ function Frame({ record, large, setLarge }: { record: EvidenceRecord; large: boo
         )}
       </div>
       {changed && <Warn>The file changed since this value was read. The mark may point at the wrong place.</Warn>}
-      <div className="ev-body">{View ? <View record={record} /> : <PersonNote record={record} />}</div>
+      <div className="ev-body">{View ? <View record={record} focus={focus} /> : <PersonNote record={record} />}</div>
       <figcaption className="ev-how">
         <span className="ev-how-line">
           {how && (
@@ -131,7 +150,7 @@ function Frame({ record, large, setLarge }: { record: EvidenceRecord; large: boo
  * marked, and how it was read. The adapter in the middle comes from the registry. When the backend
  * has no record for the id (older evidence), `fallback` is shown instead.
  */
-export function EvidenceViewer({ id, fallback }: { id: string; fallback?: ReactNode }) {
+export function EvidenceViewer({ id, claimId, fallback }: { id: string; claimId?: string; fallback?: ReactNode }) {
   const data = useLoad(id, () => evidenceApi.evidence(id));
   const [large, setLarge] = useState(false);
 
@@ -152,7 +171,7 @@ export function EvidenceViewer({ id, fallback }: { id: string; fallback?: ReactN
     if (fallback) return <>{fallback}</>;
     return <p className="muted">Source {id} is not stored.</p>;
   }
-  const frame = <Frame record={data.value} large={large} setLarge={setLarge} />;
+  const frame = <Frame record={data.value} claimId={claimId} large={large} setLarge={setLarge} />;
   if (!large) return frame;
   // The docked panel is sticky, which traps z-index, so the larger view goes to the end of the body.
   return (

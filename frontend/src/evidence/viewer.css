@@ -438,6 +438,7 @@
   position: absolute;
   inset: 0;
   justify-content: center;
+  background: color-mix(in srgb, var(--sunken) 75%, transparent);
 }
 
 .ev-spinner {

@@ -32,7 +32,7 @@ async function get(path: string): Promise<Response> {
   const detail = typeof body.detail === 'object' && body.detail ? (body.detail as typeof body) : body;
   const code = detail.error ?? (typeof body.detail === 'string' ? body.detail : undefined);
   if (res.status === 409 || code === 'hash_mismatch') throw new SourceError({ kind: 'hash_mismatch', expected: detail.expected, actual: detail.actual });
-  if (code === 'file_missing') throw new SourceError({ kind: 'file_missing', path: detail.path });
+  if (code === 'file_missing' || code === 'message_missing') throw new SourceError({ kind: 'file_missing', path: detail.path });
   if (res.status === 404) throw new SourceError({ kind: 'not_found' });
   throw new SourceError({ kind: 'error', text: `HTTP ${res.status}` });
 }
