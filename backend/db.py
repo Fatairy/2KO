@@ -44,6 +44,31 @@ def migrate(conn: sqlite3.Connection) -> None:
             if name not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
     conn.execute("CREATE INDEX IF NOT EXISTS evidence_document ON evidence(document_id)")
+    _decisions_case_optional(conn)
+
+
+def _decisions_case_optional(conn: sqlite3.Connection) -> None:
+    """decisions.case_id became nullable (claim conflicts have no case). Rebuild an older table once."""
+    cols = {r["name"]: r for r in conn.execute("PRAGMA table_info(decisions)")}
+    if not cols or not cols["case_id"]["notnull"]:
+        return
+    sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='decisions'").fetchone()["sql"]
+    new_sql = sql.replace("case_id             TEXT NOT NULL REFERENCES cases(id)", "case_id             TEXT REFERENCES cases(id)", 1)
+    if new_sql == sql:
+        return  # an unknown layout: leave it alone
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("ALTER TABLE decisions RENAME TO decisions_old")
+        conn.execute(new_sql)
+        conn.execute("INSERT INTO decisions SELECT * FROM decisions_old")
+        conn.execute("DROP TABLE decisions_old")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
 
 
 @contextmanager

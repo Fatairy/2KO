@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from . import chaser
+from . import chaser, conflicts as conflicts_mod
 from .evidence import EvidenceError, build_router as evidence_router, error_response
 from .db import ConfigMismatch, connect, pin_configuration, write_txn
 from .service import ApiError, Service, Settings, check_alloc_fields
@@ -180,6 +180,12 @@ class ReviewBody(Strict):
     selectedClaimId: Optional[str] = None
 
 
+class ConflictDecisionBody(Strict):
+    selectedClaimId: str
+    reason: str
+    expectedStatus: Optional[str] = None
+
+
 # ---------------------------------------------------------------- app
 
 
@@ -333,6 +339,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---------------------------------------------------- evidence, documents, messages, claims (checkpoint A)
 
     app.include_router(evidence_router(settings))
+
+    # ---------------------------------------------------- conflicts over claims (checkpoint C)
+
+    @app.get("/api/conflicts")
+    def list_conflicts(status: str | None = None, rule: str | None = None, subject: str | None = None,
+                       svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        conn = need(svc).conn
+        conflicts_mod.ensure_built(conn)
+        return {"conflicts": conflicts_mod.list_conflicts(conn, status, rule, subject)}
+
+    @app.get("/api/conflicts/{conflict_id:path}")
+    def get_conflict(conflict_id: str, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        conn = need(svc).conn
+        conflicts_mod.ensure_built(conn)
+        out = conflicts_mod.get_conflict(conn, conflict_id)
+        if out is None:
+            raise ApiError(404, "not_found", f"no conflict {conflict_id}")
+        return out
+
+    @app.post("/api/conflicts/{conflict_id:path}/decision")
+    def decide_conflict(conflict_id: str, body: ConflictDecisionBody, request: Request,
+                        svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        guard(request)
+        s = need(svc)
+        try:
+            return conflicts_mod.decide(s.conn, conflict_id, selected_claim_id=body.selectedClaimId, reason=body.reason,
+                                        actor=s.settings.actor, expected_status=body.expectedStatus)
+        except conflicts_mod.DecisionError as exc:
+            raise ApiError(exc.status, exc.code, str(exc)) from exc
 
     # ---------------------------------------------------- static frontend
 
