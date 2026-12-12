@@ -251,7 +251,7 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
  * A small button that opens the source panel for the given evidence ids, with the source's type as an icon.
  * Hover or focus warms the source, so the click opens it at once. Renders nothing when there are none.
  */
-export function SourceLink({ ids, title, label = 'Source', claimId }: { ids: string[] | undefined; title: string; label?: string; claimId?: string }) {
+export function SourceLink({ ids, title, label = 'Source', claimId, iconOnly = false }: { ids: string[] | undefined; title: string; label?: string; claimId?: string; iconOnly?: boolean }) {
   const api = useContext(SourcesContext);
   if (!api || !ids || ids.length === 0) return null;
   const warm = () => ids.slice(0, 3).forEach(prefetchSource);
@@ -263,9 +263,10 @@ export function SourceLink({ ids, title, label = 'Source', claimId }: { ids: str
       onMouseEnter={warm}
       onFocus={warm}
       aria-label={label === 'Source' ? `Source: ${title}` : label}
+      title={iconOnly ? `Open the source: ${title}` : undefined}
     >
-      <SourceIcon kind={api.kindOf(ids[0])} size={13} label={false} />
-      {label}
+      <SourceIcon kind={api.kindOf(ids[0])} size={iconOnly ? 16 : 13} label={false} />
+      {!iconOnly && label}
     </button>
   );
 }

@@ -406,4 +406,80 @@ export const api = {
 
   submitReview: (caseId: string, body: ReviewRequest, token: string) =>
     request<ReviewResponse>('POST', `/cases/${enc(caseId)}/reviews`, body, token),
+
+  claimConflicts: (status?: string) =>
+    request<{ conflicts: ClaimConflict[] }>('GET', `/conflicts${status ? `?status=${enc(status)}` : ''}`),
+  claimConflict: (id: string) => request<ClaimConflictDetail>('GET', `/conflicts/${enc(id)}`),
+  decideClaimConflict: (id: string, body: { selectedClaimId: string; reason: string; expectedStatus?: string }, token: string) =>
+    request<ClaimConflictDetail>('POST', `/conflicts/${enc(id)}/decision`, body, token),
 };
+
+/* ---------------------------------------------------------------- conflicts over claims (backend/conflicts.py) */
+
+export interface ConflictSide {
+  claimId: string;
+  role: 'order' | 'supplier' | 'other';
+  label: string;
+  value: string | number | boolean | null;
+  unit: string | null;
+  milestone: string | null;
+  verification: 'verified' | 'unverified' | 'superseded' | 'disputed';
+  meaning: string | null;
+  evidenceIds: string[];
+  column: string | null;
+  method: string;
+  sourceType: string | null;
+  excerpt: string | null;
+  file: string | null;
+}
+
+export interface ClaimDecision {
+  id: string;
+  targetType: 'conflict';
+  targetId: string;
+  decision: string;
+  selectedClaimId: string | null;
+  actor: string;
+  reason: string;
+  at: string;
+  evidenceIds: string[];
+}
+
+export interface ClaimConflict {
+  id: string;
+  kind: 'status' | 'date' | 'quantity' | 'price' | 'revision' | 'other';
+  rule: 'oc_vs_sap' | 'tracker_vs_erp' | 'scan_vs_gr';
+  subject: { type: string; id: string };
+  field: string;
+  claimIds: string[];
+  status: 'open' | 'decided' | 'reopened';
+  selectedClaimId: string | null;
+  reason: string;
+  evidenceIds: string[];
+  delta: string | null;
+  facts: Record<string, unknown>;
+  active: boolean;
+  sides: ConflictSide[];
+  context: ConflictSide[];
+  firstSeenAt: string;
+  updatedAt: string;
+  decisions: ClaimDecision[];
+  mail: { sent: number; received: number; lastSentAt: string | null; lastReceivedAt: string | null };
+}
+
+/** contracts/core Evidence, as /api/evidence and /api/conflicts/{id} return it. */
+export interface CoreEvidence {
+  id: string;
+  sourceType: string;
+  file: string;
+  fileHash: string;
+  locator: { kind: string; [key: string]: unknown };
+  excerpt: string;
+  observedAt: string | null;
+  capturedAt: string;
+  origin: string;
+}
+
+export interface ClaimConflictDetail extends ClaimConflict {
+  evidence: CoreEvidence[];
+}

@@ -499,7 +499,9 @@ def view(conn: sqlite3.Connection, row: sqlite3.Row, *, with_evidence: bool = Fa
         if claim is None:
             return None
         role, label = _side_label(claim)
-        return {"claimId": cid, "role": role, "label": label, "value": claim["value"], "unit": claim["unit"],
+        first = next((e for e in bundle["evidence"] if claim["evidenceIds"] and e["id"] == claim["evidenceIds"][0]), None)
+        return {"sourceType": first["sourceType"] if first else None, "excerpt": first["excerpt"] if first else None,
+                "file": first["file"] if first else None,"claimId": cid, "role": role, "label": label, "value": claim["value"], "unit": claim["unit"],
                 "milestone": claim["milestone"], "verification": claim["verification"], "meaning": claim["meaning"],
                 "evidenceIds": claim["evidenceIds"], "column": bundle["claimColumns"].get(cid),
                 "method": claim["extractedBy"]["method"]}
