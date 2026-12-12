@@ -28,6 +28,23 @@ TOKEN = "test-operator-token-" + "t" * 20
 ORIGIN = "http://127.0.0.1:8000"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_gmail(monkeypatch):
+    """No test may reach a real Gmail MCP server, so no test can send an email.
+
+    Tests that need Gmail build a GmailAdapter with a fake caller or replace mail.gmail.
+    """
+    from backend import mail
+
+    monkeypatch.delenv("GMAIL_ACCOUNT_ID", raising=False)
+    monkeypatch.setenv("GMAIL_MCP_URL", "http://127.0.0.1:9/mcp")
+
+    def refuse(self, name, arguments):
+        raise AssertionError(f"a test tried to call the real Gmail MCP server ({name})")
+
+    monkeypatch.setattr(mail.McpToolCaller, "__call__", refuse)
+
+
 @pytest.fixture
 def data_dir(tmp_path: Path) -> Path:
     return synth.build(tmp_path / "data")

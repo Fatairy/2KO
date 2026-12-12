@@ -50,6 +50,17 @@ Modes:
 
 A database is pinned to its mode and planning settings on first use. Opening it in another mode is refused.
 
+### Live Gmail (send and reply reading)
+
+The backend reaches Gmail through the Google Workspace MCP server (`workspace-mcp==2.10.1`), which runs as a second local process on port 8765 and holds the OAuth grant. It requests only `gmail.send` and `gmail.readonly`, and listens on 127.0.0.1 only. It has no client authentication, so any local process can use it.
+
+1. In `.env`, set `GMAIL_ACCOUNT_ID` (the registered Gmail address), `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (a Desktop-app OAuth client). Register the same address under Settings in the Acme portal.
+2. Start the MCP server: `.venv/bin/python -m backend.mail serve` (needs `uvx`).
+3. Sign in once: `.venv/bin/python -m backend.mail check`. It prints a Google sign-in link the first time and confirms the mailbox afterwards. Nothing is sent. The grant is stored in `~/.google_workspace_mcp/credentials`, outside the repo.
+4. Start the backend with `APP_MODE=live`. **Approve & send** dispatches one email per approved draft, and **Check Gmail replies** files replies to a confirmed send as proposals for review.
+
+Every MCP failure before the send tool runs (server down, sign-in needed) records the send as `failed`. Any failure after the request records `delivery_unknown`, because the MCP server reports errors as text without Gmail's status code; use **Reconcile** to look the message up in Sent.
+
 ## Test
 
 ```bash
