@@ -81,27 +81,3 @@ No disagreement question for Maren (the structure gives her no data case).
 >
 > m.
 > Sent from my iPhone
-
-### 2. Sent 2026-12-12 11:11 from 2koteamlio@gmail.com (Karim's yes): round two, completeness test set
-
-**Subject:** Which contract terms matter to you? (5 min, today)
-
-> Hi Maren,
->
-> Quick one. We now read supplier contracts automatically, and want to check we catch the terms you negotiate on, not just the ones we guessed. Partial answers are fine; today would help most.
->
-> 1. Which contract terms do you look for or act on? A list of 5-10 is perfect. (For example: Boise's right to change prices with 60 days' notice, Hwaseong's damages per week of delay, termination notice, holiday shutdowns.)
-> 2. Optional: pick one contract and tell us where each term sits (section, annex, amendment) and its value.
-> 3. What is often hidden or easy to miss in them?
->
-> Thanks,
-> Karim, Team 2KO
-
-#### Reply 2026-12-12 11:16 (word for word)
-
-> hi karim. price adjustment, lead time, liability, delay damages, termination, volume commitments and change control are teh terms that move my day. i want expiry dates surfaced too, esp w/ dongguan now.
->
-> the real test is linking a clause to the buyer’s next move, not another contract dashboard. running into cfo jour fixe
->
-> m.
-> Sent from my iPhone

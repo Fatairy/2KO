@@ -97,31 +97,3 @@ From before the first round:
 >
 > Raj
 > (yard, gate 3)
-
-### 2. Sent 2026-12-12 11:11 from 2koteamlio@gmail.com (Karim's yes): round two, completeness test set
-
-**Subject:** Which facts do you need from a delivery note? (5 min, today)
-
-> Hi Raj,
->
-> Short one, as promised. We now read the delivery notes and shipping papers from receiving in Hamburg, and want to check we catch what you need for the booked -> received timeline. Partial answers are fine; today would help most.
->
-> 1. When you look at a delivery note or shipment paper, which facts do you look for or act on? A list of 5-10 is perfect. (For example: note date, the RECEIVED stamp date, carrier, package count, weight, who signed.)
-> 2. Optional: pick one recent note and tell us where each fact sits (printed header, line, stamp, handwriting) and its value.
-> 3. What is often wrong, hidden or easy to miss on them?
->
-> Thanks,
-> Karim, Team 2KO
-
-#### Reply 2026-12-12 11:15 (word for word)
-
-> Hi Karim,
->
-> For my timeline I need the supplier, delivery note number and date, carrier, vehicle or container reference, arrival and receiving date, part numbers, quantity per line, package count, and who signed it. The useful moment is the receiving stamp or handwriting at the bottom, because a printed note date tells me very little about when the truck actually reached us.
->
-> The supplier and note number are usually in the header, parts and quantities in the line table, carrier and container reference can be in the header or scribbled near it, and the receiving stamp is wherever Receiving found space. Very scientific. Package counts are easy to miss when they sit in tiny print next to the packing reference, and partial deliveries can look complete if nobody marks the short quantity clearly.
->
-> The receiving images are in acme/receiving/PLT-HAM. If you can turn those papers into one clean received event linked to the shipment, v38 can finally retire with dignity. Could this not be WhatsApp? Says IT, apparently no.
->
-> Raj
-> (yard, gate 3)

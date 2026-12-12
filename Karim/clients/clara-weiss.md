@@ -95,33 +95,3 @@ From before the first round:
 >
 > Kind regards,
 > Clara
-
-### 2. Sent 2026-12-12 11:11 from 2koteamlio@gmail.com (Karim's yes): round two, completeness test set
-
-**Subject:** Which facts do you need from quality documents? (5 min, today)
-
-> Hi Clara,
->
-> Thanks for last night. We now read inspection reports, confirmations and contracts automatically, and want to test that we catch the facts you need as evidence. Partial answers are fine; today would help most.
->
-> 1. Across these documents, which facts do you look for or act on? A list of 5-10 is perfect. (For example: the result and defect count in an inspection report such as GR 5000413585, the drawing revision a supplier confirms, PPAP level and the 90-day PCN clause in a contract, release and expiry dates.)
-> 2. Optional: pick one recent document and tell us where each fact sits (header, table, footnote, stamp, signature) and its value.
-> 3. What is often wrong, hidden or easy to miss?
->
-> Thanks,
-> Karim, Team 2KO
-
-#### Reply 2026-12-12 11:14 (word for word)
-
-> Hello Karim,
->
-> For the record, I look for the part number and drawing revision, lot and purchase order reference, inspection result and defect details, PPAP level and release status, concession number and conditions, certificate scope and expiry date, the applicable change notice, and the named signatures with their dates. A conditional release also needs its start and end date, since it runs for 90 days. On confirmations, the supplier’s explicit written confirmation of the released revision matters more than an attractive PDF header.
->
-> The easy misses are qualification words in footnotes, expiry dates on a separate certificate page, unsigned stamps, and a revision in a drawing attachment that differs from the one in the confirmation. Please show the original sentence or image area beside any extracted fact. A summary drops exactly the sentence an auditor asks about.
->
-> ECN-2026-118 and 119 in the context documents are useful test cases. The effective date and use-up rule are in the notice text, and Purchasing needs written supplier confirmations. That is the step that got lost in August. For the record.
->
-> 94 days until the audit. Not that I’m counting.
->
-> Kind regards
-> Clara
