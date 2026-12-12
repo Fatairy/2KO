@@ -55,3 +55,4 @@ Text status: ✅ we have it (old promo, `~/Downloads/promo/vo/lines.txt`) · ✏
 - Pillar 3 is cut after its first two sources (stock row, shipment row). The PO/OC case was already in pillar 2, and the end felt like too much traceability.
 - Added back the old promo's "What to do next" loop (old 1:37–2:17, lines 10–12): the drafted chase, Approve & send, the reply read automatically, before/after forecast, the final approval.
 - No background music; soft effects after the hook. Length 3:34.
+- Added back the old features montage (old 2:17–2:36: Shipments, Contacts with live Gmail threads, History, dark mode) before the end card. The ash narrator runs at 1.12× so the tail moves faster. Length 3:35.

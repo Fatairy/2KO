@@ -27,6 +27,7 @@ VOICES = {
             "and 'SAP' as S-A-P."),
 }
 NARRATOR = "ash"
+TEMPO = {"ash": 1.12, "verse": 1.0}   # the narrator a little brisker than the TTS default (pitch kept)
 HOOK_CUT = 16.9   # the hook's voice ends at 16.55; PROCUREMENT starts fading at 17.0
 LEAD, TAIL = 0.35, 0.55  # silence before and after each line
 MAX_SPEED = 1.35  # the most a screen clip is sped up to fit its line
@@ -50,6 +51,8 @@ SEGMENTS = [
     ([("old", 97.0, 112.4)], "And every person we interviewed drew the same line: software can prepare the work, but a person presses the button. Keel drafts the supplier chase with the exact order, quantity, and dock date—and waits at one clear approval gate."),
     ([("old", 112.4, 129.0)], "Nothing leaves until the buyer clicks Approve and send. When the supplier replies by email, Keel reads it automatically, parses the new delivery beside the original message, and previews the before-and-after forecast on one chart."),
     ([("old", 129.0, 136.6)], "One final approval lifts the week back above zero and saves who decided, when, and why."),
+    # The rest of the product, quickly: Shipments, Contacts with live Gmail threads, History, dark mode
+    ([("old", 136.6, 155.6)], "Across Shipments, disputed carrier milestones are flagged automatically. Contacts keeps live Gmail threads next to every order. History gives quality and IT a complete audit trail\u2014and every role can switch cleanly between Harbour Mist and low-glare Dark Mode."),
     ([("old", 156.0, 165.4)], "Every number backed by proof. Every move approved by you. Keel: keep every part above zero."),
 ]
 
@@ -91,7 +94,7 @@ def src(name):
 
 def segment(i, pieces, text, who=NARRATOR) -> Path:
     vo = voice(text, who)
-    said = max(LEAD + duration(vo) + TAIL, 2.0)
+    said = max(LEAD + duration(vo) / TEMPO[who] + TAIL, 2.0)
     pics = sum(b - a for _, a, b in pieces)
     speed = min(max(pics / said, 1.0), MAX_SPEED)   # a long clip plays a bit faster to meet its line...
     total = max(said, pics / speed)                 # ...and what is still longer runs on after the line
@@ -105,7 +108,7 @@ def segment(i, pieces, text, who=NARRATOR) -> Path:
     n = len(pieces)
     hold = max(0.0, total - pics / speed)
     vcat = "".join(f"[v{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0,setpts=PTS/{speed:.4f},fps=30,tpad=stop_mode=clone:stop_duration={hold:.3f},trim=0:{total:.3f}[v]"
-    audio = f"[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad,atrim=0:{total:.3f}[a]"
+    audio = f"[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,atempo={TEMPO[who]},adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad,atrim=0:{total:.3f}[a]"
     run("ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", str(vo),
         "-filter_complex", ";".join(chains + [vcat, audio]), "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-r", "30", str(out))
