@@ -84,7 +84,7 @@ Folder: `frontend/`.
 | Action workflow refinement | ✅ | parts-ui | `ui/parts-view` | Six steps, progress, preserved edits, evidence, impact graph and decision summary. Build, 145 tests, split/correction/rejection replays and conflict browser checks passed. |
 | Responsive app fit | ✅ | parts-ui | `ui/parts-view` | Adaptive sidebar, compact six-step navigation and laptop layout. Build and 10 views at 13 sizes (320–2560px) passed. |
 | Floating app navigation | ✅ | parts-ui | `ui/parts-view` | Sticky navy top navigation and mobile dock. Build, 10 views at 15 sizes, More, keyboard dismissal and scroll reset passed. |
-| Harbour glass UI | 🔧 | parts-ui | `ui/parts-view` | Frosted navigation, dock and workspace surfaces across both themes. |
+| Harbour glass UI | ✅ | parts-ui | `ui/parts-view` | Frosted controls and panes, water backdrop, reduced transparency. Build, light/dark desktop and mobile checks passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
