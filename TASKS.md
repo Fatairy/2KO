@@ -85,7 +85,7 @@ Folder: `frontend/`.
 | Responsive app fit | ✅ | parts-ui | `ui/parts-view` | Adaptive sidebar, compact six-step navigation and laptop layout. Build and 10 views at 13 sizes (320–2560px) passed. |
 | Floating app navigation | ✅ | parts-ui | `ui/parts-view` | Sticky navy top navigation and mobile dock. Build, 10 views at 15 sizes, More, keyboard dismissal and scroll reset passed. |
 | Harbour glass UI | ✅ | parts-ui | `ui/parts-view` | Frosted controls and panes, water backdrop, reduced transparency. Build, light/dark desktop and mobile checks passed. |
-| Dim glass background | 🔧 | parts-ui | `ui/parts-view` | Subdue the water layer behind both themes. |
+| Dim glass background | ✅ | parts-ui | `ui/parts-view` | Muted slate backdrop, checked light desktop and dark mobile. Build passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
