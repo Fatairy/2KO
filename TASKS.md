@@ -123,7 +123,7 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 | Rule check: rev C confirmation (ECN-118); Pune release + failed lot | ⬜ | | | |
 | Replay 11 → 12 Dec + "since last sync" feed | ⬜ | | | |
 | Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ |  |  | Base: Karim E's UI; cp-d built Pumps page + SupplyBar (1ee5c0f, mounted on main's Shipments page: `ui/shipments-view` not merged, Karim E to re-mount) |
-| Frontend: evidence viewer (pdf / image / sheet / message adapters) | 🔧 | cp-b | claude/cp-b-evidence-viewer-c783bb | checkpoint B; contract in design v1.6 |
+| Frontend: evidence viewer (pdf / image / sheet / message adapters) | ✅ | cp-b | claude/cp-b-evidence-viewer-c783bb | 5879f80; build green; 5 cases + hard states checked in browser (fixture + A's API); pass `claimId` to SourceLink for row cells |
 | Merge branches, full tests + build, demo script, pitch video | ⬜ | | | |
 
 ## Running alongside
