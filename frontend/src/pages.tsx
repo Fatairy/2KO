@@ -7,6 +7,7 @@ import { conflictHref, isOpen, useClaimConflicts } from './claimConflicts';
 import { SourceLibrary } from './SourceLibrary';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatDayShort, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
 import { PageHead } from './PageHead';
+import type { Theme } from './theme';
 import { loopApi, type LoopMailReply, type LoopMailSend } from './loopApi';
 
 // Cross-part pages, the fixed home per role, and the role setting.
@@ -688,10 +689,10 @@ export function HistoryPage({ list, details }: { list: CaseList | null; details:
 
 /* ---------------------------------------------------------------- Settings */
 
-export function SettingsPage({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
+export function SettingsPage({ role, setRole, theme, setTheme }: { role: Role; setRole: (r: Role) => void; theme: Theme; setTheme: (t: Theme) => void }) {
   return (
     <>
-      <PageHead title="Settings" lead="Choose the role that sets your Home layout. Permissions stay the same." />
+      <PageHead title="Settings" lead="Choose the role that sets your Home layout and colour theme. Permissions stay the same." />
       <section className="panel settings-panel">
         <fieldset className="choice-group role-choice">
           <legend>Home view</legend>
@@ -706,8 +707,25 @@ export function SettingsPage({ role, setRole }: { role: Role; setRole: (r: Role)
             </label>
           ))}
         </fieldset>
+        <fieldset className="choice-group theme-choice">
+          <legend>Appearance</legend>
+          <div className="theme-options">
+            {([
+              { id: 'light', label: 'Light', hint: 'Harbour Mist surfaces' },
+              { id: 'dark', label: 'Dark', hint: 'Low-glare navy glass' },
+            ] as const).map((opt) => (
+              <label key={opt.id} className={`role-option${theme === opt.id ? ' is-selected' : ''}`}>
+                <input type="radio" name="theme" value={opt.id} checked={theme === opt.id} onChange={() => setTheme(opt.id)} />
+                <span>
+                  <span className="role-name">{opt.label}</span>
+                  <span className="muted small">{opt.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="role-footer">
-          <p className="muted small">This browser saves your role.</p>
+          <p className="muted small">This browser saves your role and theme.</p>
           <a className="btn primary" href="#/home">View Home</a>
         </div>
       </section>

@@ -8,6 +8,7 @@ import { TimelinePage } from './timeline/TimelinePage';
 import { PageHead } from './PageHead';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
+import { useTheme, type Theme } from './theme';
 
 const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'contacts', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
 type Page = typeof PAGES[number];
@@ -81,8 +82,25 @@ function NavIcon({ page }: { page: Page }) {
     case 'history':
       return <svg {...common}><circle cx="8" cy="8" r="5.8" /><path d="M8 4.8V8l2.2 1.4" /></svg>;
     default:
-      return <svg {...common}><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" /></svg>;
+      return <svg {...common}><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /><circle cx="5.5" cy="4.5" r="1.3" fill="currentColor" /><circle cx="10.5" cy="8" r="1.3" fill="currentColor" /><circle cx="6.5" cy="11.5" r="1.3" fill="currentColor" /></svg>;
   }
+}
+
+function ThemeIcon({ theme }: { theme: Theme }) {
+  const common = { width: 17, height: 17, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  if (theme === 'dark') {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="2.6" />
+        <path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M13 10.2A5.5 5.5 0 0 1 5.8 3a5.5 5.5 0 1 0 7.2 7.2Z" />
+    </svg>
+  );
 }
 
 function Shell() {
@@ -97,6 +115,7 @@ function Shell() {
   const [updatePending, setUpdatePending] = useState(false);
   const listRequest = useRef(0);
   const [role, setRole] = useRole();
+  const [theme, toggleTheme, setTheme] = useTheme();
 
   // The fixed dock stays reachable even at the bottom of a long list.
   // Keep in-page focus restoration for transitions between a part and its actions.
@@ -270,7 +289,7 @@ function Shell() {
       body = <HistoryPage list={list} details={details} />;
       break;
     case 'settings':
-      body = <SettingsPage role={role} setRole={setRole} />;
+      body = <SettingsPage role={role} setRole={setRole} theme={theme} setTheme={setTheme} />;
       break;
     default:
       body = <HomePage role={role} list={list} details={details} />;
@@ -295,16 +314,16 @@ function Shell() {
         }
       }}>
         <a className="brand" href="#/home" onClick={() => setMenuOpen(false)}>
-            <svg className="brand-mark" width="26" height="26" viewBox="0 0 32 32" fill="none" shapeRendering="geometricPrecision" aria-hidden="true">
-              <g fill="currentColor">
-                <rect x="6" y="4.5" width="5" height="8.5" rx="1.2" />
-                <rect x="6" y="19" width="5" height="8.5" rx="1.2" />
-                <polygon points="12.5,13 20.5,4.5 26.5,4.5 18.5,13" />
-                <polygon points="12.5,19 18.5,19 26.5,27.5 20.5,27.5" />
-              </g>
-              <rect x="5" y="14.75" width="22" height="2.5" rx="1.25" fill="var(--brand-waterline, #5cb4ff)" />
-            </svg>
-            Keel
+          <svg className="brand-mark" width="26" height="26" viewBox="0 0 32 32" fill="none" shapeRendering="geometricPrecision" aria-hidden="true">
+            <g fill="currentColor">
+              <rect x="6" y="4.5" width="5" height="8.5" rx="1.2" />
+              <rect x="6" y="19" width="5" height="8.5" rx="1.2" />
+              <polygon points="12.5,13 20.5,4.5 26.5,4.5 18.5,13" />
+              <polygon points="12.5,19 18.5,19 26.5,27.5 20.5,27.5" />
+            </g>
+            <rect x="5" y="14.75" width="22" height="2.5" rx="1.25" fill="var(--brand-waterline, #5cb4ff)" />
+          </svg>
+          Keel
         </a>
         <nav className="app-nav" aria-label="Pages">
           <ul>
@@ -322,12 +341,23 @@ function Shell() {
             </li>
           </ul>
         </nav>
-        <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
-          title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
-          <NavIcon page="settings" />
-          <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
-          <span className="profile-name">{ROLES[role].name}</span>
-        </a>
+        <div className="nav-actions">
+          <button
+            type="button"
+            className="nav-theme"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'dark'}
+          >
+            <ThemeIcon theme={theme} />
+          </button>
+          <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
+            title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
+            <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
+            <span className="profile-name">{ROLES[role].name}</span>
+          </a>
+        </div>
       </header>
       {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
       {mode === 'fixture' && <span className="mode-chip">Read-only</span>}

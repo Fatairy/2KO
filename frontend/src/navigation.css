@@ -26,7 +26,7 @@ html { scroll-padding-top: 90px; }
 }
 .app-bar :focus-visible { outline-color: #9cd9ff; }
 .app-bar a:hover { text-decoration: none; }
-.brand, .nav-profile, .app-nav a, .nav-more button {
+.brand, .nav-profile, .nav-theme, .app-nav a, .nav-more button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -44,7 +44,7 @@ html { scroll-padding-top: 90px; }
 .app-nav ul { list-style: none; margin: 0; padding: 0; }
 .app-nav > ul { display: flex; gap: 3px; }
 .app-nav li, .app-nav a { position: relative; }
-.app-nav a, .nav-more button, .nav-profile {
+.app-nav a, .nav-more button, .nav-profile, .nav-theme {
   font: inherit;
   font-weight: 500;
   border: 0;
@@ -89,7 +89,20 @@ html { scroll-padding-top: 90px; }
   border-radius: 14px;
   box-shadow: 0 12px 28px #071c3740;
 }
-.nav-profile { justify-self: end; padding: 0 8px; gap: 10px; }
+.nav-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-theme {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.nav-profile { padding: 0 8px; gap: 10px; }
 .nav-profile svg { width: 19px; height: 19px; }
 .profile-initials {
   display: grid;
@@ -104,7 +117,7 @@ html { scroll-padding-top: 90px; }
 }
 .app > .mode-chip { margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) {
-  .app-nav a, .nav-more button, .nav-profile { transition: background-color 160ms ease-out, color 160ms ease-out; }
+  .app-nav a, .nav-more button, .nav-profile, .nav-theme { transition: background-color 160ms ease-out, color 160ms ease-out; }
   #record-links { animation: open-records 175ms ease-out; }
   @keyframes open-records { from { opacity: .5; transform: translateY(var(--enter, -5px)); } }
 }
@@ -133,8 +146,11 @@ html { scroll-padding-top: 90px; }
     color: var(--ink);
   }
   .brand-mark { --brand-waterline: #3689ef; }
-  .app-bar :is(.brand, .nav-profile):focus-visible { outline-color: var(--blue); }
+  :root[data-theme='dark'] .brand-mark { --brand-waterline: #5cb4ff; }
+  .app-bar :is(.brand, .nav-profile, .nav-theme):focus-visible { outline-color: var(--blue); }
   .nav-profile { min-height: 44px; color: var(--ink-2); }
+  .nav-theme { min-width: 44px; min-height: 44px; color: var(--ink-2); }
+  .app-bar .nav-theme:hover { background: var(--sunken); color: var(--ink); }
   .app-nav {
     position: fixed;
     z-index: 35;

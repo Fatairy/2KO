@@ -131,3 +131,64 @@
     backdrop-filter: none;
   }
 }
+
+/* Dark theme Harbour glass and banner contrast */
+:root[data-theme='dark'] .harbour {
+  --water: color-mix(in srgb, var(--bg) 78%, #0b1e36);
+  --frost: color-mix(in srgb, var(--panel) 78%, transparent);
+  --frost-dense: color-mix(in srgb, var(--panel) 94%, transparent);
+  --rim: color-mix(in srgb, var(--panel) 58%, #8bc6ff24);
+  --shine: color-mix(in srgb, var(--panel) 32%, #ffffff0d);
+  --depth: inset 0 1px 0 #ffffff14, 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme='dark'] .harbour::before { opacity: .2; }
+:root[data-theme='dark'] .harbour :is(.harbour-welcome, .page-head) {
+  background-color: #0e223bd9;
+  border-color: #5cb4ff2b;
+  box-shadow: inset 0 1px 0 #ffffff14, 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+:root[data-theme='dark'] .harbour :is(.harbour-welcome h1, .page-head h1) { color: #eef5ff; }
+:root[data-theme='dark'] .harbour :is(.harbour-welcome a, .page-head p) { color: #a8c7e6; }
+:root[data-theme='dark'] .harbour .harbour-week > span:not(.short-day),
+:root[data-theme='dark'] .harbour :is(.stock-breakdown, .mail-meta, .shipment-facts, .forecast-impact, .library-head) {
+  background: color-mix(in srgb, var(--sunken) 82%, #133154);
+  box-shadow: inset 0 1px 0 #ffffff10;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .harbour {
+    --water: color-mix(in srgb, var(--bg) 78%, #0b1e36);
+    --frost: color-mix(in srgb, var(--panel) 78%, transparent);
+    --frost-dense: color-mix(in srgb, var(--panel) 94%, transparent);
+    --rim: color-mix(in srgb, var(--panel) 58%, #8bc6ff24);
+    --shine: color-mix(in srgb, var(--panel) 32%, #ffffff0d);
+    --depth: inset 0 1px 0 #ffffff14, 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  :root:not([data-theme='light']) .harbour::before { opacity: .2; }
+  :root:not([data-theme='light']) .harbour :is(.harbour-welcome, .page-head) {
+    background-color: #0e223bd9;
+    border-color: #5cb4ff2b;
+    box-shadow: inset 0 1px 0 #ffffff14, 0 8px 24px rgba(0, 0, 0, 0.32);
+  }
+  :root:not([data-theme='light']) .harbour :is(.harbour-welcome h1, .page-head h1) { color: #eef5ff; }
+  :root:not([data-theme='light']) .harbour :is(.harbour-welcome a, .page-head p) { color: #a8c7e6; }
+  :root:not([data-theme='light']) .harbour .harbour-week > span:not(.short-day),
+  :root:not([data-theme='light']) .harbour :is(.stock-breakdown, .mail-meta, .shipment-facts, .forecast-impact, .library-head) {
+    background: color-mix(in srgb, var(--sunken) 82%, #133154);
+    box-shadow: inset 0 1px 0 #ffffff10;
+  }
+}
+
+@media (max-width: 680px) {
+  :root[data-theme='dark'] .harbour-welcome {
+    background-color: #0e223b;
+    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour.svg');
+  }
+}
+
+@media (max-width: 680px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .harbour-welcome {
+    background-color: #0e223b;
+    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour.svg');
+  }
+}
