@@ -109,12 +109,12 @@ file ──hash──► cached? ─yes─► claims
 
 ## Cost monitoring
 
-- [`costlog.py`](costlog.py) is the logger for the whole project:
+- [`backend/core/costlog.py`](../../backend/core/costlog.py) is the logger for the whole project:
   - Wrap any call: `costlog.tracked(client.responses.create, file=..., task=..., **kwargs)`.
   - Each call appends model, tokens in / cached / out / reasoning, dollars, seconds, file, and the running total against the budget. The budget is `TWOKO_BUDGET_USD`, default $50, with a warning at 80% and an optional hard stop via `TWOKO_HARD_STOP=1`.
   - The log is `~/.2ko/openai_costs.jsonl`, one per Mac and shared by every worktree.
   - `python -I costlog.py` prints the totals by model and task.
-- Prices live in one place, [`openai_prices.json`](openai_prices.json). They were verified on 12 Dec 2026 at developers.openai.com/api/docs/pricing; re-check them there before trusting the dollars.
+- Prices live in one place, [`backend/core/openai_prices.json`](../../backend/core/openai_prices.json). They were verified on 12 Dec 2026 at developers.openai.com/api/docs/pricing; re-check them there before trusting the dollars.
 
 | Model (per 1M tokens) | Input | Cached | Output | Note |
 |---|---|---|---|---|
@@ -160,7 +160,7 @@ file ──hash──► cached? ─yes─► claims
 
 | File | What |
 |---|---|
-| [`costlog.py`](costlog.py), [`openai_prices.json`](openai_prices.json) | Shared cost logger + the one price table |
+| [`backend/core/costlog.py`](../../backend/core/costlog.py), [`openai_prices.json`](../../backend/core/openai_prices.json) | Shared cost logger + the one price table |
 | [`keyutil.py`](keyutil.py) | Reads the key from env or `Karim/.env` (never prints it) |
 | [`answer_key.py`](answer_key.py) | Builds `answer_key.json` (git-ignored) from local data |
 | [`run.py`](run.py), [`x.sh`](x.sh) | Harness: `x.sh --set oc|scan|contract --model … --variant quote|ids|pdf|ocrtext [--detail] [--effort] [--prompt v2] [--limit -1] [--rescore]` |
