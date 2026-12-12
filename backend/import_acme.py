@@ -50,6 +50,30 @@ def _int(value: Any, where: str) -> int:
     return int(number)
 
 
+def _quantity(value: Any) -> int | None:
+    """A whole-number quantity, or None when blank or not whole. The caller records a data issue instead of failing."""
+    text = _str(value)
+    if text is None:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        return None
+    return int(number) if number.is_integer() else None
+
+
+def _data_issue(kind: str, material: str, plant: str, locator: str, detail: str, **fields: Any) -> dict[str, Any]:
+    """A row whose quantity is blank or not whole. Radar decides whether the row is required for the forecast."""
+    return {"kind": kind, "material_id": material, "plant": plant, "row": locator, "detail": detail, **fields}
+
+
+def _po_line_text(value: Any) -> str | None:
+    text = _str(value)
+    if text is None:
+        return None
+    return str(int(text)) if text.isdigit() else text
+
+
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$")
 
 
@@ -135,6 +159,9 @@ def _csv_rows(path: Path, required: list[str]) -> list[dict[str, Any]]:
         rows = []
         for record in reader:
             record = dict(record)
+            short = [col for col in required if record.get(col) is None]  # DictReader fills a short row with None
+            if short:
+                raise SourceError("invalid_source", f"{path.name}:{reader.line_num}: row is missing columns {short}")
             record["_row"] = reader.line_num
             rows.append(record)
     return rows
@@ -144,11 +171,17 @@ def _sheet_rows(path: Path, sheet: str, header_first_cell: str, required: list[s
     """Find the header row by its first cell, so presentation rows above it are ignored."""
     if not path.exists():
         raise SourceError("missing_source", f"required workbook missing: {path.name}")
-    workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
+    try:
+        workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
+    except Exception as exc:  # openpyxl raises several types for a corrupt or non-xlsx file
+        raise SourceError("invalid_source", f"{path.name}: not a readable workbook") from exc
     try:
         if sheet not in workbook.sheetnames:
             raise SourceError("invalid_source", f"{path.name}: sheet {sheet!r} not found")
-        rows = list(workbook[sheet].iter_rows(values_only=True))
+        try:
+            rows = list(workbook[sheet].iter_rows(values_only=True))
+        except Exception as exc:
+            raise SourceError("invalid_source", f"{path.name}: sheet {sheet!r} cannot be read") from exc
     finally:
         workbook.close()
     header_index = None
@@ -320,38 +353,66 @@ def load_inputs(
             "row": f"acme/master/bom.csv:{row['_row']}",
         })
 
+    # Only rows for the configured plant are used. A blank or non-whole quantity on one of them is a data
+    # issue for that material (radar marks it unavailable); it does not fail the whole import.
+    data_issues: list[dict[str, Any]] = []
     stock = []
     for row in stock_rows:
+        if row["site"].strip() != plant:
+            continue
         snapshot_date = _date(row["snapshot_date"])
         snapshot_time = _time(row.get("snapshot_time"), f"stock {row['material_id']} snapshot_time")  # optional; absent means end of day
+        locator = f"acme/erp/stock_snapshot.csv:{row['_row']}"
+        quantity = _quantity(row["quantity"])
+        if quantity is None:
+            data_issues.append(_data_issue("stock", row["material_id"].strip(), plant, locator,
+                                           "stock quantity is blank or not a whole number", snapshot_date=snapshot_date))
+            continue
         stock.append({
             "site": row["site"].strip(),
             "material_id": row["material_id"].strip(),
             "batch": row["batch"].strip(),
-            "quantity": _int(row["quantity"], f"stock {row['material_id']}"),
+            "quantity": quantity,
             "snapshot_date": snapshot_date,
             "snapshot_at": f"{snapshot_date}T{snapshot_time}" if snapshot_time else None,
-            "row": f"acme/erp/stock_snapshot.csv:{row['_row']}",
+            "row": locator,
         })
 
-    pos = [
-        {
+    pos = []
+    for row in po_rows:
+        if row["plant"].strip() != plant:
+            continue
+        locator = f"acme/erp/purchase_orders_2025H2-2026.csv:{row['_row']}"
+        quantity = _quantity(row["quantity"])
+        if quantity is None:
+            data_issues.append(_data_issue("po", row["material_id"].strip(), plant, locator, "PO quantity is blank or not a whole number",
+                                           status=row["status"].strip(), po_key=[row["po_number"].strip(), _po_line_text(row["po_line"])]))
+            continue
+        pos.append({
             "po_number": row["po_number"].strip(),
             "po_line": str(int(row["po_line"])),
             "supplier_id": row["supplier_id"].strip(),
             "material_id": row["material_id"].strip(),
             "plant": row["plant"].strip(),
-            "quantity": _int(row["quantity"], f"PO {row['po_number']}/{row['po_line']}"),
+            "quantity": quantity,
             "requested_date": _date(row["requested_date"]),
             "promised_date": _date(row["promised_date"]),
             "status": row["status"].strip(),
-            "row": f"acme/erp/purchase_orders_2025H2-2026.csv:{row['_row']}",
-        }
-        for row in po_rows
-    ]
+            "row": locator,
+        })
 
-    receipts = [
-        {
+    receipts = []
+    for row in gr_rows:
+        if row["plant"].strip() != plant:
+            continue
+        locator = f"acme/erp/goods_receipts.csv:{row['_row']}"
+        qty_received = _quantity(row["qty_received"])
+        if qty_received is None:
+            po_number, po_line = _str(row["po_number"]), _po_line_text(row["po_line"])
+            data_issues.append(_data_issue("gr", row["material_id"].strip(), plant, locator, "goods receipt quantity is blank or not a whole number",
+                                           gr_date=_date(row["gr_date"]), po_key=[po_number, po_line] if po_number and po_line else None))
+            continue
+        receipts.append({
             "gr_number": row["gr_number"].strip(),
             "gr_date": _date(row["gr_date"]),
             # Optional receipt time (HH:MM). Without it a receipt counts at the next cutoff after its day.
@@ -361,11 +422,9 @@ def load_inputs(
             "po_line": str(int(row["po_line"])) if _str(row["po_line"]) else None,
             "material_id": row["material_id"].strip(),
             "plant": row["plant"].strip(),
-            "qty_received": _int(row["qty_received"], f"GR {row['gr_number']}"),
-            "row": f"acme/erp/goods_receipts.csv:{row['_row']}",
-        }
-        for row in gr_rows
-    ]
+            "qty_received": qty_received,
+            "row": locator,
+        })
 
     shipments = []
     for row in ship_rows:
@@ -440,6 +499,7 @@ def load_inputs(
         "shipments": shipments,
         "tracker": tracker,
         "inbound": inbound,
+        "data_issues": data_issues,
         "products_master": [
             {"product_id": _str(r["product_id"]), "plants": _str(r["plants"]) or "", "row": f"acme/master/products.csv:{r['_row']}"}
             for r in product_rows

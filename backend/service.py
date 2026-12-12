@@ -104,6 +104,23 @@ def _norm_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+def _names_other_po_line(named: str, alloc_line: str) -> bool:
+    """True when a reply's PO reference names a different PO or line. A bare PO number names any line of that PO."""
+    po, _, line = named.partition("/")
+    alloc_po, _, alloc_number = alloc_line.partition("/")
+    if _norm_text(po) != _norm_text(alloc_po):
+        return True
+    line = line.strip()
+    if not line:
+        return False
+
+    def number(text: str) -> str:
+        text = text.strip()
+        return str(int(text)) if text.isdigit() else _norm_text(text)
+
+    return number(line) != number(alloc_number)
+
+
 def _reply_fingerprint(case_id: str, sender: str, received_at: str, body: str) -> str:
     """Case-scoped reply fingerprint shared by paste and Gmail: sender, minute-level time, body text."""
     return _sha("paste", case_id, sender.strip().lower(), received_at[:16], _norm_text(body))
@@ -336,7 +353,7 @@ class Service:
         return out
 
     def _events(self, case_id: str) -> list[dict[str, Any]]:
-        rows = self.conn.execute("SELECT * FROM events WHERE case_id = ? ORDER BY at, id", (case_id,)).fetchall()
+        rows = self.conn.execute("SELECT * FROM events WHERE case_id = ? ORDER BY at, rowid", (case_id,)).fetchall()
         return [
             {"id": r["id"], "type": r["type"], "actor": r["actor"], "at": r["at"], "reason": r["reason"],
              "targetId": r["target_id"], "beforeProjectionRevision": r["before_projection_revision"],
@@ -349,7 +366,8 @@ class Service:
     @staticmethod
     def _forecast_key(view: dict[str, Any]) -> str:
         def strip(f):
-            return None if f is None else {k: v for k, v in f.items() if k != "revision"}
+            # asOf is the plant-wide source clock: a later update to one shipment moves it for every case.
+            return None if f is None else {k: v for k, v in f.items() if k not in ("revision", "asOf")}
         return json.dumps({
             "working": strip(view["working"]), "comparison": strip(view["comparison"]),
             "risk": view["risk"], "riskScenario": view["riskScenario"], "unavailableReason": view["unavailableReason"],
@@ -399,9 +417,10 @@ class Service:
                 )
         set_json_meta(self.conn, "active_case_ids", sorted(computed["cases"]))
         for rec in computed["evidence"].values():
+            # The display locator follows the latest source row; the ID (business key) is what stays stable.
             self.conn.execute(
-                "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
-                "VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
+                "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET locator = excluded.locator",
                 (rec["id"], None, rec["sourceType"], rec["locator"], rec["excerpt"], rec["observedAt"], rec["origin"], rec["capturedAt"]),
             )
         return changed
@@ -540,7 +559,7 @@ class Service:
         for alloc in json.loads(row["detail_json"])["allocations"]:
             if alloc["id"] == allocation_id:
                 return alloc
-        raise ApiError(422, "allocation_not_in_case", "allocation does not belong to this case")
+        raise ApiError(409, "allocation_missing", "the allocation is no longer in this case; refresh and create a fresh draft")
 
     @staticmethod
     def _alloc_fingerprint(alloc: dict[str, Any]) -> str:
@@ -548,6 +567,12 @@ class Service:
             "id": alloc["id"], "status": alloc["status"], "quantity": alloc["quantity"],
             "installments": [(i["dockEta"], i["quantity"], i["status"]) for i in alloc["installments"]],
         }, sort_keys=True))
+
+    def _draft_event(self, case_id: str, draft_id: str, chase_ref: str, etype: str, detail: str, evidence_ids: list[str]) -> None:
+        """Audit event for a draft action: actor and time, the draft as target, and the chase reference in the reason."""
+        projection = self.conn.execute("SELECT projection_rev FROM cases WHERE id = ?", (case_id,)).fetchone()["projection_rev"]
+        self._append_event(case_id, etype, self.settings.actor, now_iso(), f"chase {chase_ref}: {detail}",
+                           draft_id, projection, projection, evidence_ids)
 
     def create_draft(self, case_id: str, allocation_id: str) -> dict[str, Any]:
         self._require_write_mode()
@@ -564,12 +589,14 @@ class Service:
         if self._open_draft(case_id, allocation_id) is not None:
             raise ApiError(409, "open_draft_exists", "an open draft already exists for this allocation; edit or reject it first")
         detail = self.conn.execute("SELECT detail_json FROM cases WHERE id = ?", (case_id,)).fetchone()
-        material = json.loads(detail["detail_json"])["materialId"]
+        case_info = json.loads(detail["detail_json"])
+        material = case_info["materialId"]
         qty = alloc["quantity"]
         contact_name = (contact.get("contact_name") or "").split(" ")[0] or "there"
         # The model call and its ledger writes run before the write lock is taken: they open
         # their own transactions and must not hold the database lock during a network call.
-        body, origin = self._draft_body(contact_name, po_number, line, qty, alloc, material, inputs)
+        body, origin = self._draft_body(contact_name, po_number, line, qty, alloc, material, inputs,
+                                        material_name=case_info.get("materialName") or material, plant=case_info["plant"])
         evidence = list(alloc.get("evidenceIds", []))
         with write_txn(self.conn):
             if self._open_draft(case_id, allocation_id) is not None:
@@ -584,6 +611,7 @@ class Service:
                 (draft_id, case_id, allocation_id, alloc["poLineId"], contact["contact_email"], subject, body, ref, 1, "draft",
                  origin, self._alloc_fingerprint(alloc), json.dumps(evidence), now, now),
             )
+            self._draft_event(case_id, draft_id, ref, "draft_created", "draft created", evidence)
             row = self.conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
         return self._draft_out(row)
 
@@ -602,7 +630,7 @@ class Service:
                 highest = max(highest, int(m.group(1)))
         return f"C-{highest + 1:03d}"
 
-    def _draft_body(self, contact_name, po_number, line, qty, alloc, material, inputs):
+    def _draft_body(self, contact_name, po_number, line, qty, alloc, material, inputs, *, material_name, plant):
         """Model draft when a key and a verified price are configured; else the labelled case template."""
         packet = {
             "contactFirstName": contact_name,
@@ -612,6 +640,8 @@ class Service:
             "shipmentReference": alloc["shipmentId"],
             "dockEta": alloc["installments"][0]["dockEta"] if alloc["installments"] else None,
             "fridayDate": inputs["plan_end"],
+            "materialName": material_name,
+            "plant": plant,
         }
         generated = chaser.generate_model_draft(self.conn, self.settings, packet)  # gated inside chaser
         if generated is not None:
@@ -656,6 +686,8 @@ class Service:
                 (reason, now_iso(), draft_id),
             )
             row = self._draft_row(draft_id)
+            self._draft_event(row["case_id"], draft_id, row["chase_reference"], "draft_rejected", reason,
+                              json.loads(row["evidence_ids_json"]))
         return self._draft_out(row)
 
     def _draft_row(self, draft_id: str) -> sqlite3.Row:
@@ -683,6 +715,7 @@ class Service:
                 raise ApiError(409, "draft_terminal", f"draft is {draft['state']}")
             if draft["revision"] != expected_revision:
                 raise ApiError(409, "stale_revision", "draft changed since you reviewed it")
+            self._require_active(draft["case_id"])
             alloc = self._allocation_in_case(draft["case_id"], draft["allocation_id"])
             if self._alloc_fingerprint(alloc) != draft["fingerprint"]:
                 raise ApiError(409, "allocation_changed", "the allocation changed after this draft; create a fresh draft")
@@ -709,6 +742,8 @@ class Service:
                 self.conn.execute(
                     "UPDATE sends SET sent_at = ? WHERE id = ?", (approved, send_id)
                 )
+                self._draft_event(draft["case_id"], draft_id, draft["chase_reference"], "send_approved", "outcome simulated",
+                                  json.loads(draft["evidence_ids_json"]))
         if not live:
             with write_txn(self.conn):
                 return {"draft": self._draft_out(self._draft_row(draft_id)), "send": self._send_out(self._send_row(send_id))}
@@ -728,6 +763,8 @@ class Service:
                 "UPDATE sends SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN ? ELSE NULL END, provider_message_id = ?, thread_id = ?, failure_reason = ? WHERE id = ?",
                 (status, status, now_iso(), msg_id, thread_id, reason, send_id),
             )
+            self._draft_event(draft["case_id"], draft_id, draft["chase_reference"], "send_approved", f"outcome {status}",
+                              json.loads(draft["evidence_ids_json"]))
         return {"draft": self._draft_out(self._draft_row(draft_id)), "send": self._send_out(self._send_row(send_id))}
 
     def _send_row(self, send_id: str) -> sqlite3.Row:
@@ -773,7 +810,9 @@ class Service:
         inputs = self._inputs()
         detail = json.loads(self.conn.execute("SELECT detail_json FROM cases WHERE id = ?", (case_id,)).fetchone()["detail_json"])
         alloc = self._allocation_in_case(case_id, send["allocation_id"])
-        received = detail["asOf"]
+        received = detail["asOf"]  # fingerprint input, unchanged so existing replies still dedupe
+        # The simulated reply is received when it is recorded: Berlin local time, so never before its send.
+        replied_at = datetime.fromisoformat(now_iso()).replace(tzinfo=None).isoformat(timespec="seconds")
         fingerprint = _sha("replay", case_id, send_id, scenario, received, fixture["quote"])
         existing = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()
         if existing is not None:
@@ -788,20 +827,20 @@ class Service:
         if _norm_text(fixture["quote"]) not in _norm_text(fixture["body"]):
             raise ApiError(422, "quote_not_in_reply", "fixture quote is not verbatim in the reply")
         ev_id = radar.Evidence("replay_fixture", now_iso()).add(
-            "reply", f"replay:{REPLAY_FIXTURE_PATH.name}#{scenario}", fixture["quote"], received
+            "reply", f"replay:{REPLAY_FIXTURE_PATH.name}#{scenario}", fixture["quote"], replied_at
         )
         pid = new_id("prp")
         with write_txn(self.conn):
             base = self._case_row(case_id)["revision"]
             self.conn.execute(
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
-                (ev_id, case_id, "reply", f"replay:{REPLAY_FIXTURE_PATH.name}#{scenario}", fixture["quote"], received, "replay_fixture", now_iso()),
+                (ev_id, case_id, "reply", f"replay:{REPLAY_FIXTURE_PATH.name}#{scenario}", fixture["quote"], replied_at, "replay_fixture", now_iso()),
             )
             self.conn.execute(
                 "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?)",
                 (pid, case_id, send_id, fingerprint, alloc["id"], alloc["poLineId"], alloc["shipmentId"], fixture.get("milestone", "dock_eta"), fixture.get("commitment", "confirmed"),
-                 "replay_fixture", send["recipient"], received, state,
+                 "replay_fixture", send["recipient"], replied_at, state,
                  radar.to_json([{"date": a["date"], "time": a["time"], "quantity": a["quantity"]} for a in allocs]),
                  fixture["quote"], fixture["body"], json.dumps([ev_id]), fixture.get("reason"), base),
             )
@@ -838,7 +877,8 @@ class Service:
 
         extraction = chaser.extract_reply(self.conn, self.settings, body)
         state, reason, allocations, quote, milestone, commitment = self._judge_extraction(
-            extraction, body, alloc, sender=sender, recipient=send_row["recipient"] if send_row is not None else None)
+            extraction, body, alloc, sender=sender, recipient=send_row["recipient"] if send_row is not None else None,
+            shipment_names=self._shipment_names(alloc["shipmentId"]) if alloc is not None else ())
 
         ev_id = radar.Evidence("user_attested", now_iso()).add(
             "reply", f"paste:{pasted_reference or 'no-reference'}", body[:4000], received_at
@@ -922,7 +962,8 @@ class Service:
         if body:
             extraction = chaser.extract_reply(self.conn, self.settings, body)
             state, reason, allocations, quote, milestone, commitment = self._judge_extraction(
-                extraction, body, alloc, sender=reply.sender, recipient=send["recipient"])
+                extraction, body, alloc, sender=reply.sender, recipient=send["recipient"],
+                shipment_names=self._shipment_names(alloc["shipmentId"]) if alloc is not None else ())
         else:
             state, reason, allocations, quote, milestone, commitment = (
                 "needs_review", "The reply has no text body, so it goes to manual review.", None, None, None, None)
@@ -963,8 +1004,13 @@ class Service:
         ).fetchone()
         return row["id"] if row else None
 
+    def _shipment_names(self, shipment_id: str) -> list[str]:
+        """The names a reply may use for a shipment: its SHP id and its booking reference (the export's reference)."""
+        inputs = self._inputs() or {}
+        return [shipment_id, *(s["reference"] for s in inputs.get("shipments", []) if s["shipment_id"] == shipment_id)]
+
     @staticmethod
-    def _judge_extraction(extraction, body, alloc, sender=None, recipient=None):
+    def _judge_extraction(extraction, body, alloc, sender=None, recipient=None, shipment_names=()):
         """Return (state, reason, allocations, quote, milestone, commitment) for a pasted reply."""
         if extraction is None:
             return ("needs_review", "No model extraction is available, so the reply stays pending for manual review.",
@@ -989,6 +1035,13 @@ class Service:
             problems.append("the quote is not verbatim in the reply")
         if alloc is not None and rows and sum(r["quantity"] for r in rows) > alloc["quantity"]:
             problems.append("quantities exceed the open PO balance")
+        named_line = (extraction.get("poLineId") or "").strip()
+        named_shipment = (extraction.get("shipmentId") or "").strip()
+        if alloc is not None:
+            known = {_norm_text(name) for name in (alloc.get("shipmentId"), *shipment_names) if name}
+            if (named_line and _names_other_po_line(named_line, alloc.get("poLineId") or "")) or (
+                    named_shipment and _norm_text(named_shipment) not in known):
+                problems.append("reply names a different PO line or shipment")
         if problems:
             return ("needs_review", "Model output needs review: " + "; ".join(problems) + ".",
                     None, quote, milestone, commitment)
@@ -1108,9 +1161,11 @@ class Service:
                 ) and (existing["selected_claim_id"] == command.get("selectedClaimId") or decision != "select_status")
                 if same:
                     event = self.conn.execute(
-                        "SELECT id FROM events WHERE case_id = ? AND target_id = ? ORDER BY at DESC LIMIT 1", (case_id, target_id)
+                        "SELECT id FROM events WHERE case_id = ? AND target_id = ? ORDER BY at DESC, rowid DESC LIMIT 1", (case_id, target_id)
                     ).fetchone()
                     return {"event": self._event_by_id(event["id"]) if event else None, "case": self.case_detail(case_id)}
+                if case["revision"] != expected:
+                    raise ApiError(409, "stale_revision", "the case changed; reload and review again")
                 raise ApiError(409, "decision_exists", "a different decision is already saved for this target")
             if case["revision"] != expected:
                 raise ApiError(409, "stale_revision", "the case changed; reload and review again")
@@ -1160,7 +1215,8 @@ class Service:
                  preview_id if decision == "accept" else None, actor, reason, now_iso()),
             )
             if target_type == "proposal" and decision == "accept":
-                self.conn.execute("UPDATE proposals SET state = 'accepted' WHERE id = ?", (target_id,))
+                # Show the preview this acceptance used, not the last preview requested.
+                self.conn.execute("UPDATE proposals SET state = 'accepted', preview_id = ? WHERE id = ?", (preview_id, target_id))
             # Accept bumps the case revision and a new projection revision inside _store_computed.
             # Reject and status selection bump only the case revision; the projection is unchanged.
             computed = radar.compute(self._inputs(), self._decision_rows(), captured_at=now_iso(), origin=self.origin)

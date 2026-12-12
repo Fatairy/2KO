@@ -6,6 +6,7 @@ conftest fixture makes any call to a real MCP server fail the test, so no test c
 from __future__ import annotations
 
 import asyncio
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -200,11 +201,41 @@ def test_a_reply_without_a_text_body_has_an_empty_body():
 
 
 def test_the_real_caller_reports_an_unreachable_server_as_unavailable():
+    pytest.importorskip("mcp")
     # Port 9 (discard) is closed on a normal machine: the session cannot open, so nothing is sent.
     with pytest.raises(mail.McpUnavailable) as err:
         asyncio.run(mail.McpToolCaller("http://127.0.0.1:9/mcp", timeout_s=5)._call("search_gmail_messages", {}))
     message = str(err.value)
     assert "ExceptionGroup" not in message and "python -m backend.mail serve" in message
+
+
+def _real_transport_caller(url="http://127.0.0.1:9/mcp"):
+    """The real MCP caller, reached through _call (the conftest guard only blocks __call__)."""
+    return lambda name, args: asyncio.run(mail.McpToolCaller(url, timeout_s=5)._call(name, args))
+
+
+def test_a_missing_mcp_package_is_a_refusal_not_an_unknown_outcome(monkeypatch):
+    monkeypatch.setitem(sys.modules, "mcp", None)  # the same effect as the package not being installed
+    with pytest.raises(mail.McpUnavailable) as err:
+        asyncio.run(mail.McpToolCaller("http://127.0.0.1:9/mcp")._call("send_gmail_message", {}))
+    assert "pip install -r requirements.txt" in str(err.value)
+    with pytest.raises(mail.MailNotConfigured):
+        adapter(_real_transport_caller()).send(to="a@b.invalid", subject="s", body="b")
+    with pytest.raises(mail.MailNotConfigured):
+        adapter(_real_transport_caller()).list_replies(chase_reference="[Chase C-9]", sender="a@b.invalid", since="2026-12-12T09:00:00")
+
+
+def test_a_send_without_the_mcp_package_is_recorded_as_failed(tmp_path, data_dir, monkeypatch):
+    monkeypatch.setitem(sys.modules, "mcp", None)
+    monkeypatch.setenv("GMAIL_ACCOUNT_ID", ACCOUNT)
+    monkeypatch.setattr(mail, "gmail", lambda: adapter(_real_transport_caller()))
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live", db="no-mcp.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    draft = new_draft(client)
+    sent = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()["send"]
+    assert sent["status"] == "failed"
+    assert "pip install -r requirements.txt" in sent["failureReason"]
+    assert sent["providerMessageId"] is None
 
 
 # ---------------------------------------------------------------- Reply Reader through the API

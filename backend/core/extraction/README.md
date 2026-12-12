@@ -8,7 +8,7 @@ python -I backend/core/extraction/cli.py --all --cached-only  # rebuild the bund
 python -I backend/core/extraction/cli.py check              # re-run the acceptance checks on the last bundle
 ```
 
-- **Output:** `Karim/data/derived/claims_extraction.json` (`{evidence: [...], claims: [...]}`). It's git-ignored because it holds Acme values.
+- **Output:** `.local/derived/claims_extraction.json` under the repo root (or `--out`) (`{evidence: [...], claims: [...]}`). It's git-ignored because it holds Acme values.
 - **Needs:** Python 3.12, `pymupdf openai ocrmac pillow jsonschema` (Apple Vision OCR, so macOS).
 - **Data:** read from `ACME_DATA_DIR`, default `Karim/data/raw/acme-data`.
 - **Key:** `OPENAI_API_KEY`, or `OPEN_AI_API_KEY` in `Karim/.env`.

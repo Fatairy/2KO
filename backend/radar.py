@@ -34,21 +34,27 @@ FITTED_RE = re.compile(r"fitted by supplier into\s+([A-Za-z0-9-]+)", re.IGNORECA
 STOCK_BASIS = "book stock; release unknown (no qualification evidence supplied)"
 WORKING_LABEL = "Working projection: booked deliveries and reviewed decisions"
 DELAY_LABEL = "Delay scenario: unreviewed booked supply withheld"
+EXCESS_REASON = "reviewed quantity exceeds the open PO balance"
+UNLINKED_REASON = "unlinked receipt on this PO line: installment attribution unresolved, withheld"
 
 
 # ---------------------------------------------------------------- evidence registry
 
 
 class Evidence:
-    """Collects evidence records during one computation. IDs derive from locator and excerpt."""
+    """Collects evidence records during one computation.
+
+    An ID derives from a business key (or the locator when no key is given) and the excerpt. The locator
+    carries the source row number for display only, so an unrelated row inserted above does not change IDs.
+    """
 
     def __init__(self, origin: str, captured_at: str):
         self.origin = origin
         self.captured_at = captured_at
         self.records: dict[str, dict[str, Any]] = {}
 
-    def add(self, source_type: str, locator: str, excerpt: str, observed_at: str | None = None) -> str:
-        eid = "ev-" + hashlib.sha256(f"{locator}|{excerpt}".encode("utf-8")).hexdigest()[:12]
+    def add(self, source_type: str, locator: str, excerpt: str, observed_at: str | None = None, *, key: str | None = None) -> str:
+        eid = "ev-" + hashlib.sha256(f"{key or locator}|{excerpt}".encode("utf-8")).hexdigest()[:12]
         self.records.setdefault(
             eid,
             {
@@ -137,9 +143,13 @@ def compute(
 
     # 1. Stock cut and source clock -------------------------------------------------
     plant_stock = [s for s in inputs["stock"] if s["site"] == plant]
-    if not plant_stock:
+    issues = [i for i in inputs.get("data_issues", []) if i["plant"] == plant]
+    # A stock row with a blank quantity still names the latest snapshot date; it is just unusable.
+    stock_dates = [date.fromisoformat(s["snapshot_date"]) for s in plant_stock]
+    stock_dates += [date.fromisoformat(i["snapshot_date"]) for i in issues if i["kind"] == "stock"]
+    if not stock_dates:
         raise ValueError(f"no stock snapshot rows for plant {plant}")
-    stock_date = max(date.fromisoformat(s["snapshot_date"]) for s in plant_stock)
+    stock_date = max(stock_dates)
     timed = [s["snapshot_at"] for s in plant_stock if s["snapshot_date"] == stock_date.isoformat() and s.get("snapshot_at")]
     # A timed snapshot cuts at its time; a date-only snapshot cuts at the end of its date.
     stock_cut = datetime.fromisoformat(max(timed)) if timed else datetime.combine(stock_date, time(23, 59, 59))
@@ -218,6 +228,25 @@ def compute(
                     "kind": "parts_cross_check",
                     "detail": f"{part_id}: BOM gives {computed}/day, Parts sheet gives {part['use_per_day']}/day",
                 })
+
+    # Rows with a blank or invalid quantity (import_acme). Only a required row makes its material unavailable (plan
+    # section 3 item 7): the selected stock date, open PO lines, and receipts that affect an open balance or post-cut
+    # credit. Any other such row is a diagnostic only.
+    open_lines = {(p["po_number"], p["po_line"]) for p in inputs["pos"] if p["status"] == "open"}
+    open_lines.update(tuple(i["po_key"]) for i in issues if i["kind"] == "po" and i["status"] == "open")
+    data_missing: dict[str, str] = {}
+    for issue in issues:
+        if issue["kind"] == "stock":
+            required = date.fromisoformat(issue["snapshot_date"]) == stock_date
+        elif issue["kind"] == "po":
+            required = issue["status"] == "open"
+        else:
+            required = (issue["gr_date"] is not None and date.fromisoformat(issue["gr_date"]) >= stock_date) or (
+                issue["po_key"] is not None and tuple(issue["po_key"]) in open_lines)
+        note = "required for this forecast" if required else "not required for this forecast"
+        diagnostics.append({"kind": "data_missing", "detail": f"{issue['row']}: {issue['detail']} ({note})"})
+        if required:
+            data_missing.setdefault(issue["material_id"], f"data missing: {issue['detail']} ({issue['row']})")
 
     # 3. Stock per material (book stock, lots counted once) ------------------------------
     stock_by_material: dict[str, dict[str, Any]] = {}
@@ -315,13 +344,13 @@ def compute(
             matched = [r for r in refs if r["part_id"] == po["material_id"] and r["supplier_name"] == supplier_name]
             aid = f"{po['po_number']}/{po['po_line']}@{ship['shipment_id']}"
             ev_ids = [
-                ev.add("purchase_order", po["row"], f"PO {po['po_number']} line {po['po_line']}: {po['material_id']} x{po['quantity']}, status {po['status']}, promised {po['promised_date']}"),
-                ev.add("shipment", ship["row"], f"{ship['shipment_id']} {ship['reference']} to {ship['destination']} ({ship['dest_site']}), eta {ship['eta']['value'] if ship['eta'] else 'unknown'}, status {ship['status']}", (ship.get('updated_at') or {}).get('value')),
+                ev.add("purchase_order", po["row"], f"PO {po['po_number']} line {po['po_line']}: {po['material_id']} x{po['quantity']}, status {po['status']}, promised {po['promised_date']}", key=f"po|{po['po_number']}|{po['po_line']}"),
+                ev.add("shipment", ship["row"], f"{ship['shipment_id']} {ship['reference']} to {ship['destination']} ({ship['dest_site']}), eta {ship['eta']['value'] if ship['eta'] else 'unknown'}, status {ship['status']}", (ship.get('updated_at') or {}).get('value'), key=f"shipment|{ship['shipment_id']}"),
             ]
             for r in matched:
-                ev_ids.append(ev.add("inbound", r["row"], f"Inbound {r['reference']}: {r['part_id']} x{r['quantity']}, {r['status']}"))
+                ev_ids.append(ev.add("inbound", r["row"], f"Inbound {r['reference']}: {r['part_id']} x{r['quantity']}, {r['status']}", key=f"inbound|{r['reference']}|{r['part_id']}|{r['supplier_name']}"))
             if receipt_rows.get(key):
-                ev_ids.append(ev.add("goods_receipt", receipt_rows[key][0], f"receipts already posted against {po['po_number']}/{po['po_line']}: {received.get(key, 0)}"))
+                ev_ids.append(ev.add("goods_receipt", receipt_rows[key][0], f"receipts already posted against {po['po_number']}/{po['po_line']}: {received.get(key, 0)}", key=f"receipts-posted|{po['po_number']}|{po['po_line']}"))
 
             reason = None
             milestone = "dock_eta" if ship["destination"] == plant and ship["dest_site"] == plant else "port_eta"
@@ -350,21 +379,76 @@ def compute(
                 "promised": po["promised_date"],
             }
 
-    # Unlinked post-cut receipts withhold their PO line's installment until attributable evidence
-    # says which quantity was fulfilled. A valid link (same PO line and material) lifts the hold.
+    # 5. Reviewed decisions replace an allocation's booked supply ------------------------
+    decisions = list(decisions)
+    reviewed: dict[str, dict[str, Any]] = {}
+    for dec in decisions:
+        if dec.get("target_type") == "proposal" and dec.get("decision") == "accept":
+            reviewed[dec["allocation_id"]] = dec
+    if preview is not None:
+        reviewed[preview["allocation_id"]] = preview
+
+    # A receipt is linked only when the named installment exists in the current decisions on an allocation of
+    # the same PO line and material: a booked installment when the allocation is not reviewed, otherwise one of
+    # its reviewed installments. Any other link is treated as unlinked.
+    valid_installments: set[str] = set()
+    for aid in allocations:
+        dec = reviewed.get(aid)
+        if dec is None:
+            valid_installments.add(f"{aid}#booked")
+        else:
+            valid_installments.update(f"{aid}#review-{dec['id']}-{n}" for n in range(1, len(dec["installments"]) + 1))
+
+    def linked_installment(gr_number: str, po_key: tuple[str, str], material: str) -> str | None:
+        link = link_by_receipt.get(gr_number)
+        if not link:
+            return None
+        installment = link.get("installmentId", "")
+        target = allocations.get(installment.split("#")[0])
+        if installment not in valid_installments or target is None:
+            return None
+        if target["po_key"] != po_key or target["material_id"] != material:
+            return None
+        return installment
+
+    # A valid link delivers its reviewed installment: the receipt is already credited as stock (or is in the stock
+    # cut), so the installment is reduced by the receipt quantity and retired at zero.
+    retired_by_installment: dict[str, int] = {}
+    for (gr_number, key), rows in po_receipts.items():
+        installment = linked_installment(gr_number, key, rows[0]["material_id"])
+        if installment is None or len({r["qty_received"] for r in rows}) > 1:
+            continue
+        retired_by_installment[installment] = retired_by_installment.get(installment, 0) + rows[0]["qty_received"]
+
+    # Unlinked receipts withhold their PO line's installments until attributable evidence says which quantity
+    # was fulfilled (section 3 item 4). A reviewed split is withheld only when its remaining quantity (after valid
+    # links retire their installments) exceeds the line's open balance, because only then does an unlinked receipt
+    # overlap reviewed units; a split that fits the balance is credited. A booked allocation is held only for an
+    # unlinked post-cut receipt: its balance already excludes receipts that are in stock.
+    unlinked_lines: set[tuple[str, str]] = {
+        key for (gr_number, key), rows in po_receipts.items() if linked_installment(gr_number, key, rows[0]["material_id"]) is None
+    }
+
+    def reviewed_remaining(aid: str) -> int:
+        dec = reviewed[aid]
+        return sum(
+            max(row["quantity"] - retired_by_installment.get(f"{aid}#review-{dec['id']}-{n}", 0), 0)
+            for n, row in enumerate(dec["installments"], start=1)
+        )
+
     lines_held: set[tuple[str, str]] = set()
     for gr_number, rec in receipt_credit.items():
-        if rec["po_key"] is None:
-            continue
-        link = link_by_receipt.get(gr_number)
-        if link and link.get("installmentId", "").split("#")[0] in allocations:
-            target = allocations[link["installmentId"].split("#")[0]]
-            if target["po_key"] == rec["po_key"] and target["material_id"] == rec["material_id"]:
-                continue
-        lines_held.add(rec["po_key"])
+        if rec["po_key"] is not None and linked_installment(gr_number, rec["po_key"], rec["material_id"]) is None:
+            lines_held.add(rec["po_key"])
+    held_allocs: set[str] = set()
     for aid, alloc in allocations.items():
-        if alloc["po_key"] in lines_held and alloc["excluded_reason"] is None:
-            alloc["excluded_reason"] = "unlinked receipt on this PO line: installment attribution unresolved, withheld"
+        if reviewed.get(aid) is not None:
+            if alloc["po_key"] in unlinked_lines and reviewed_remaining(aid) > alloc["balance"]:
+                alloc["excluded_reason"] = UNLINKED_REASON
+                held_allocs.add(aid)
+        elif alloc["po_key"] in lines_held and alloc["excluded_reason"] is None:
+            alloc["excluded_reason"] = UNLINKED_REASON
+            held_allocs.add(aid)
 
     for aid, alloc in allocations.items():
         if alloc["po_key"] in conflict_lines and alloc["excluded_reason"] is None:
@@ -379,15 +463,6 @@ def compute(
         if len(aids) > 1 or sum(allocations[a]["balance"] for a in aids) > allocations[aids[0]]["balance"]:
             for aid in aids:
                 allocations[aid]["excluded_reason"] = "several shipments or more than the open PO balance; withheld until a reviewed decision"
-
-    # 5. Reviewed decisions replace an allocation's booked supply ------------------------
-    decisions = list(decisions)
-    reviewed: dict[str, dict[str, Any]] = {}
-    for dec in decisions:
-        if dec.get("target_type") == "proposal" and dec.get("decision") == "accept":
-            reviewed[dec["allocation_id"]] = dec
-    if preview is not None:
-        reviewed[preview["allocation_id"]] = preview
 
     # 6. Installments: booked (working only) and reviewed (both projections) -------------
     def installment_record(alloc: dict[str, Any], *, reviewed_dec: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -422,32 +497,76 @@ def compute(
             })
         return out
 
+    records_by_alloc: dict[str, list[dict[str, Any]]] = {}
+    for aid, alloc in allocations.items():
+        dec = reviewed.get(aid)
+        if dec is not None:
+            if aid in held_allocs:
+                continue
+            records = installment_record(alloc, reviewed_dec=dec)
+            for rec in records:
+                rec["quantity"] -= retired_by_installment.get(rec["id"], 0)
+            records = [rec for rec in records if rec["quantity"] > 0]
+        elif alloc["excluded_reason"] is None:
+            records = installment_record(alloc, reviewed_dec=None)
+        else:
+            continue
+        for rec in records:
+            rec["overdue"] = is_overdue({"value": rec["dock_eta"], "timed": rec["timed"]}, as_of)
+        records_by_alloc[aid] = records
+
+    # Credited supply on one PO line may not exceed its open balance. Reviewed and booked allocations share it,
+    # earliest arrival first (the earliest credited installment, then the allocation's ETA, then allocation order).
+    # A whole allocation that no longer fits is excluded with the reason; installments are never trimmed.
+    # Overdue installments earn no credit and do not use the balance. The delay scenario has no booked supply.
+    order = {aid: n for n, aid in enumerate(allocations)}
+
+    def fit_by_line(include_booked: bool) -> tuple[dict[str, list[dict[str, Any]]], set[str]]:
+        by_line: dict[tuple[str, str], list[tuple[datetime, datetime, int, str, int]]] = {}
+        for aid, records in records_by_alloc.items():
+            if not include_booked and reviewed.get(aid) is None:
+                continue
+            alloc = allocations[aid]
+            credited = [rec for rec in records if not rec["overdue"]]
+            first = min((eta_instant({"value": rec["dock_eta"], "timed": rec["timed"]}) for rec in credited), default=datetime.max)
+            arrival = eta_instant(alloc["eta"]) if alloc["eta"] else datetime.max
+            need = sum(rec["quantity"] for rec in credited)
+            by_line.setdefault(alloc["po_key"], []).append((first, arrival, order[aid], aid, need))
+        kept: dict[str, list[dict[str, Any]]] = {}
+        excess: set[str] = set()
+        for items in by_line.values():
+            remaining = allocations[items[0][3]]["balance"]
+            for _first, _arrival, _order, aid, need in sorted(items, key=lambda t: t[:3]):
+                if need <= remaining:
+                    remaining -= need
+                    kept[aid] = records_by_alloc[aid]
+                else:
+                    excess.add(aid)
+        return kept, excess
+
+    working_kept, working_excess = fit_by_line(include_booked=True)
+    delay_kept, _ = fit_by_line(include_booked=False)
+
     working_inst: dict[str, list[dict[str, Any]]] = {}
     delay_inst: dict[str, list[dict[str, Any]]] = {}
     allocation_views: dict[str, list[dict[str, Any]]] = {}
     for aid, alloc in allocations.items():
+        allocation_views.setdefault(alloc["material_id"], []).append(alloc)
+        if aid in working_excess:
+            alloc["excluded_reason"] = EXCESS_REASON
+            continue
+        if aid not in working_kept:
+            continue
         mat = alloc["material_id"]
-        dec = reviewed.get(aid)
-        allocation_views.setdefault(mat, []).append(alloc)
-        if dec is not None:
-            total = sum(r["quantity"] for r in dec["installments"])
-            if total > alloc["balance"]:
-                alloc["excluded_reason"] = "reviewed quantity exceeds the open PO balance"
-                continue
-            records = installment_record(alloc, reviewed_dec=dec)
-            for rec in records:
-                eta = {"value": rec["dock_eta"], "timed": rec["timed"]}
-                rec["overdue"] = is_overdue(eta, as_of)
-            working_inst.setdefault(mat, []).extend(records)
-            delay_inst.setdefault(mat, []).extend(records)
-            alloc["reviewed"] = True
-            alloc["unconfirmed"] = alloc["balance"] - total
-        elif alloc["excluded_reason"] is None:
-            rec = installment_record(alloc, reviewed_dec=None)[0]
-            rec["overdue"] = is_overdue(alloc["eta"], as_of)
-            working_inst.setdefault(mat, []).append(rec)
-            alloc["reviewed"] = False
-            alloc["unconfirmed"] = 0
+        kept = [rec for rec in working_kept[aid] if rec["quantity"] > 0]
+        is_reviewed = reviewed.get(aid) is not None
+        alloc["reviewed"] = is_reviewed
+        alloc["unconfirmed"] = max(alloc["balance"] - sum(rec["quantity"] for rec in kept), 0) if is_reviewed else 0
+        working_inst.setdefault(mat, []).extend(kept)
+    for aid, records in delay_kept.items():
+        kept = [rec for rec in records if rec["quantity"] > 0]
+        if kept:
+            delay_inst.setdefault(allocations[aid]["material_id"], []).extend(kept)
 
     # Post-cut receipts enter both projections as stock inflows, dated by the receipt day
     # (date-only, so they count at the next cutoff).
@@ -462,7 +581,7 @@ def compute(
             "quantity": rec["qty"],
             "reviewed": False,
             "overdue": False,
-            "evidence_ids": [ev.add("goods_receipt", rec["row"], f"goods receipt {gr_number}: {rec['qty']} units on {rec['gr_date']}, after the stock cut")],
+            "evidence_ids": [ev.add("goods_receipt", rec["row"], f"goods receipt {gr_number}: {rec['qty']} units on {rec['gr_date']}, after the stock cut", key=f"receipt|{gr_number}")],
         }
         working_inst.setdefault(rec["material_id"], []).append(inst)
         delay_inst.setdefault(rec["material_id"], []).append({**inst, "id": inst["id"]})
@@ -488,8 +607,8 @@ def compute(
                 and STATUS_RANK[tracker_status] <= STATUS_RANK[export_status]):
             continue
         version = f"conf-{ship['shipment_id']}-{_sha(f'{tracker_status}|{export_status}|{tracker['observed_at']}')}"
-        t_ev = ev.add("tracker", tracker["row"], f"Tracker {ship['shipment_id']}: status '{tracker['status']}', ETA {tracker['eta']['value'] if tracker['eta'] else 'unknown'}, observation time unknown")
-        e_ev = ev.add("shipment", ship["row"], f"Shipment export {ship['shipment_id']}: status '{ship['status']}', updated {(ship.get('updated_at') or {}).get('value')}", (ship.get('updated_at') or {}).get('value'))
+        t_ev = ev.add("tracker", tracker["row"], f"Tracker {ship['shipment_id']}: status '{tracker['status']}', ETA {tracker['eta']['value'] if tracker['eta'] else 'unknown'}, observation time unknown", key=f"tracker|{ship['shipment_id']}")
+        e_ev = ev.add("shipment", ship["row"], f"Shipment export {ship['shipment_id']}: status '{ship['status']}', updated {(ship.get('updated_at') or {}).get('value')}", (ship.get('updated_at') or {}).get('value'), key=f"shipment-export|{ship['shipment_id']}")
         claims = [
             {"id": f"{version}#tracker", "scope": "shipment", "poLineId": None, "shipmentId": ship["shipment_id"],
              "type": "shipment_status", "status": tracker_status, "date": None, "time": None, "quantity": None,
@@ -521,11 +640,11 @@ def compute(
         if not has_demand:
             continue
         case_id = f"{plant}:{mat}:{week}"
-        unavailable = None
+        unavailable = data_missing.get(mat)
         stock_total = 0
         stock_ev: list[str] = []
         if mat in unknown_bom:
-            unavailable = unknown_bom[mat]
+            unavailable = unavailable or unknown_bom[mat]
         if mat not in stock_by_material:
             unavailable = unavailable or "no current stock row for this material in the latest snapshot"
         else:
@@ -537,19 +656,19 @@ def compute(
             else:
                 stock_total = sum(next(iter(v)) for v in lots.values())
             for srow in stock_by_material[mat]["rows"]:
-                stock_ev.append(ev.add("stock", srow["row"], f"{srow['material_id']} batch {srow['batch'] or '(blank)'}: {srow['quantity']} on {srow['snapshot_date']}"))
+                stock_ev.append(ev.add("stock", srow["row"], f"{srow['material_id']} batch {srow['batch'] or '(blank)'}: {srow['quantity']} on {srow['snapshot_date']}", key=f"stock|{srow['material_id']}|{srow['batch']}|{srow['snapshot_date']}"))
             if stock_total < 0:
                 unavailable = unavailable or "negative stock"
 
         demand_ev: list[str] = []
         for product, rows in (demand_rows.get(mat, {}).get("products", {}).items()):
             if product in plan_rows:
-                demand_ev.append(ev.add("plan", plan_rows[product], f"{product}: {product_pumps[product]} pumps per day"))
+                demand_ev.append(ev.add("plan", plan_rows[product], f"{product}: {product_pumps[product]} pumps per day", key=f"plan|{product}"))
             for row in rows:
-                demand_ev.append(ev.add("bom", row["row"], f"{row['parent_id']} uses {row['child_id']} x{row['qty_per']} valid {row['valid_from']} to {row['valid_to']}"))
+                demand_ev.append(ev.add("bom", row["row"], f"{row['parent_id']} uses {row['child_id']} x{row['qty_per']} valid {row['valid_from']} to {row['valid_to']}", key=f"bom|{row['parent_id']}|{row['child_id']}|{row['valid_from']}|{row['valid_to']}"))
         for note_row in inputs["supplier_notes"]:
             if note_row["component_id"] == mat and FITTED_RE.search(note_row["note"]):
-                demand_ev.append(ev.add("supplier_note", note_row["row"], note_row["note"]))
+                demand_ev.append(ev.add("supplier_note", note_row["row"], note_row["note"], key=f"supplier-note|{note_row['component_id']}"))
 
         def project(installments: list[dict[str, Any]], label: str) -> dict[str, Any] | None:
             if unavailable:

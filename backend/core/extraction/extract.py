@@ -31,17 +31,21 @@ CACHE = pathlib.Path(os.environ.get("TWOKO_CACHE", pathlib.Path.home() / ".2ko/c
 
 
 def data_dir():
-    for p in (os.environ.get("ACME_DATA_DIR"), REPO / "Karim/data/raw/acme-data",
-              "/Users/kiko/Desktop/2KO/Karim/data/raw/acme-data"):
+    for p in (os.environ.get("ACME_DATA_DIR"), REPO / "Karim/data/raw/acme-data"):
         if p and pathlib.Path(p).is_dir():
             return pathlib.Path(p)
     raise SystemExit("set ACME_DATA_DIR to the acme-data folder")
 
 
+def default_out():
+    """Default bundle path. Git-ignored under the repo root, since it holds Acme values; pass --out to choose another."""
+    return REPO / ".local/derived/claims_extraction.json"
+
+
 def api_key():
     if os.environ.get("OPENAI_API_KEY"):
         return os.environ["OPENAI_API_KEY"]
-    for env in (REPO / "Karim/.env", pathlib.Path("/Users/kiko/Desktop/2KO/Karim/.env")):
+    for env in (REPO / ".env", REPO / "Karim/.env"):
         if env.exists():
             for line in env.read_text().splitlines():
                 m = re.match(r"\s*OPEN_?AI_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)
@@ -124,6 +128,12 @@ def model_input(kind, path):
 _client = None
 
 
+def require_paid_permission():
+    """Real fields leave the machine only with the organizer's permission: the same rule as the app."""
+    if os.environ.get("OPENAI_REAL_FIELDS_PERMITTED") != "yes":
+        raise SystemExit("OPENAI_REAL_FIELDS_PERMITTED=yes is required before any paid extraction call")
+
+
 def read_document(kind, path, rel):
     """-> (prediction dict, cost record). Cached by file hash + model + prompt version."""
     global _client
@@ -133,6 +143,7 @@ def read_document(kind, path, rel):
     if f.exists():
         c = json.loads(f.read_text())
         return c["pred"], dict(c["cost"], cached=True)
+    require_paid_permission()
     if _client is None:
         from openai import OpenAI
         _client = OpenAI(api_key=api_key())
