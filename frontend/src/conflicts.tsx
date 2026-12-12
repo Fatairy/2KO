@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, type CaseDetail, type Conflict, type Evidence, type Milestone } from './api';
 import { Badge, SourceLink, domId, type Perform } from './components';
 import { claimSourceLabel, claimStatusLabel, formatStampShort } from './format';
@@ -99,11 +99,17 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
       </header>
       <p>{conflictIntro(claims, open)}</p>
 
-      <div className="claims" role="list" aria-label="The two sources">
-        {claims.map((claim) => {
+      <div className={`claims${claims.length === 2 ? ' claims-pair' : ''}`} role="list" aria-label="The two sources">
+        {claims.map((claim, index) => {
           const chosen = conflict.selectedClaimId === claim.id;
           return (
-            <div className={`claim${chosen ? ' claim-selected' : ''}`} role="listitem" key={claim.id}>
+            <Fragment key={claim.id}>
+            {index === 1 && claims.length === 2 && (
+              <span className="delta" aria-hidden="true">
+                {claims[0].status === claims[1].status ? '=' : '≠'}
+              </span>
+            )}
+            <div className={`claim${chosen ? ' claim-selected' : ''}`} role="listitem">
               <h4>{claimSourceLabel(claim.source)}</h4>
               <p className="claim-status">{claimStatusLabel(claim.status)}</p>
               <p className="muted small">{claim.observedAt ? `Observed ${formatStampShort(claim.observedAt)}` : 'Observation time unknown'}</p>
@@ -120,6 +126,7 @@ function ConflictCard({ conflict, detail, busy, perform, applyCase, evidenceById
               </p>
               {chosen && <Badge tone="ok">Chosen</Badge>}
             </div>
+            </Fragment>
           );
         })}
       </div>

@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { api, ApiError, WriteCancelled, type CaseDetail, type CaseList, type CaseSummary, type Mode, type RefreshSource } from './api';
-import { Badge, Disclosure, NoticeBanner, TableScroll, type NoticeState } from './components';
-import { describeError, formatDayShort, formatNumber, formatStampShort, partName, plantName, riskLabel, weekOfCaseId } from './format';
+import { CasePage } from './CasePage';
+import { NoticeBanner, type NoticeState } from './components';
+import { describeError, formatNumber, formatStampShort, partName, riskLabel } from './format';
 import { useWriter } from './operatorToken';
-import { riskSentence } from './story';
-import { boardMax, MiniBoard } from './weekboard';
+import { QueueStrip } from './weekboard';
 
-interface QueuePageProps {
+interface LineBoardProps {
   list: CaseList | null;
   listError: string | null;
   mode: Mode | null;
   onListChanged: () => Promise<void>;
+  /** The part opened from the route; without one the first part at risk opens. */
+  caseId: string | null;
+  /** Every part's detail, loaded once by the shell for all pages. */
+  details: Map<string, CaseDetail>;
 }
 
 const SOURCE_LABEL: Record<RefreshSource, string> = {
@@ -18,33 +22,11 @@ const SOURCE_LABEL: Record<RefreshSource, string> = {
   portal: 'Refresh from portal',
 };
 
-/** Loads each part's detail once per revision so the home page can draw boards and Friday stock. */
-function useDetails(list: CaseList | null): Map<string, CaseDetail> {
-  const [details, setDetails] = useState<Map<string, CaseDetail>>(new Map());
-  const key = list ? list.cases.map((c) => `${c.id}:${c.revision}:${c.reviewState}:${list.snapshotId}`).join('|') : '';
-  useEffect(() => {
-    if (!list) return;
-    let live = true;
-    void Promise.allSettled(list.cases.map((c) => api.getCase(c.id))).then((results) => {
-      if (!live) return;
-      const next = new Map<string, CaseDetail>();
-      for (const r of results) if (r.status === 'fulfilled') next.set(r.value.id, r.value);
-      setDetails(next);
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return details;
-}
-
-export function QueuePage({ list, listError, mode, onListChanged }: QueuePageProps) {
+/** Reload buttons and their outcome, shared by the queue header. */
+function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
   const write = useWriter();
   const [busy, setBusy] = useState<RefreshSource | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
-  const details = useDetails(list);
-
   const refresh = async (source: RefreshSource) => {
     setBusy(source);
     setNotice(null);
@@ -63,195 +45,137 @@ export function QueuePage({ list, listError, mode, onListChanged }: QueuePagePro
       }
       await onListChanged();
     } catch (err) {
-      if (err instanceof WriteCancelled) {
-        setNotice({ tone: 'error', text: err.message });
-      } else if (err instanceof ApiError && err.status === 409) {
-        setNotice({ tone: 'error', text: `${err.message}. A reload is already running. Wait for it to finish, then try again.` });
-      } else {
-        setNotice({ tone: 'error', text: describeError(err) });
-      }
+      if (err instanceof WriteCancelled) setNotice({ tone: 'error', text: err.message });
+      else if (err instanceof ApiError && err.status === 409) setNotice({ tone: 'error', text: `${err.message}. A reload is already running. Wait for it to finish, then try again.` });
+      else setNotice({ tone: 'error', text: describeError(err) });
     } finally {
       setBusy(null);
     }
   };
-
-  const cases = list?.cases ?? [];
-  const attention = cases.filter((c) => c.risk !== 'clear');
-  const covered = cases.filter((c) => c.risk === 'clear');
-  const reviewRows = cases.filter((c) => c.reviewState !== 'none');
-  const last = list?.lastRefresh ?? null;
-
-  const week = useMemo(() => {
-    const first = cases[0];
-    if (!first) return null;
-    const days = details.get(first.id)?.working?.days ?? details.get(first.id)?.comparison?.days ?? [];
-    const n = weekOfCaseId(first.id);
-    if (days.length === 0) return n ? `week ${n}` : null;
-    const from = formatDayShort(days[0].date).split(' ');
-    const to = formatDayShort(days[days.length - 1].date).split(' ');
-    return `${n ? `week ${n}, ` : ''}${from[1]} ${from[2] !== to[2] ? `${from[2]} ` : ''}to ${to[1]} ${to[2]}`;
-  }, [cases, details]);
-
-  const plant = cases[0] ? plantName(cases[0].plant) : 'Hamburg plant';
-  const noData = list !== null && list.cases.length === 0;
-
-  return (
-    <>
-      <header className="page-head">
-        <h1>This week at {plant.replace(/ plant$/, '')}</h1>
-        {week && <p className="lede">{plant}, {week}</p>}
-      </header>
-
-      <section className="freshness" aria-label="Data freshness">
-        <p>
-          {list?.asOf ? (
-            <>
-              Forecast from <strong>{formatStampShort(list.asOf)}</strong>
-              {last?.lastSuccessfulAt ? `. Reloaded ${formatStampShort(last.lastSuccessfulAt)}.` : '.'}
-            </>
-          ) : list ? (
-            'No plant data has been loaded yet.'
-          ) : (
-            'Loading the forecast…'
-          )}
-        </p>
-        <div className="actions">
-          <button type="button" className={`btn${noData ? ' primary' : ''}`} disabled={busy !== null} aria-busy={busy === 'local'} onClick={() => void refresh('local')}>
-            {busy === 'local' ? 'Reloading…' : SOURCE_LABEL.local}
-          </button>
-          {mode === 'live' && (
-            <button type="button" className="btn" disabled={busy !== null} aria-busy={busy === 'portal'} onClick={() => void refresh('portal')}>
-              {busy === 'portal' ? 'Refreshing…' : SOURCE_LABEL.portal}
-            </button>
-          )}
-        </div>
-      </section>
-      <NoticeBanner notice={notice} />
-      {last && last.result === 'failed' && !notice && (
-        <div className="notice notice-error" role="status">
-          The last reload failed{last.errorCode ? ` (${last.errorCode})` : ''}. The earlier forecast is still shown.
-        </div>
-      )}
-
-      {listError && (
-        <div className="notice notice-error" role="alert">
-          The parts could not be loaded: {listError} Check that the backend is running, then reload the page.
-        </div>
-      )}
-      {!list && !listError && <p role="status">Loading the parts…</p>}
-      {noData && (
-        <div className="empty">
-          <h2>No plant data yet</h2>
-          <p>Reload plant data to see this week’s risks.</p>
-        </div>
-      )}
-
-      {list && cases.length > 0 && (
-        <>
-          <section aria-labelledby="attention-title">
-            <h2 id="attention-title">
-              {attention.length === 0 ? 'Nothing is short this week' : `${attention.length} ${attention.length === 1 ? 'part needs' : 'parts need'} attention this week`}
-            </h2>
-            {attention.length > 0 && (
-              <ul className="attention-list">
-                {attention.map((c) => (
-                  <AttentionRow key={c.id} summary={c} detail={details.get(c.id) ?? null} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {reviewRows.length > 0 && (
-            <ul className="review-list" aria-label="Open reviews">
-              {reviewRows.map((c) => (
-                <ReviewRow key={c.id} summary={c} detail={details.get(c.id) ?? null} />
-              ))}
-            </ul>
-          )}
-
-          {covered.length > 0 && (
-            <Disclosure title={`${covered.length} ${covered.length === 1 ? 'part is' : 'parts are'} covered all week`} hint="Friday stock and next dock arrival">
-              <TableScroll label="Covered parts">
-                <table className="data-table">
-                  <caption className="sr-only">Parts that are covered all week</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Part</th>
-                      <th scope="col" className="num">Left on Friday</th>
-                      <th scope="col">Next dock arrival</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {covered.map((c) => {
-                      const days = details.get(c.id)?.working?.days;
-                      const friday = days?.[days.length - 1];
-                      return (
-                        <tr key={c.id}>
-                          <th scope="row">
-                            <a href={`#/cases/${encodeURIComponent(c.id)}`}>{partName(c)}</a>
-                            <span className="muted small"> {c.materialId}</span>
-                          </th>
-                          <td className="num">{friday ? formatNumber(friday.closing) : '-'}</td>
-                          <td>{c.nextDockEta ? formatStampShort(c.nextDockEta) : 'None booked'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
-            </Disclosure>
-          )}
-        </>
-      )}
-    </>
-  );
+  return { busy, notice, refresh };
 }
 
-function AttentionRow({ summary: c, detail }: { summary: CaseSummary; detail: CaseDetail | null }) {
-  const href = `#/cases/${encodeURIComponent(c.id)}`;
-  // Show the late case when the risk only appears if deliveries are late; otherwise the working forecast is the short one.
-  const forecast = c.risk === 'conditional' ? detail?.comparison ?? null : detail?.working ?? detail?.comparison ?? null;
-  const max = detail ? boardMax(detail.working, detail.comparison) : 1;
-  const tone = c.risk === 'shortage' ? 'risk' : 'warn';
+/** Raj's line board: every part with its week strip on the left, the open part on the right. */
+export function LineBoard({ list, listError, mode, onListChanged, caseId, details }: LineBoardProps) {
+  const { busy, notice, refresh } = useRefresh(list, onListChanged);
+  const cases = list?.cases ?? [];
+  const attention = cases.filter((c) => c.risk !== 'clear' || c.reviewState !== 'none');
+  const covered = cases.filter((c) => !attention.includes(c));
+  const selected = caseId ?? attention[0]?.id ?? cases[0]?.id ?? null;
+  const noData = list !== null && cases.length === 0;
+  const last = list?.lastRefresh ?? null;
+  const reload = (
+    <div className="queue-actions">
+      <button type="button" className={`btn small-btn${noData ? ' primary' : ''}`} disabled={busy !== null} aria-busy={busy === 'local'} onClick={() => void refresh('local')}>
+        {busy === 'local' ? 'Reloading…' : SOURCE_LABEL.local}
+      </button>
+      {mode === 'live' && (
+        <button type="button" className="btn small-btn" disabled={busy !== null} aria-busy={busy === 'portal'} onClick={() => void refresh('portal')}>
+          {busy === 'portal' ? 'Refreshing…' : SOURCE_LABEL.portal}
+        </button>
+      )}
+    </div>
+  );
+
   return (
-    <li className="attention">
-      <div className="attention-main">
-        <h3>
-          <a href={href}>{partName(c)}</a> <span className="part-id">{c.materialId}</span>
-        </h3>
-        <p className="attention-story">{riskSentence(c, detail)}</p>
-        {c.unavailableReason && c.risk === 'unavailable' && <p className="muted small">Missing: {c.unavailableReason}</p>}
-        {forecast && (
-          <div className="mini-wrap">
-            <MiniBoard forecast={forecast} max={max} label={c.risk === 'conditional' ? 'Week if the booked delivery is late' : 'Week forecast'} />
-            {c.risk === 'conditional' && <p className="muted small">The week if the booked delivery is late</p>}
+    <div className="lineboard">
+      <section className="panel queue" aria-labelledby="queue-title">
+        <header className="panel-head queue-head">
+          <h2 id="queue-title">
+            {list === null
+              ? 'Parts'
+              : attention.length === 0
+                ? 'Nothing needs you this week'
+                : `${attention.length} ${attention.length === 1 ? 'part needs' : 'parts need'} you`}
+          </h2>
+          {reload}
+        </header>
+        <NoticeBanner notice={notice} />
+        {last && last.result === 'failed' && !notice && (
+          <div className="notice notice-error" role="status">
+            The last reload failed{last.errorCode ? ` (${last.errorCode})` : ''}. The earlier forecast is still shown.
           </div>
         )}
+        {listError && (
+          <div className="notice notice-error" role="alert">
+            The parts could not be loaded: {listError} Check that the backend is running, then reload the page.
+          </div>
+        )}
+        {!list && !listError && (
+          <ul className="queue-list" aria-busy="true" aria-label="Loading parts">
+            {[0, 1, 2, 3].map((n) => (
+              <li key={n} className="queue-skeleton" aria-hidden="true">
+                <span />
+                <span />
+              </li>
+            ))}
+          </ul>
+        )}
+        {noData && (
+          <div className="empty">
+            <p className="empty-title">No plant data yet</p>
+            <p className="muted">Reload plant data to see which parts run short this week.</p>
+          </div>
+        )}
+        {cases.length > 0 && (
+          <>
+            <ul className="queue-list" aria-label="Parts that need attention">
+              {attention.map((c) => (
+                <QueueItem key={c.id} summary={c} detail={details.get(c.id) ?? null} selected={c.id === selected} />
+              ))}
+            </ul>
+            {covered.length > 0 && (
+              <details className="queue-more" open={covered.some((c) => c.id === selected) || undefined}>
+                <summary className="queue-group">Covered all week · {covered.length}</summary>
+                <ul className="queue-list" aria-label="Parts covered all week">
+                  {covered.map((c) => (
+                    <QueueItem key={c.id} summary={c} detail={details.get(c.id) ?? null} selected={c.id === selected} />
+                  ))}
+                </ul>
+              </details>
+            )}
+            <p className="queue-foot muted small">{list?.asOf ? `Forecast from ${formatStampShort(list.asOf)}` : ''}</p>
+          </>
+        )}
+      </section>
+      <div className="case-col">
+        {selected ? (
+          <CasePage key={selected} caseId={selected} mode={mode} onChanged={() => void onListChanged()} />
+        ) : (
+          list && (
+            <div className="panel empty">
+              <p className="empty-title">Open a part</p>
+              <p className="muted">Each part shows its week, what to do next and the source of every number.</p>
+            </div>
+          )
+        )}
       </div>
-      <div className="attention-side">
-        <Badge tone={tone}>{riskLabel(c.risk)}</Badge>
-        <a className="btn primary" href={href} aria-label={`Open ${partName(c)}`}>
-          Open
-        </a>
-      </div>
-    </li>
+    </div>
   );
 }
 
-function ReviewRow({ summary: c, detail }: { summary: CaseSummary; detail: CaseDetail | null }) {
+function QueueItem({ summary: c, detail, selected }: { summary: CaseSummary; detail: CaseDetail | null; selected: boolean }) {
   const href = `#/cases/${encodeURIComponent(c.id)}`;
-  const open = detail ? detail.conflicts.filter((x) => x.status === 'open').length : null;
-  const text =
-    c.reviewState === 'conflict_open'
-      ? open === null
-        ? `Two sources disagree about a shipment (${partName(c)})`
-        : `Two sources disagree about ${open} ${open === 1 ? 'shipment' : 'shipments'} (${partName(c)})`
-      : `A supplier reply is waiting for review (${partName(c)})`;
+  // A part that is only short if deliveries are late shows that week, so its strip matches the figure.
+  const forecast = c.risk === 'conditional' ? detail?.comparison ?? null : detail?.working ?? detail?.comparison ?? null;
+  const openConflicts = detail?.conflicts.filter((x) => x.status === 'open').length ?? 0;
+  let figure: { text: string; tone: string };
+  if (c.risk === 'shortage' || c.risk === 'conditional') figure = { text: `−${formatNumber(c.deficitUnits)}`, tone: 'is-short' };
+  else if (c.reviewState === 'conflict_open' || openConflicts > 0) figure = { text: 'sources disagree', tone: 'is-warn' };
+  else if (c.reviewState === 'proposal_pending') figure = { text: 'reply to review', tone: 'is-act' };
+  else if (c.risk === 'unavailable') figure = { text: 'no forecast', tone: 'is-warn' };
+  else figure = { text: 'covered', tone: 'is-ok' };
   return (
-    <li className="review-row">
-      <span>{text}</span>
-      <a className="btn" href={href} aria-label={`Open ${partName(c)}`}>
-        Open
+    <li>
+      <a className={`queue-item${selected ? ' is-selected' : ''}`} href={href} aria-current={selected ? 'page' : undefined}>
+        <span className="queue-row">
+          <span className="queue-name">{partName(c)}</span>
+          <span className={`queue-figure ${figure.tone}`}>{figure.text}</span>
+        </span>
+        {forecast ? <QueueStrip forecast={forecast} /> : <span className="strip strip-empty" aria-hidden="true" />}
+        <span className="sr-only">
+          {riskLabel(c.risk)}. {c.materialId}.
+        </span>
       </a>
     </li>
   );

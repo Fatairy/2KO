@@ -89,7 +89,78 @@ interface SourcesApi {
 
 const SourcesContext = createContext<SourcesApi | null>(null);
 
-export function SourcesProvider({ evidence, children }: { evidence: Map<string, Evidence>; children: ReactNode }) {
+/** File name, the place in it, and how the value was read, from an evidence locator such as "acme/erp/open_shipments.csv:22". */
+export function describeLocator(item: Evidence): { file: string; where: string; how: string } {
+  const how: Record<string, string> = {
+    plan: 'Weekly plan row',
+    inbound: 'Weekly plan inbound row',
+    shipment: 'ERP shipment export row',
+    purchase_order: 'SAP purchase order row',
+    stock: 'SAP stock row',
+    receipt: 'SAP goods receipt row',
+    bom: 'Bill of materials row',
+    tracker: 'Logistics tracker row',
+    reply: 'Supplier email',
+  };
+  const origin: Record<string, string> = {
+    local_snapshot: 'local snapshot',
+    gmail_metadata: 'read from Gmail',
+    user_attested: 'pasted by a person',
+    replay_fixture: 'demo reply, simulated',
+  };
+  const loc = item.locator;
+  let file = loc;
+  let where = '';
+  if (loc.startsWith('gmail:')) {
+    file = 'Gmail message';
+    where = loc.slice('gmail:'.length);
+  } else if (loc.startsWith('paste:')) {
+    file = 'Pasted reply';
+    where = loc.slice('paste:'.length);
+  } else if (loc.startsWith('replay:')) {
+    file = 'Demo reply';
+    where = loc.slice('replay:'.length);
+  } else if (loc.includes('!')) {
+    const [path, sheet, row] = loc.split('!');
+    file = path.split('/').pop() ?? path;
+    where = row ? `sheet ${sheet}, row ${row}` : `sheet ${sheet}`;
+  } else {
+    const m = /^(.*?):(\d+)$/.exec(loc);
+    const path = m ? m[1] : loc;
+    file = path.split('/').pop() ?? path;
+    where = m ? `row ${m[2]}` : '';
+  }
+  return { file, where, how: `${how[item.sourceType] ?? item.sourceType.replace(/_/g, ' ')} · ${origin[item.origin] ?? item.origin.replace(/_/g, ' ')}` };
+}
+
+/** One source shown as its sheet with the cited text marked, under a caption saying where it is and how it was read. */
+export function EvidencePage({ item }: { item: Evidence }) {
+  const where = describeLocator(item);
+  return (
+    <figure className="evidence-page">
+      <figcaption className="evidence-meta">
+        <span className="evidence-file">{where.file}</span>
+        {where.where && <span className="evidence-where">{where.where}</span>}
+      </figcaption>
+      <div className="evidence-sheet">
+        <mark className="marker">{item.excerpt}</mark>
+      </div>
+      <p className="evidence-how">
+        <span>{where.how}</span>
+        <span>{item.observedAt ? `Observed ${formatStampShort(item.observedAt)}` : 'Observation time unknown'}</span>
+      </p>
+    </figure>
+  );
+}
+
+interface SourcesProviderProps {
+  evidence: Map<string, Evidence>;
+  children: ReactNode;
+  /** Shown in the docked panel until the person opens another source. */
+  defaultSource?: { ids: string[]; title: string } | null;
+}
+
+export function SourcesProvider({ evidence, children, defaultSource = null }: SourcesProviderProps) {
   const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -117,41 +188,32 @@ export function SourcesProvider({ evidence, children }: { evidence: Map<string, 
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
 
+  const shown = open ?? defaultSource;
   return (
     <SourcesContext.Provider value={{ show }}>
-      {children}
-      {open && (
-        <aside className="source-panel" aria-labelledby="source-panel-title">
-          <div className="source-panel-head">
-            <h2 id="source-panel-title" tabIndex={-1} ref={headingRef}>
-              {open.title}
-            </h2>
-            <button type="button" className="btn small-btn" onClick={close}>
-              Close
-            </button>
-          </div>
-          <ul className="source-list">
-            {open.ids.map((id) => {
-              const item = evidence.get(id);
-              return (
-                <li key={id}>
-                  {item ? (
-                    <>
-                      <p className="source-locator">{item.locator}</p>
-                      <p className="muted small">
-                        {item.observedAt ? `Observed ${formatStampShort(item.observedAt)}` : 'Observation time unknown'}
-                      </p>
-                      <blockquote className="excerpt">{item.excerpt}</blockquote>
-                    </>
-                  ) : (
-                    <p className="muted">Source {id} is not stored with this part.</p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-      )}
+      <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
+        <div className="with-sources-main">{children}</div>
+        {shown && (
+          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby="source-panel-title">
+            <div className="source-panel-head">
+              <h2 id="source-panel-title" tabIndex={-1} ref={headingRef}>
+                {shown.title}
+              </h2>
+              {open && (
+                <button type="button" className="btn small-btn" onClick={close}>
+                  Close
+                </button>
+              )}
+            </div>
+            <ul className="source-list">
+              {shown.ids.map((id) => {
+                const item = evidence.get(id);
+                return <li key={id}>{item ? <EvidencePage item={item} /> : <p className="muted">Source {id} is not stored with this part.</p>}</li>;
+              })}
+            </ul>
+          </aside>
+        )}
+      </div>
     </SourcesContext.Provider>
   );
 }

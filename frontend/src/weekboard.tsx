@@ -39,9 +39,11 @@ interface WeekBoardProps {
   against?: Forecast | null;
   /** Keeps the height of the "was" line so this board lines up with one that shows it. */
   reserveWas?: boolean;
+  /** With `against`: draw the replaced level of each changed day as a dashed outline (one board, old state as a ghost). */
+  ghost?: boolean;
 }
 
-export function WeekBoard({ forecast, max, label, against, reserveWas }: WeekBoardProps) {
+export function WeekBoard({ forecast, max, label, against, reserveWas, ghost }: WeekBoardProps) {
   const againstByDate = new Map((against?.days ?? []).map((d) => [d.date, d]));
   return (
     <ol className="board" aria-label={label}>
@@ -74,6 +76,9 @@ export function WeekBoard({ forecast, max, label, against, reserveWas }: WeekBoa
             <div className="board-level" aria-hidden="true">
               <div className="board-above">
                 <div className="board-fill" style={{ height: `${level * 100}%` }} />
+                {ghost && changed && was && (
+                  <div className="board-ghost" style={{ height: `${Math.max(0.02, Math.min(1, was.closing / max) * 0.85) * 100}%` }} />
+                )}
               </div>
               <div className="board-below">{short && <div className="board-gap" style={{ height: `${gap * 100}%` }} />}</div>
             </div>
@@ -92,7 +97,11 @@ export function WeekBoard({ forecast, max, label, against, reserveWas }: WeekBoa
                 was 00,000
               </p>
             )}
-            {changed && was && <p className="board-was">was {was.unmet > 0 ? `short ${formatNumber(was.unmet)}` : formatNumber(was.closing)}</p>}
+            {changed && was && (
+              <p className="board-was">
+                was <s>{was.unmet > 0 ? `short ${formatNumber(was.unmet)}` : formatNumber(was.closing)}</s>
+              </p>
+            )}
             <span className="sr-only">
               {names.long}: {short ? `short ${formatNumber(day.unmet)} cartons` : `${formatNumber(day.closing)} left at the end of the day`}.
               {arrivals.length > 0 ? ` ${formatNumber(arrivals.reduce((n, i) => n + i.quantity, 0))} arrive.` : ''} Uses {formatNumber(day.demand)}, opens with {formatNumber(day.opening)}.
@@ -102,6 +111,28 @@ export function WeekBoard({ forecast, max, label, against, reserveWas }: WeekBoa
         );
       })}
     </ol>
+  );
+}
+
+/** The queue row's five-day strip: one segment per production day, the short day in the shortage colour. */
+export function QueueStrip({ forecast }: { forecast: Forecast }) {
+  const short = forecast.days.filter((d) => d.unmet > 0);
+  return (
+    <span className="strip">
+      <span className="strip-days" aria-hidden="true">
+        {forecast.days.map((day) => (
+          <span key={day.date} className={`strip-day${day.unmet > 0 ? ' is-short' : ''}`}>
+            <i />
+            <b>{dayName(day.date).short.split(' ')[0].slice(0, 1)}</b>
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">
+        {short.length === 0
+          ? 'Covered every day this week.'
+          : `Short on ${short.map((d) => `${dayName(d.date).long} by ${formatNumber(d.unmet)}`).join(', ')}.`}
+      </span>
+    </span>
   );
 }
 

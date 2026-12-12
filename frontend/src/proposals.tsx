@@ -441,7 +441,7 @@ export function reviewSentence(deliveries: ProposalAllocation[] | null, detail: 
   return `${lead} ${ends}${alternatives.length ? `, instead of ${alternatives.join(' or ')}` : ''}.`;
 }
 
-/** Now and after this reply, side by side on one scale, with the point of the change in one sentence. */
+/** One board after this reply, with today's forecast as a dashed ghost on every day that changes, and the point of the change in one sentence. */
 export function BeforeAfter({ before, after, sentence }: { before: Forecast; after: Forecast; sentence: string }) {
   const max = boardMax(before, after);
   const afterByDate = new Map(after.days.map((d) => [d.date, d]));
@@ -451,16 +451,12 @@ export function BeforeAfter({ before, after, sentence }: { before: Forecast; aft
   return (
     <div className="before-after">
       <p className="review-sentence">{sentence}</p>
-      <div className="ba-pair">
-        <section aria-labelledby="ba-now">
-          <h5 id="ba-now" className="board-title">Now, with booked deliveries</h5>
-          <WeekBoard forecast={before} max={max} label="Forecast now" reserveWas />
-        </section>
-        <section aria-labelledby="ba-after">
-          <h5 id="ba-after" className="board-title">After this reply</h5>
-          <WeekBoard forecast={after} max={max} label="Forecast after this reply" against={before} />
-        </section>
-      </div>
+      <section aria-labelledby="ba-after">
+        <h5 id="ba-after" className="board-title">
+          After this reply <span className="board-title-note">Dashed outline: the forecast now, with booked deliveries</span>
+        </h5>
+        <WeekBoard forecast={after} max={max} label="Forecast after this reply, compared with the forecast now" against={before} ghost />
+      </section>
       <details className="inline-details">
         <summary>Day by day</summary>
         {changes.length === 0 ? (
