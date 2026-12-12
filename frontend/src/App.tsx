@@ -3,12 +3,13 @@ import { api, type CaseList } from './api';
 import { errorText } from './format';
 import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
+import { ContactsPage } from './ContactsPage';
 import { TimelinePage } from './timeline/TimelinePage';
 import { PageHead } from './PageHead';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
-const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
+const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'contacts', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
 type Page = typeof PAGES[number];
 type Route = { page: Page; caseId: string | null; actions?: boolean; conflictId?: string };
 
@@ -42,6 +43,7 @@ const TITLES: Record<Page, string> = {
   conflicts: 'Conflicts',
   parts: 'Parts',
   shipments: 'Shipments',
+  contacts: 'Contacts',
   emails: 'Emails',
   replies: 'Replies',
   sources: 'Sources',
@@ -50,7 +52,7 @@ const TITLES: Record<Page, string> = {
 };
 
 const PRIMARY: Page[] = ['home', 'pumps', 'parts', 'shipments', 'replies'];
-const RECORDS: Page[] = ['emails', 'conflicts', 'sources', 'history'];
+const RECORDS: Page[] = ['contacts', 'emails', 'conflicts', 'sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -68,6 +70,8 @@ function NavIcon({ page }: { page: Page }) {
       return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'shipments':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
+    case 'contacts':
+      return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><circle cx="6" cy="6.5" r="1.3" /><path d="M3.8 10.6a2.3 2.3 0 0 1 4.4 0M9.4 6.5H12M9.4 9H12" /></svg>;
     case 'emails':
       return <svg {...common}><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="m2.5 4.5 5.5 4 5.5-4" /></svg>;
     case 'replies':
@@ -240,6 +244,9 @@ function Shell() {
       break;
     case 'shipments':
       body = <ShipmentsPage list={list} listError={listError} details={details} detailsLoaded={detailsLoaded} />;
+      break;
+    case 'contacts':
+      body = <ContactsPage />;
       break;
     case 'emails':
       body = <EmailsPage list={list} details={details} />;

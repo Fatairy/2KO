@@ -1,4 +1,4 @@
-type Section = 'Shipments' | 'Emails' | 'Replies' | 'Sources' | 'History' | 'Settings' | 'Pumps' | 'Conflicts' | 'Timeline';
+type Section = 'Shipments' | 'Contacts' | 'Emails' | 'Replies' | 'Sources' | 'History' | 'Settings' | 'Pumps' | 'Conflicts' | 'Timeline';
 
 export function PageHead({ title, lead }: { title: Section; lead: string }) {
   return (
@@ -23,7 +23,7 @@ export function PageHead({ title, lead }: { title: Section; lead: string }) {
               <path d="M137 38q-12 10 0 19t0 19m-19-19q10 12 19 0t19 0m-81 0h43m-13 30h83m-9-65h29" />
               <circle cx="137" cy="57" r="4" fill="#ffb578" />
             </g>
-          ) : title === 'Emails' || title === 'Replies' ? (
+          ) : title === 'Contacts' || title === 'Emails' || title === 'Replies' ? (
             <g transform="rotate(-8 150 54)">
               <path fill="#215681" d="M109 45l39-26 40 26v40h-79z" />
               <rect x="119" y="26" width="60" height="48" rx="3" fill="#fff" />
