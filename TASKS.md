@@ -91,6 +91,7 @@ Folder: `frontend/`.
 | Main workspace | ✅ | parts-ui | `main` | App checkout on main, status-board isolated via 0d93507. Build and live API verified. |
 | Portal refresh unauthorized | ✅ | parts-ui | `main` | Updated local token accepted: 440 files listed. Live app restarted; forecast refresh remains on demand. |
 | Scheduled live refresh | ✅ | parts-ui | `main` | Five-minute local automation active, verified portal check and browser update/review deferral. Build passed, 272 tests passed, 22 skipped. |
+| Simplify app header | 🔧 | parts-ui | `main` | Remove plant/week and live status row, verify build and push. |
 | Dim glass background | ✅ | parts-ui | `ui/parts-view` | Muted slate backdrop, checked light desktop and dark mobile. Build passed. |
 | Integrate Harbour UI | ✅ | parts-ui | `integrate/harbour-ui` | Merged 0579b9e. Build, replay UI and clean suite (266 passed, 22 skipped) verified. Four local snapshot Pumps failures reproduced on pre-merge main. |
 | Clara: rule-check findings | ⬜ | | | |
