@@ -76,6 +76,19 @@ Folder: `frontend/`.
 | Extract 3 rules from contracts / QA docs (not hardcoded) | ⬜ | | | |
 | Check the rules against the data → findings as approval cards | ⬜ | | | |
 
+## 6. Data versioning + "since last sync" (plan section 12)
+
+Owner: A's import area. **Check with Omar before building.**
+
+| Task | Status | Who | Branch | Notes |
+|---|---|---|---|---|
+| Keep every manual snapshot in `Karim/data/snapshots/<date>/` (never delete) | ✅ | Karim L (main session) | local | `2026-12-11/` holds the 24 files the 12 Dec sync replaced, plus the old `files.json` |
+| Sync record: files by hash + added/changed/removed per sync | ⬜ | | | |
+| Row-level diff of two syncs (CSV/XLSX, keyed; ignore GPS-only changes) | ⬜ | | | |
+| New documents → extractor → new claims | ⬜ | | | Needs stream 1's extractor |
+| "Since last sync" feed: events with what they affect and a source link; actions as approval cards | ⬜ | | | Examples in plan section 12 |
+| Demo replay: 11 Dec snapshot → 12 Dec | ⬜ | | | Keeps the carton story, now resolved on live data |
+
 ## Running alongside
 
 | Stream | Status | Who | Notes |
