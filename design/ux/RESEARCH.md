@@ -1,6 +1,6 @@
 # Research: showing supply against demand over time, and acting on exceptions
 
-What real tools do, what goes wrong, and what that means for Felix, Raj, Clara and Maren. Feeds the four directions in [`index.html`](index.html) and the recommendation in [`OPTIONS.md`](OPTIONS.md).
+What real tools do, what goes wrong, and what that means for Felix, Raj, Clara and Maren. Feeds the four directions in [`directions.html`](directions.html), the Gantt timeline in [`index.html`](index.html), and the recommendation in [`OPTIONS.md`](OPTIONS.md).
 
 **Method.** About 18 web searches and page reads on 12 Dec 2026, plus our own files: `Karim/clients/INSIGHTS.md`, `HACKATHON_PLAN.md`, `contracts/core/` and the W51 snapshot. Most vendor screens sit behind a login, so much of this comes from help pages, reviews and vendor pages. **Not verified** marks anything no public source showed.
 
@@ -83,7 +83,7 @@ What the data adds: the carton case (W51, opening 31,000, 7,320/day, **Fri 18 De
 
 ## 3. Patterns we took, and where they are in the prototype
 
-| Pattern | From | Where in `index.html` | Serves |
+| Pattern | From | Where in `directions.html` | Serves |
 |---|---|---|---|
 | Coverage strip per part (black = short, grey = below safety) | SAP Fiori, IBP heat map | A (cells), C (strip per part), D (under each mini-timeline) | Maren, Raj |
 | Worst-credible vs expected scenario, never changing data | Kinaxis scenarios | Switch in A and C; the projections in B | Maren, Felix |

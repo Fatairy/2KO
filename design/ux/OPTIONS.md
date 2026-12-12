@@ -1,10 +1,26 @@
-# Four directions for shortage matching on a timeline, and which one to build
+# Shortage timeline: the chosen design, and the four directions before it
 
-Open [`index.html`](index.html) and switch with the buttons A–D (or keys `1`–`4`). All four use the same real W51 data, the same projection, the same approval card and the same evidence viewer, so you compare the **layout**, not the data. A decision made in one direction shows in the others.
+## Current design: Gantt timeline ([`index.html`](index.html))
+
+Chosen with Karim on 12 Dec after the four directions below felt noisy. It borrows from project-dependency tools (ClickUp, Asana, Linear timelines):
+
+- **One group per part**, time running left to right (7–24 Dec, plus a "Later" column for Jan/Feb).
+- The part's header row carries its **coverage** (amber = below safety, red = short) and a **flag** on the day it runs out or drops below safety.
+- **Each delivery is one bar** with an icon (truck, ship, plane) and a status colour: green confirmed, blue booked, red sources disagree, dashed violet no date, red hatched "if it slips".
+- **Dependency arrows** run from the bar that should cover a part to the part's flag: grey dashed = open, red = arrives too late, green solid = decided.
+- **Raj's steps are folded** under a chevron (departed → port → pick-up → dock, each with its source); everyone else sees one bar.
+- **Avatars say who decides**; the "Needs a decision" strip at the top lists them by decide-by. The person filter (Maren, Felix, Raj, Clara) shows only their rows.
+- **Clicking a bar opens the same panel** from the right: sources side by side, the highlight in the original page, the effect on the projection, approve / edit / reject. Approving changes the bars, arrows and stock cells.
+
+The four earlier directions are kept in [`directions.html`](directions.html) for comparison; the analysis below is about them.
+
+---
+
+Open [`directions.html`](directions.html) and switch with the buttons A–D (or keys `1`–`4`). All four use the same real W51 data, the same projection, the same approval card and the same evidence viewer, so you compare the **layout**, not the data. A decision made in one direction shows in the others.
 
 ```bash
 python3 -m http.server 8771 --directory design     # from the repo root
-# open http://127.0.0.1:8771/ux/index.html
+# open http://127.0.0.1:8771/ux/index.html (current) or /ux/directions.html (the four directions)
 ```
 
 Page images (the OC, the Polish notice, the 80,000/8,000 scan, the inspection report) come from `design/prototype/local-pages/`, which is git-ignored: render them with `design/prototype/render_pages.py` (see `design/DESIGN.md`). Without them the viewer says "not in this checkout"; the table-row evidence still works.
