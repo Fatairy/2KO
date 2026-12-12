@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList, type Evidence } from './api';
 import { Badge, EvidencePage, SourcesProvider, TableScroll, describeLocator } from './components';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
+import { SupplierDecisions } from './decisions';
 import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
 
@@ -324,11 +325,7 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
         <EmailsWaiting details={details} />
         <RepliesWaiting details={details} />
         <div className="home-wide">
-          <NotConnected
-            title="Order confirmations changed since yesterday"
-            will="Each changed date, quantity, price, terms or drawing revision in one sentence, with Take the supplier value, Keep SAP or Ask the supplier."
-            needs="a read-only route for the order-confirmation reader's results (backend/core/extraction)."
-          />
+          <SupplierDecisions />
         </div>
         <PartsAtRisk list={list} details={details} />
         <Disputes details={details} />

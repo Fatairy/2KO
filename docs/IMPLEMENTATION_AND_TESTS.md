@@ -325,3 +325,25 @@ Not checked in a browser:
 - **Live-mode controls:** the paste form and Check Gmail replies show only in live mode, confirmed in code.
 - **Reduced motion:** set in CSS, not exercised.
 
+
+## 13. Supplier loop on the MCP mail adapter (checkpoint E, branch `cp-e-loop-mcp`)
+
+Options → a person picks → approve and send → Reply Reader → claims with `message_span` evidence → typed update → `apply_review_decision`. Ported from branch `supplier-loop` (live run on 12 Dec) onto `main`'s Google Workspace MCP adapter; the separate OAuth grant path of that branch is dropped.
+
+| Piece | Where |
+|---|---|
+| Mail: only `backend/mail.py` (MCP). Added: `send(..., thread_id=)` for reminders in the same thread (no thread lookup then), `ReplyMessage.to` | `backend/mail.py`, `tests/test_mail_mcp.py` (3 new) |
+| Replies: `list_replies(chase_reference=<subject without Re:>, sender=<recipient>, since=<first send>, skip_ids=<already read>)`; Berlin local time stored as UTC | `Loop._sync` |
+| Messages copy: every read or pasted reply goes to `messages`; `GET /api/messages/{id}` → `{id, from, to, date, subject, body}`; span offsets index that body. Same contract as checkpoint A's planned route (A not pushed yet) | `backend/supplier_loop.py` |
+| Options: 2–4, one recommended (`gpt-5.6-luna`, Structured Outputs, Langfuse generation per call, spend ledger, cost log). Demo mode: `rule_reader` (template options; dates and pcs by rule, labelled "Read by rule in demo mode") | `generate_options`, `openai_call`, `rule_reader` |
+| Typed updates: `update_po_line`, `update_shipment`; the only state writer is `apply_review_decision(conn, erp, update_id, decision, actor, reason)` | `backend/supplier_loop.py` |
+| Automatic: background Reply Reader every `LOOP_POLL_SECONDS` in live mode; reminder drafted after `LOOP_REMINDER_HOURS` of silence, sent only on approval; empty background checks leave no history entry | `Loop.tick` |
+| UI: Felix's home "Supplier decisions" replaces the "Order confirmations changed" placeholder; each case is decision card C (recommendation first, "Draft option N", "Choose another"), letter with one gate, reply with the claimed sentence marked, before/after with Accept / Reject | `frontend/src/decisions.tsx`, `loopApi.ts`, `pages.tsx` |
+| Demo data: `scripts/loop_carry_over.py <old.sqlite> <new.sqlite>` carries the live Hwaseong case; its `update_po_line` 25 Jan → 1 Feb stays `proposed` | `scripts/loop_carry_over.py` |
+
+| Check | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q` | 214 passed, 8 skipped |
+| `npm --prefix frontend run build` | Passed |
+| Browser, replay on backend 8001 / Vite 5174 (`VITE_PORT`, `VITE_API`), `APP_DB_PATH=.local/cp-e-demo.sqlite` | Felix home: Hwaseong card shows the live run with the sentence marked and the proposal pending; SHP-2026-04249: Suggest options → Draft option 1 → Approve and send (simulated) → pasted reply → ETA 2026-12-28 claim, sentence marked → `update_shipment` proposal waiting |
+| OpenAI spend for the loop so far | $0.0021 (all on 12 Dec live run; none in this port) |

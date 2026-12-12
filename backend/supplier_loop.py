@@ -447,6 +447,43 @@ REPLY_INSTRUCTIONS = (
 )
 
 
+_MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
+                                       "september", "october", "november", "december"], 1)}
+
+
+def rule_reader(conn: sqlite3.Connection, purpose: str, instructions: str, payload: dict[str, Any], schema: dict[str, Any]) -> ModelResult:
+    """Demo-mode reader without a model: options from the template, reply facts from dates and 'pcs' by rule.
+
+    Each fact's quote is the whole sentence it came from, so it is located like a model quote. Labelled
+    'template' and cost None, so the UI and the claims (method 'deterministic') say no model read it.
+    """
+    if purpose == "loop_options":
+        c = {"kind": "po_date" if "poLine" in payload["facts"] else "shipment_eta", "facts": payload["facts"],
+             "supplier": payload["supplier"], "evidence": [{"id": e["id"]} for e in payload["evidence"]]}
+        return ModelResult(template_options(c), None, "template")
+    text, facts = payload["reply"], []
+    year = str(payload["facts"].get("orderDate") or payload["facts"].get("etd") or "2026")[:4]
+    shipment = "shipment" in payload["facts"]
+    for sentence in re.findall(r"[^.!?\n]+[.!?]?", text):
+        sentence = sentence.strip()
+        if re.search(r"\b(check|review|will try|may|might|hope)\b", sentence, re.I):
+            continue  # not a commitment
+        day = None
+        m = re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b", sentence)
+        if m:
+            day = m.group(0)
+        else:
+            m = re.search(r"\b(\d{1,2})\.? (" + "|".join(_MONTHS) + r")(?: (\d{4}))?", sentence, re.I)
+            if m:
+                day = f"{m.group(3) or year}-{_MONTHS[m.group(2).lower()]:02d}-{int(m.group(1)):02d}"
+        qty = re.search(r"\b(\d{1,3}(?:[ ,.]\d{3})+|\d+) ?(?:pcs|pieces|units)\b", sentence, re.I)
+        if day and not any(f["field"] in ("confirmed_date", "eta") for f in facts):
+            facts.append({"field": "eta" if shipment else "confirmed_date", "value": day, "quote": sentence, "commitment": "firm"})
+        if qty and not shipment and not any(f["field"] == "quantity" for f in facts):
+            facts.append({"field": "quantity", "value": re.sub(r"\D", "", qty.group(1)), "quote": sentence, "commitment": "firm"})
+    return ModelResult({"summary": "Read by rule in demo mode (no model).", "facts": facts}, None, "template")
+
+
 def locate_quote(body: str, quote: str) -> tuple[int, int] | None:
     """Char span of quote in body: exact first, then ignoring runs of whitespace."""
     if not quote:
@@ -991,7 +1028,7 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
         decision: str
         reason: str = ""
 
-    model_fn: ModelFn | None = openai_call if settings.mode == "live" else None
+    model_fn: ModelFn | None = openai_call if settings.mode == "live" else rule_reader
 
     def loop(svc: Any) -> Loop:
         s = need(svc)

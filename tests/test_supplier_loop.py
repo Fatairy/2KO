@@ -379,3 +379,15 @@ def test_apply_review_decision_is_the_only_state_writer(tmp_path, data):
     assert st["value"] == "2027-01-29" and st["source"] == "update"
     with pytest.raises(sl.LoopError):
         sl.apply_review_decision(loop.conn, loop.erp, uid, "accept", actor="Felix Brunner", reason="again")
+
+
+def test_demo_mode_reads_the_recorded_hwaseong_reply_by_rule(tmp_path, data):
+    body = ("Our order confirmation for PO 4500318980 item 00010 is 19,000 pcs of CMP-ECP-001 for delivery on 1 February 2027. "
+            "This is the firm date in our record.\n\nI will check with production whether any partial quantity can be made "
+            "available for 25 January and return to you after their review.")
+    loop = make_loop(tmp_path, data, model=sl.rule_reader)
+    case = loop.paste_reply(CASE, sender="s@example.test", body=body)
+    claims = {c["field"]: c for c in case["replies"][0]["claims"]}
+    assert claims["confirmed_date"]["value"] == "2027-02-01" and claims["quantity"]["value"] == 19000
+    assert all(c["verification"] == "verified" and c["extractedBy"]["method"] == "deterministic" for c in claims.values())
+    assert case["updates"][0]["after"]["confirmed_date"] == "2027-02-01"  # the "will check" sentence is no commitment
