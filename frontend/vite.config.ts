@@ -4,6 +4,8 @@ import { evidenceFixtures } from './dev/evidenceFixtures.mjs';
 
 declare const process: { env: Record<string, string | undefined> };
 
+declare const process: { env: Record<string, string | undefined> }; // no @types/node here
+
 // The FastAPI backend serves the production build at / and the API at /api.
 // In development the Vite origin is http://127.0.0.1:5173, which is the default
 // APP_ORIGIN accepted by the backend write guard. Open the dev app with that exact host.

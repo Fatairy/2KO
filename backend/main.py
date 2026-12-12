@@ -364,6 +364,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------------------------------------------- static frontend
 
+    from . import supplier_loop
+
+    supplier_loop.register(app, settings, guard, open_service, need)
+
     if FRONTEND_DIST.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")
 

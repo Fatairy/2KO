@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type CaseDetail, type CaseList, type Evidence } from './api';
-import { Badge, EvidencePage, SourceLink, SourcesProvider, TableScroll, describeLocator } from './components';
+import { Badge, EvidencePage, MailIcon, SourceLink, SourcesProvider, TableScroll, describeLocator } from './components';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
+import { SupplierDecisions } from './decisions';
 import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
 import { PumpsHomeCard } from './PumpsPage';
@@ -327,11 +328,7 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
         <EmailsWaiting details={details} />
         <RepliesWaiting details={details} />
         <div className="home-wide">
-          <NotConnected
-            title="Order confirmations changed since yesterday"
-            will="Each changed date, quantity, price, terms or drawing revision in one sentence, with Take the supplier value, Keep SAP or Ask the supplier."
-            needs="a read-only route for the order-confirmation reader's results (backend/core/extraction)."
-          />
+          <SupplierDecisions />
         </div>
         <PartsAtRisk list={list} details={details} />
         <Disputes details={details} />
@@ -433,7 +430,7 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
                 {rows.map(({ d, x, send }) => (
                   <tr key={x.id}>
                     <td>
-                      <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
+                      <MailIcon dir="sent" state={x.state === 'draft' ? 'draft' : undefined} /> <strong>{x.chaseReference}</strong> {x.subject.replace(`[Chase ${x.chaseReference}] `, '')}
                       <div className="muted small">{poLabel(x.poLineId)}</div>
                     </td>
                     <td>{x.recipient}</td>
@@ -493,7 +490,7 @@ export function RepliesPage({ list, details }: { list: CaseList | null; details:
                 {rows.map(({ d, p }) => (
                   <tr key={p.id}>
                     <td>
-                      {p.sender}
+                      <MailIcon dir="received" state="replied" /> {p.sender}
                       <div className="muted small">{proposalSourceLabel(p.source)}</div>
                     </td>
                     <td>{formatStampShort(p.receivedAt)}</td>

@@ -2507,3 +2507,15 @@ textarea:focus-visible {
     font-size: 11px;
   }
 }
+
+/* Mail icons: up arrow sent, down arrow received; tint = state. */
+.mail-icon { display: inline-flex; vertical-align: -3px; color: var(--muted); }
+.mail-icon.mail-received, .mail-icon.mail-replied { color: var(--ok); }
+.mail-icon.mail-reminder_due { color: var(--warn, #b7791f); }
+.mail-icon.mail-draft { color: var(--blue); }
+.mail-btn { display: inline-flex; padding: 2px; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.mail-btn:hover, .mail-btn[aria-expanded='true'] { background: var(--hover); }
+.btn.large { min-height: 40px; padding: 0 20px; font-size: 15px; font-weight: 600; }
+.loop-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.loop-line .grow { flex: 1; }
+.info { cursor: help; color: var(--muted); font-size: 12px; }
