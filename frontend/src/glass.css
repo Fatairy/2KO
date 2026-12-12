@@ -149,6 +149,10 @@
 }
 :root[data-theme='dark'] .harbour :is(.harbour-welcome h1, .page-head h1) { color: #eef5ff; }
 :root[data-theme='dark'] .harbour :is(.harbour-welcome a, .page-head p) { color: #a8c7e6; }
+:root[data-theme='dark'] .harbour-welcome::before,
+:root[data-theme='dark'] .port-scene {
+  background-image: url('./harbour-night.svg');
+}
 :root[data-theme='dark'] .harbour .harbour-week > span:not(.short-day),
 :root[data-theme='dark'] .harbour :is(.stock-breakdown, .mail-meta, .shipment-facts, .forecast-impact, .library-head) {
   background: color-mix(in srgb, var(--sunken) 82%, #133154);
@@ -172,6 +176,10 @@
   }
   :root:not([data-theme='light']) .harbour :is(.harbour-welcome h1, .page-head h1) { color: #eef5ff; }
   :root:not([data-theme='light']) .harbour :is(.harbour-welcome a, .page-head p) { color: #a8c7e6; }
+  :root:not([data-theme='light']) .harbour-welcome::before,
+  :root:not([data-theme='light']) .port-scene {
+    background-image: url('./harbour-night.svg');
+  }
   :root:not([data-theme='light']) .harbour .harbour-week > span:not(.short-day),
   :root:not([data-theme='light']) .harbour :is(.stock-breakdown, .mail-meta, .shipment-facts, .forecast-impact, .library-head) {
     background: color-mix(in srgb, var(--sunken) 82%, #133154);
@@ -182,13 +190,13 @@
 @media (max-width: 680px) {
   :root[data-theme='dark'] .harbour-welcome {
     background-color: #0e223b;
-    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour.svg');
+    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour-night.svg');
   }
 }
 
 @media (max-width: 680px) and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .harbour-welcome {
     background-color: #0e223b;
-    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour.svg');
+    background-image: linear-gradient(to bottom, #0e223b calc(100% - 108px), transparent calc(100% - 82px)), url('./harbour-night.svg');
   }
 }
