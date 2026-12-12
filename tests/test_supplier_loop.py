@@ -319,3 +319,12 @@ def test_env_lines_keep_other_keys(tmp_path):
     env.write_text("A=1\nGMAIL_ACCOUNT_ID=old\nB=2\n")
     gg.set_env_lines(env, {"GMAIL_ACCOUNT_ID": "new", "GMAIL_TOKEN_FILE": "/x"})
     assert env.read_text().splitlines() == ["A=1", "B=2", "GMAIL_ACCOUNT_ID=new", "GMAIL_TOKEN_FILE=/x"]
+
+
+def test_recorded_live_run_matches_the_core_contract():
+    """The live Hwaseong run of 12 Dec (tests/recorded): its email evidence is a located span of the reply."""
+    b = json.loads((Path(__file__).parent / "recorded" / "loop_live_4500318980.json").read_text())
+    assert not list(Draft202012Validator(SCHEMA).iter_errors(b))
+    spans = [e for e in b["evidence"] if e["locator"]["kind"] == "message_span"]
+    assert spans and spans[0]["excerpt"].endswith("on 1 February 2027.")
+    assert {c["field"]: c["value"] for c in b["claims"] if ":mail:" in c["id"]} == {"confirmed_date": "2027-02-01", "quantity": 19000}
