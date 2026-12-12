@@ -1,5 +1,5 @@
 """Music and sound effects for promo v4, built from the old promo's own tools (~/Downloads/promo):
-its warm ambient pad (ducked under the voice) and its SFX palette, in one room.
+its SFX palette (its ambient pad is off: MUSIC_GAIN = 0).
 
     uv run -q --with numpy --with scipy python demo/score_v4.py <times.json> <voice.wav> <score.wav>
 Called by demo/build_v4.py. Writes a stereo 48 kHz wav without the voice.
@@ -18,8 +18,9 @@ from score import vo_envelope, warm_ambient_bed  # noqa: E402
 
 SR = 48000
 HOOK = {"cards": [0.5, 3.2, 5.77, 8.25], "drop": 11.86, "land1": 12.31, "land2": 12.81}  # design/hook/hook.html
-MUSIC_FROM = 17.5   # the pad starts with the promo, after the hook
-MUSIC_GAIN = 0.55
+MUSIC_GAIN = 0.0    # Karim, 12 Dec: no background music
+MUSIC_FROM = 17.5   # where the pad would start (after the hook)
+QUIET = 0.45        # sound effects after the hook, kept soft; the hook's PRN drop stays as is
 SFX_GAIN = 0.6
 
 
@@ -80,13 +81,14 @@ def main(times_json, voice_wav, out_wav):
 
     sc = S.Score(dur=dur)
     for t, kind, amp in sfx_events(parts):
-        place(sc, t, kind, amp)
+        place(sc, t, kind, amp if t < MUSIC_FROM else amp * QUIET)
     sfx = sc.mix(peak_db=-8.0)
     sfx = np.pad(sfx, ((0, max(0, n - len(sfx))), (0, 0)))[:n]
 
     i0 = int(MUSIC_FROM * SR)
     bed = np.zeros((n, 2))
-    bed[i0:] = warm_ambient_bed((n - i0) / SR)[: n - i0]
+    if MUSIC_GAIN:
+        bed[i0:] = warm_ambient_bed((n - i0) / SR)[: n - i0]
     duck = 1.0 - 0.80 * np.clip(vo_envelope(vo) / 0.08, 0.0, 1.0)   # ~14 dB under speech
     mix = bed * duck[:, None] * MUSIC_GAIN + sfx * SFX_GAIN
     pcm = np.clip(np.rint(mix * 32767), -32768, 32767).astype(np.int16)
