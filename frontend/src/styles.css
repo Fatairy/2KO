@@ -928,11 +928,7 @@ textarea:focus-visible {
   min-width: 0;
 }
 
-@media (min-width: 1360px) {
-  .with-sources.has-panel {
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 34%, 520px);
-  }
-}
+/* The source panel slides over the page at every width; it never squeezes the page (Karim, 12 Dec). */
 
 .case-header {
   padding: 18px 20px;
@@ -1760,14 +1756,7 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 1360px) {
-  .source-panel {
-    position: sticky;
-    top: 92px;
-    max-height: calc(100dvh - 108px);
-    overflow: auto;
-  }
-}
+
 
 .source-panel-head {
   display: flex;
@@ -1845,18 +1834,16 @@ textarea:focus-visible {
   max-width: none;
 }
 
-/* Below the wide layout, an opened source sits over the page. */
-@media (max-width: 1359px) {
-  .source-panel.is-open {
-    position: fixed;
-    top: 90px;
-    right: 12px;
-    bottom: 12px;
-    z-index: 40;
-    width: min(520px, calc(100vw - 24px));
-    overflow: auto;
-    box-shadow: var(--shadow-pop);
-  }
+/* An opened source sits over the page, at every width. */
+.source-panel.is-open {
+  position: fixed;
+  top: 90px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 40;
+  width: min(560px, calc(100vw - 24px));
+  overflow: auto;
+  box-shadow: var(--shadow-pop);
 }
 
 /* Details, tables and history */

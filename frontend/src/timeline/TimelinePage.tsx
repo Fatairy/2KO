@@ -755,6 +755,7 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
   }, [open, pegged, srcs, details]);
 
   const srcIssue = (x: Src) => issues.find((i) => i.shipmentId === x.id);
+  const srcIssuesAll = (x: Src) => issues.filter((i) => i.shipmentId === x.id);
   const dayIssues = (d: string) => issues.filter((i) => i.day === d && i.kind !== 'conflict');
 
   return (
@@ -834,7 +835,7 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
             <div className="tlm-track" style={{ height: 50 + nl * 34 }}>
               <Bg days={days} today={today} />
               {chipLanes.map(({ src, x, w, lane }) => {
-                const iss = srcIssue(src);
+                const issAll = srcIssuesAll(src);
                 const isStock = src.kind === 'stock';
                 return (
                   <div
@@ -859,7 +860,7 @@ function PartRow({ s, board, days, today, col, nd, last, issues, open, toggle, o
                         <SourceIcon kind="failed" />
                       </button>
                     )}
-                    {iss && <Pin issue={iss} board={board} onOpen={onIssue} inline />}
+                    {issAll.map((one) => <Pin key={one.id} issue={one} board={board} onOpen={onIssue} inline />)}
                   </div>
                 );
               })}
@@ -1034,7 +1035,15 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   }, [issue?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!issue) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose();
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t?.isContentEditable) return;
+      const k2 = e.key.toLowerCase();
+      if (!['a', 'e', 'r'].includes(k2)) return;
+      const btn = document.querySelector<HTMLButtonElement>(`.tlm-drawer.on [data-key="${k2}"]:not(:disabled)`);
+      if (btn) { e.preventDefault(); btn.click(); }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [issue, onClose]);
@@ -1176,6 +1185,8 @@ function Card({ issue, part, lc, setEv, ev, onChanged, setMailView, preview, onP
         ))}
       </>
     );
+    const keep = c.sides.find((x) => x.role === 'order') ?? c.sides[0];
+    effect = { tone: 'amb', text: `Until someone decides, the plan uses the ${keep?.label ?? 'SAP'} value${c.delta ? ` (${c.delta.replace(/^[-+]/, '')} apart)` : ''}` };
   } else if (lc) {
     headline = lc.title;
     cards = (
@@ -1201,10 +1212,18 @@ function Card({ issue, part, lc, setEv, ev, onChanged, setMailView, preview, onP
       )}
       {issue.kind === 'allocation' && issue.decision ? (
         <AllocationAction dec={issue.decision} preview={preview} onPreview={onPreview} />
+      ) : issue.conflict ? (
+        <>
+          <ConflictAction conflict={issue.conflict} onChanged={onChanged} />
+          {issue.caseId && (
+            <>
+              <p className="tlm-or">or ask the supplier</p>
+              <LoopAction caseId={issue.caseId} lc={lc} onChanged={onChanged} setMailView={setMailView} setEv={setEv} secondary />
+            </>
+          )}
+        </>
       ) : issue.caseId ? (
         <LoopAction caseId={issue.caseId} lc={lc} onChanged={onChanged} setMailView={setMailView} setEv={setEv} />
-      ) : issue.conflict ? (
-        <ConflictAction conflict={issue.conflict} onChanged={onChanged} />
       ) : (
         <p className="tlm-faint">Supplier mail is not available on this server.</p>
       )}
@@ -1285,12 +1304,15 @@ function AllocationAction({ dec, preview, onPreview }: { dec: AllocationDecision
   );
 }
 
-function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: string; lc: LoopCase | undefined; onChanged: () => Promise<void>; setMailView: (v: 'sent' | 'reply' | null) => void; setEv: (id: string) => void }) {
+function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = false }: { caseId: string; lc: LoopCase | undefined; onChanged: () => Promise<void>; setMailView: (v: 'sent' | 'reply' | null) => void; setEv: (id: string) => void; secondary?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ subject: string; body: string } | null>(null);
   const [paste, setPaste] = useState('');
-  const draft = lc?.drafts.find((d) => d.state === 'draft');
+  const [peek, setPeek] = useState(false);
+  const [rejected, setRejected] = useState<string | null>(null);
+  const draft0 = lc?.drafts.find((d) => d.state === 'draft');
+  const draft = draft0 && draft0.id !== rejected ? draft0 : undefined;
   const sent = lc?.sends[lc.sends.length - 1];
   const update = lc?.updates.find((u) => u.state === 'proposed');
   const accepted = lc?.updates.find((u) => u.state === 'accepted');
@@ -1369,28 +1391,31 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
     const isReminder = draft.option_key === 'reminder';
     return (
       <div className="tlm-act">
-        <div className="tlm-draft">
-          <div className="h">
-            <MailIcon dir="sent" state="draft" /> To <b>{draft.recipient}</b>
-            <button type="button" className="tlm-link" onClick={() => setEdit(edit ? null : { subject: draft.subject, body: draft.body })}>{edit ? 'Done' : 'Edit'}</button>
-          </div>
+        <div className="tlm-actbox">
+          <p className="tlm-what">
+            {isReminder ? 'Send the reminder.' : 'Approve the mail and it is sent.'} The reply comes back here as an update to accept.
+          </p>
+          <button type="button" className="tlm-peek" aria-expanded={peek || !!edit} onClick={() => setPeek((v) => !v)}>
+            <G n={peek || edit ? 'down' : 'right'} size={11} /> <MailIcon dir="sent" state="draft" /> Mail to <b>{lc?.supplier.contactName ?? draft.recipient}</b>
+            <span className="tlm-faint"> · {draft.subject}</span>
+          </button>
           {edit ? (
-            <>
+            <div className="tlm-draft">
               <input className="tlm-subj" value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} aria-label="Subject" />
               <textarea value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} aria-label="Email" />
-            </>
-          ) : (
-            <>
-              <p className="tlm-mailsub">{draft.subject}</p>
-              <pre>{draft.body}</pre>
-            </>
-          )}
-        </div>
-        <div className="tlm-btns">
-          <button type="button" className="tlm-cta" disabled={busy} onClick={send}>
-            <G n="send" /> {isReminder ? 'Send reminder' : 'Send'}
-          </button>
-          {lc && lc.sends.length === 0 && <span className="tlm-demo" title="Demo and replay mode record the send without delivering it">simulated in demo</span>}
+            </div>
+          ) : peek ? (
+            <div className="tlm-draft"><pre>{draft.body}</pre></div>
+          ) : null}
+          <div className="tlm-btns tlm-aer">
+            <button type="button" className="tlm-cta" disabled={busy} onClick={send} data-key="a">
+              <G n="send" /> {isReminder ? 'Approve & send reminder' : 'Approve & send'}
+            </button>
+            <button type="button" className="tlm-ghost" disabled={busy} data-key="e" onClick={() => setEdit(edit ? null : { subject: draft.subject, body: draft.body })}>{edit ? 'Done' : 'Edit'}</button>
+            <button type="button" className="tlm-ghost" disabled={busy} data-key="r" onClick={() => { setRejected(draft.id); setEdit(null); }} title="Nothing is sent; the draft stays in the loop's history">Reject</button>
+            <span className="tlm-keys" title="Keyboard: A approve, E edit, R reject">A · E · R</span>
+          </div>
+          {lc && lc.sends.length === 0 && <span className="tlm-demo" title="Demo and replay mode record the send without delivering it">demo: simulated</span>}
         </div>
         {err && <p className="tlm-error">{err}</p>}
       </div>
@@ -1423,9 +1448,12 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv }: { caseId: str
   }
   return (
     <div className="tlm-act">
-      <button type="button" className="tlm-cta" disabled={busy} onClick={ask}>
-        <MailIcon dir="sent" /> {busy ? 'Drafting…' : `Ask ${lc?.supplier.name ?? 'the supplier'}`}
-      </button>
+      <div className="tlm-actbox">
+        {!secondary && <p className="tlm-what">Drafts a mail to {lc?.supplier.name ?? 'the supplier'}. Nothing is sent until you approve it.</p>}
+        <button type="button" className={secondary ? 'tlm-ghost tlm-wide' : 'tlm-cta'} disabled={busy} onClick={ask}>
+          <MailIcon dir="sent" /> {busy ? 'Drafting…' : `Ask ${lc?.supplier.name ?? 'the supplier'}`}
+        </button>
+      </div>
       {err && <p className="tlm-error">{err}</p>}
     </div>
   );
