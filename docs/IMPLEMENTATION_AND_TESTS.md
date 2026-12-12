@@ -35,7 +35,7 @@ The commit that carries this version of the report is the last commit on the bra
 | Manual correction of a **live** reply | **Pending** the same Gmail gate: it needs a confirmed send | section 7 |
 | Organizer criterion: real-data agent step | **Pending.** The organizer has not confirmed which real fields may go to OpenAI | section 6 |
 | React UI (queue, case, chase, review, conflicts, correction, paste, Gmail check) | Builds; typecheck clean; browser-checked in replay and live | section 8 |
-| Keyboard-only use | **Partial.** Keyboard-only reload with the token prompt, case opening, focus rings and table focus were checked. The chase, reply and review controls were not reached by keyboard in the run | section 8 |
+| Keyboard-only use | **Core workflow done by keyboard:** reload and token, case opening, draft, approval, simulated reply, preview, accept, and a status choice. **Not yet by keyboard:** draft edit and reject, paste, manual correction, Gmail check | section 8 |
 
 ## 2. Commands run and results
 
@@ -233,7 +233,7 @@ GIF: `2ko-carton-and-prorotor-replay.gif` (44 frames, 1512 by 799), saved to the
 2. Paste a synthetic reply with the sender and time attested and no send attached. It is stored as needs-review; the forecast is unchanged (projection 1, Friday 14,400).
 3. An unknown send identifier is refused by the API.
 
-**Keyboard pass (replay), partial:** from the keyboard alone I skipped the link, reached and activated **Reload local files**, pasted and confirmed the operator token, and opened CMP-ECP-009 with Enter. Focus rings were visible on the links, the buttons and the scrollable tables. Tabbing through the case page then cycled through the forecast tables and evidence links for many stops without reaching the supplier chase, reply or review controls. Those forms were therefore not operated by keyboard in this run.
+**Keyboard pass (replay), core workflow:** using only the keyboard, I reloaded local files and pasted and confirmed the operator token; opened CMP-ECP-009; created draft C-001; approved it (simulated delivery); simulated the split reply; previewed it (Friday 400); typed the reason and accepted (projection revision 2). Then, in CMP-ECP-004, I chose the export status with the arrow keys (the radio group is one tab stop) and saved it with a reason. Focus rings were visible throughout. Not yet operated by keyboard: draft edit and reject, the paste form, the manual correction form, the Gmail check. Two browser details: focus can drop to the page body after a refresh, and an injected Grammarly element sits at the end of the tab order.
 
 Walkthrough for the evaluator (replay):
 ```bash
@@ -254,7 +254,7 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 - Which portal revision is authoritative (section 5).
 
 **Not built or not verified:**
-- A complete keyboard-only pass: the chase, reply, correction, status and review forms were not operated by keyboard. Tab order on the case page is long, because each scrollable table and evidence link is a stop.
+- Keyboard-only use is not yet complete for draft edit and reject, the paste form, the manual correction form and the Gmail check. The core workflow was run by keyboard (section 8).
 - The receipt-installment link source is an optional normalised fixture; the supplied data has no links.
 - Timed stock snapshots: the supplied stock file is date-only, so the timed cutoff applies only when a team supplies a time.
 - Graphical timeline markers (the daily table carries the same information).
