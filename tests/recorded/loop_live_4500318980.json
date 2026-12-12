@@ -1,0 +1,178 @@
+{
+ "evidence": [
+  {
+   "id": "ev:70e0f18d3700:r557",
+   "sourceType": "csv",
+   "file": "acme/erp/purchase_orders_2025H2-2026.csv",
+   "fileHash": "sha256:70e0f18d3700892b0c19518708ec31b68abbdb6cf44a7a53fa80f25b056d8990",
+   "locator": {
+    "kind": "table_row",
+    "sheet": null,
+    "row": 557,
+    "column": "promised_date"
+   },
+   "excerpt": "po_number=4500318980; po_line=1; material_id=CMP-ECP-001; quantity=19000; promised_date=2027-01-25; status=open",
+   "observedAt": null,
+   "capturedAt": "2026-12-12T10:50:54Z",
+   "origin": "source"
+  },
+  {
+   "id": "ev:361f58237bab:p1:0.7988,0.1613",
+   "sourceType": "pdf_text",
+   "file": "suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf",
+   "fileHash": "sha256:361f58237bab6f43cd8adb592d4a7eb3cc36aeaa74d15a30b462388e6f188e15",
+   "locator": {
+    "kind": "page_box",
+    "page": 1,
+    "bbox": [
+     0.7988,
+     0.1613,
+     0.8718,
+     0.1714
+    ],
+    "method": "pdf-text-layer"
+   },
+   "excerpt": "2027-02-01",
+   "observedAt": null,
+   "capturedAt": "2026-12-12T00:00:00+01:00",
+   "origin": "source"
+  },
+  {
+   "id": "ev:4fea8b517b29:m14-127",
+   "sourceType": "email",
+   "file": "gmail:1a269e036d26bb30",
+   "fileHash": "sha256:4fea8b517b2902fda2c5eb3ad24d0728216738f18094a55a05827a55a5842797",
+   "locator": {
+    "kind": "message_span",
+    "messageId": "1a269e036d26bb30",
+    "charStart": 14,
+    "charEnd": 127
+   },
+   "excerpt": "Our order confirmation for PO 4500318980 item 00010 is 19,000 pcs of CMP-ECP-001 for delivery on 1 February 2027.",
+   "observedAt": "2026-12-12T10:50:31Z",
+   "capturedAt": "2026-12-12T10:50:49Z",
+   "origin": "gmail_metadata"
+  }
+ ],
+ "claims": [
+  {
+   "id": "clm:po_line:4500318980/1:date:sap",
+   "subject": {
+    "type": "po_line",
+    "id": "4500318980/1"
+   },
+   "field": "date",
+   "value": "2027-01-25",
+   "valueType": "date",
+   "unit": null,
+   "milestone": "promised",
+   "quote": "2027-01-25",
+   "evidenceIds": [
+    "ev:70e0f18d3700:r557"
+   ],
+   "extractedBy": {
+    "method": "deterministic",
+    "model": null,
+    "promptVersion": null,
+    "costUsd": null
+   },
+   "verification": "disputed",
+   "meaning": "SAP promised date"
+  },
+  {
+   "id": "clm:po_line:4500318980/1:date:oc",
+   "subject": {
+    "type": "po_line",
+    "id": "4500318980/1"
+   },
+   "field": "date",
+   "value": "2027-02-01",
+   "valueType": "date",
+   "unit": null,
+   "milestone": "confirmed",
+   "quote": "2027-02-01",
+   "evidenceIds": [
+    "ev:361f58237bab:p1:0.7988,0.1613"
+   ],
+   "extractedBy": {
+    "method": "deterministic",
+    "model": null,
+    "promptVersion": null,
+    "costUsd": null
+   },
+   "verification": "disputed",
+   "meaning": "supplier OC 'Confirmed' column"
+  },
+  {
+   "id": "clm:po_line:4500318980/1:confirmed_date:mail:1a269e036d26bb30:0",
+   "subject": {
+    "type": "po_line",
+    "id": "4500318980/1"
+   },
+   "field": "confirmed_date",
+   "value": "2027-02-01",
+   "valueType": "date",
+   "unit": null,
+   "milestone": "confirmed",
+   "quote": "Our order confirmation for PO 4500318980 item 00010 is 19,000 pcs of CMP-ECP-001 for delivery on 1 February 2027.",
+   "evidenceIds": [
+    "ev:4fea8b517b29:m14-127"
+   ],
+   "extractedBy": {
+    "method": "llm",
+    "model": "gpt-5.6-luna",
+    "promptVersion": "loop-v1",
+    "costUsd": 0.000146
+   },
+   "verification": "verified",
+   "meaning": "firm commitment"
+  },
+  {
+   "id": "clm:po_line:4500318980/1:quantity:mail:1a269e036d26bb30:1",
+   "subject": {
+    "type": "po_line",
+    "id": "4500318980/1"
+   },
+   "field": "quantity",
+   "value": 19000,
+   "valueType": "number",
+   "unit": "pcs",
+   "milestone": null,
+   "quote": "Our order confirmation for PO 4500318980 item 00010 is 19,000 pcs of CMP-ECP-001 for delivery on 1 February 2027.",
+   "evidenceIds": [
+    "ev:4fea8b517b29:m14-127"
+   ],
+   "extractedBy": {
+    "method": "llm",
+    "model": "gpt-5.6-luna",
+    "promptVersion": "loop-v1",
+    "costUsd": 0.000146
+   },
+   "verification": "verified",
+   "meaning": "firm commitment"
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "cnf:po_line:4500318980/1:date",
+   "kind": "date",
+   "subject": {
+    "type": "po_line",
+    "id": "4500318980/1"
+   },
+   "field": "date",
+   "claimIds": [
+    "clm:po_line:4500318980/1:date:sap",
+    "clm:po_line:4500318980/1:date:oc"
+   ],
+   "status": "open",
+   "selectedClaimId": null,
+   "reason": "the supplier's order confirmation states a later date than SAP",
+   "evidenceIds": [
+    "ev:70e0f18d3700:r557",
+    "ev:361f58237bab:p1:0.7988,0.1613"
+   ]
+  }
+ ],
+ "decisions": []
+}

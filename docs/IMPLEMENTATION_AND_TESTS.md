@@ -201,6 +201,8 @@ Organizer gate: `OPENAI_REAL_FIELDS_PERMITTED` is unset. No real Acme field, sup
 
 ## 7. Gmail and other provider gates: pending
 
+> **Update (branch `supplier-loop`, 12 Dec):** the Gmail grant now exists for `2koteamlio@gmail.com` (`scripts/gmail_grant.py`, section 13). The supplier loop sends and reads live. The routes below (`/api/drafts/.../approve-send`, `/replies/sync`) still read the old state and are unchanged.
+
 No Gmail OAuth grant is configured (`GMAIL_TOKEN_FILE` and `GMAIL_ACCOUNT_ID` unset). In live mode:
 
 - The send path records `failed` before any provider call, and this is tested.
@@ -324,4 +326,46 @@ Checks on the final build (replay mode, real local snapshot, Chrome at 1512×797
 Not checked in a browser:
 - **Live-mode controls:** the paste form and Check Gmail replies show only in live mode, confirmed in code.
 - **Reduced motion:** set in CSS, not exercised.
+
+
+## 13. Supplier loop (branch `supplier-loop`, plan section 13)
+
+Options → a person picks → approve & send → Reply Reader → claims with `message_span` evidence → typed update → a person accepts.
+
+| Piece | Where | Status |
+|---|---|---|
+| Gmail grant: `gmail.send gmail.readonly openid email`, ID-token email must equal `--mailbox`, grant file `~/.config/2ko/gmail_grant.json` (0600), refresh 60 s before expiry | `scripts/gmail_grant.py`, `backend/gmail_grant.py`, `GmailAdapter._grant` | Live |
+| Thread reader: `GmailAdapter.thread_messages`, `replies` (text/plain, CRLF → LF; spans index this text) | `backend/mail.py` | Live |
+| Cases: open PO lines whose OC is later than SAP (`contracts/core/fixtures/oc-later-than-sap.json`), delayed PLT-HAM shipments | `backend/supplier_loop.py` | Live on 12 Dec data: PO 4500318980/1, SHP-2026-04249 |
+| Options: 2–4, exactly one recommended, evidence ids limited to the case's evidence, email only on `email_supplier` | `generate_options`, `check_options` | Live (`gpt-5.6-luna`, effort none, Structured Outputs) |
+| Draft → approve & send: one provider attempt per approved draft, stale revision refused, never retried | `choose`, `edit_draft`, `approve_send` | Live |
+| Reply → claims: quote located verbatim (or whitespace-tolerant) in the reply's own text, not in our quoted mail; unlocated quote = `unverified`, never used for an update | `reply_claims`, `locate_quote` | Live |
+| Typed updates: `update_po_line(confirmed_date, quantity)` checks order date, ordered and received quantity; `update_shipment(eta, status)` checks ETD and status order | `update_po_line`, `update_shipment` | Live |
+| Accept: re-runs the update function, refuses if the state moved since the proposal, writes `loop_state` with the email evidence ids | `Loop.decide` | Live |
+| UI: `#/loop` list, `#/loop/<case>` with state + sources, option cards, draft editor, Approve & send (confirm shows the exact text), reply with highlighted spans, before/after card, history; checks Gmail every 60 s while a send waits | `frontend/src/LoopPage.tsx`, `loopApi.ts` | Built |
+
+Why not `Service.review()`: it accepts proposals for W51 shortage cases and their allocations. PO 4500318980/1 is a January line outside any W51 case, so the loop keeps its own `loop_*` tables in the same database and reuses the spend ledger, the Gmail adapter and the operator guard. Merging the two accept paths is a follow-up for B and A.
+
+### Commands
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python -m pytest -q` | 131 passed, 8 skipped |
+| `.venv/bin/python -m pytest -q tests/test_supplier_loop.py` | 16 passed (Gmail and OpenAI stubbed, synthetic CSVs) |
+| `npm --prefix frontend run build` | Passed |
+| `PORT=8010 scripts/run_loop_live.sh` | Live mode on 127.0.0.1:8010; token in `~/.config/2ko/operator_token` |
+
+### Live run, 12 Dec
+
+| Step | Result |
+|---|---|
+| Grant | `scripts/gmail_grant.py --mailbox 2koteamlio@gmail.com`; Karim signed in; scopes gmail.send, gmail.readonly, openid, email |
+| Probe | Sent to 2koteamlio@gmail.com and read back: message and thread `1a269cd7c1bf6dec` |
+| Options | PO 4500318980/1 (Hwaseong OC 2027-02-01 vs SAP 2027-01-25): 4 options, recommended "Ask supplier to reconcile the dates"; $0.000977 |
+| Send | Karim approved the exact text in chat; sent 10:46:31 UTC to `sy.kim.hwaseong-electronics@suppliers.juliansibbing.de`, message/thread `1a269dc909ecc689`, status `sent` |
+| Reply | Seo-yeon Kim, 10:50:31 UTC (4 min), message `1a269e036d26bb30`, Korean greeting + English body |
+| Claims | confirmed_date 2027-02-01 and quantity 19000, both `verified`, evidence `ev:4fea8b517b29:m14-127` (`message_span`, chars 14–127: "Our order confirmation for PO 4500318980 item 00010 is 19,000 pcs ... on 1 February 2027."). The partial quantity for 25 Jan is "under review", so no claim was made for it; $0.000291 |
+| Update | `update_po_line(po_line_id="4500318980/1", confirmed_date="2027-02-01", quantity=19000)`: confirmed date 2027-01-25 → 2027-02-01, warning "later than the requested date" |
+| Contract | `/api/loop/cases/po_date:4500318980/1/bundle` passes `contracts/core/validate.py` |
+| Cost | 3 model calls, $0.0021 in total (cost log `~/.2ko/openai_costs.jsonl`) |
 
