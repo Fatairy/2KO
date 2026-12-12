@@ -74,7 +74,7 @@ Folder: `frontend/`.
 | Compact Parts sidebar | ✅ | parts-ui | `ui/parts-view` | Shorter groups and rows, clear refresh controls. Build, 145 tests, keyboard and mobile checks, and synthetic reload passed. |
 | Trim repetitive copy in Parts | ✅ | parts-ui | `ui/parts-view` | Removed duplicate captions and workflow instructions; build, 145 tests and browser fixture checks passed. |
 | Collapse forecast metadata in Parts | ✅ | parts-ui | `ui/parts-view` | Forecast details is collapsed by default. Build, 145 tests, and keyboard and evidence checks passed. |
-| Searchable Parts dropdown | 🔧 | parts-ui | `ui/parts-view` | Replace the separate Parts sidebar with a keyboard-accessible part picker. |
+| Searchable Parts dropdown | ✅ | parts-ui | `ui/parts-view` | Search by part name or ID above the forecast. Build, 145 tests, keyboard selection, and mobile checks passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
