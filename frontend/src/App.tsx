@@ -52,8 +52,8 @@ const TITLES: Record<Page, string> = {
   settings: 'Settings',
 };
 
-const PRIMARY: Page[] = ['home', 'pumps', 'parts', 'shipments', 'replies'];
-const RECORDS: Page[] = ['contacts', 'emails', 'conflicts', 'sources', 'history'];
+const PRIMARY: Page[] = ['home', 'pumps', 'parts', 'shipments', 'conflicts'];
+const RECORDS: Page[] = ['contacts', 'emails', 'replies', 'sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
