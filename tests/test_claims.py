@@ -73,6 +73,7 @@ def test_rows_window_around_a_row(loaded):
     body = client.get(f"/api/documents/{doc}/rows", params={"around": 3, "n": 3}).json()
     assert body["sheet"] is None and body["header"][:2] == ["po_number", "po_line"]
     assert [r["row"] for r in body["rows"]] == [2, 3, 4]
+    assert body["total"] == len((loaded[2] / PO_FILE).read_text(encoding="utf-8").splitlines())
     tracker = conn.execute("SELECT id FROM documents WHERE path = ?", (synth.TRACKER,)).fetchone()["id"]
     body = client.get(f"/api/documents/{tracker}/rows", params={"sheet": "Tracker", "around": 2}).json()
     assert body["sheet"] == "Tracker" and body["header"][0] == "Shipment" and body["rows"][0]["row"] == 2
@@ -94,6 +95,7 @@ def test_changed_file_returns_409(loaded):
     for url in (f"/api/documents/{doc}/file", f"/api/documents/{doc}/rows"):
         r = client.get(url)
         assert r.status_code == 409 and r.json()["error"] == "hash_mismatch"
+        assert r.json()["actual"] == claims.sha256_file(data_dir / PO_FILE) and r.json()["expected"] != r.json()["actual"]
 
 
 def test_path_outside_data_dir_is_refused(loaded, tmp_path):
@@ -247,8 +249,22 @@ def test_hwaseong_oc_has_a_page_box_on_page_1(real):
     out = client.get(f"/api/evidence/{oc['evidenceIds'][0]}").json()
     assert out["evidence"]["locator"]["kind"] == "page_box" and out["evidence"]["locator"]["page"] == 1
     assert out["document"]["kind"] == "pdf" and "Hwaseong" in out["document"]["path"] and out["document"]["pages"] >= 1
+    assert any(c["id"] == oc["id"] for c in out["claims"])
+    assert out["siblings"] and all(s["evidence"]["locator"]["page"] == 1 for s in out["siblings"])
     r = client.get(f"/api/documents/{out['document']['id']}/file")
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:4] == b"%PDF"
+
+
+@needs_real
+def test_wz_handwritten_box_has_the_superseded_sibling(real):
+    client, _, _ = real
+    body = client.get("/api/claims", params={"subject_type": "delivery_note", "subject_id": "WZ-261208-286"}).json()
+    sup = [c for c in body["claims"] if c["verification"] == "superseded"]
+    assert sup
+    others = [c for c in body["claims"] if c["field"] == sup[0]["field"] and c["verification"] != "superseded" and c["evidenceIds"]]
+    out = client.get(f"/api/evidence/{others[0]['evidenceIds'][0]}").json()
+    sib_claims = [c for s in out["siblings"] for c in s["claims"]]
+    assert any(c["id"] == sup[0]["id"] for c in sib_claims)
 
 
 @needs_real

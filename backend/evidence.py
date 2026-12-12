@@ -1,10 +1,12 @@
 """Checkpoint A read API: evidence, documents, table rows, messages and claims.
 
 Contract (agreed with checkpoint B, the evidence viewer):
-    GET /api/evidence/{id}            -> {evidence: <contracts/core Evidence, locator object>, document: {id, path, kind, sha256, pages}}
-    GET /api/documents/{id}/file      -> original bytes; 409 {"error":"hash_mismatch"} when the file changed;
+    GET /api/evidence/{id}            -> {evidence: <contracts/core Evidence, locator object>, document: {id, path, kind, sha256, pages},
+                                         claims: [Claim citing it], siblings: [{evidence, claims}] (same document + page, page_box only)}
+    GET /api/documents/{id}/file      -> original bytes; 409 {"error":"hash_mismatch", expected, actual} when the file changed;
                                          403 {"error":"path_outside_data_dir"} for any path outside ACME_DATA_DIR
-    GET /api/documents/{id}/rows?sheet=&around=<row>&n=7 -> {sheet, header:[...], rows:[{row, cells:[...]}]}
+    GET /api/documents/{id}/rows?sheet=&around=<row>&n=7 -> {sheet, headerRow, header:[...], total, rows:[{row, cells:[...]}]}
+                                         (same 409/403/404 errors as /file; total = last data row number)
     GET /api/messages/{id}            -> {id, from, to, date, subject, body}
     GET /api/claims?subject_type=&subject_id= -> {claims:[...], evidence:[...]}
 
@@ -40,13 +42,14 @@ CONTRACT_ORIGINS = {"source", "gmail_metadata", "user_attested", "replay_fixture
 
 
 class EvidenceError(Exception):
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(self, status: int, code: str, message: str, **extra: Any):
         super().__init__(message)
-        self.status, self.code, self.message = status, code, message
+        self.status, self.code, self.message, self.extra = status, code, message, extra
 
 
 def error_response(exc: EvidenceError) -> JSONResponse:
-    return JSONResponse(status_code=exc.status, content={"error": exc.code, "code": exc.code, "message": exc.message})
+    return JSONResponse(status_code=exc.status,
+                        content={"error": exc.code, "code": exc.code, "message": exc.message, **exc.extra})
 
 
 def _document_out(doc: sqlite3.Row) -> dict[str, Any]:
@@ -87,8 +90,10 @@ class EvidenceReader:
             raise EvidenceError(403, "path_outside_data_dir", "the document path is outside ACME_DATA_DIR")
         if not path.is_file():
             raise EvidenceError(404, "file_missing", f"{doc['path']} is not on disk")
-        if claims_mod.sha256_file(path) != doc["sha256"]:
-            raise EvidenceError(409, "hash_mismatch", f"{doc['path']} no longer matches sha256 {doc['sha256'][:12]}")
+        actual = claims_mod.sha256_file(path)
+        if actual != doc["sha256"]:
+            raise EvidenceError(409, "hash_mismatch", f"{doc['path']} no longer matches sha256 {doc['sha256'][:12]}",
+                                expected=doc["sha256"], actual=actual)
         return path
 
     def file(self, doc_id: str) -> Response:
@@ -125,7 +130,7 @@ class EvidenceReader:
         idx = next((i for i, (row, _) in enumerate(data) if row >= target), len(data))
         start = max(0, min(idx - n // 2, len(data) - n))
         window = data[start:start + n]
-        return {"sheet": sheet, "headerRow": header_row, "header": header,
+        return {"sheet": sheet, "headerRow": header_row, "header": header, "total": data[-1][0] if data else header_row,
                 "rows": [{"row": row, "cells": cells} for row, cells in window]}
 
     def _document_for_path(self, rel: str) -> sqlite3.Row:
@@ -157,8 +162,42 @@ class EvidenceReader:
             raise EvidenceError(404, "not_found", f"no evidence {evidence_id}")
         if row["document_id"] and row["locator_json"]:
             doc = self.document(row["document_id"])
-            return {"evidence": claims_mod.evidence_dict(row, doc), "document": _document_out(doc)}
-        return self._legacy(row)
+            out = {"evidence": claims_mod.evidence_dict(row, doc), "document": _document_out(doc),
+                   "claims": self.claims_citing([row["id"]]).get(row["id"], []), "siblings": []}
+            loc = out["evidence"]["locator"]
+            if loc["kind"] == "page_box":
+                sibs = self.conn.execute(
+                    "SELECT * FROM evidence WHERE document_id = ? AND id != ? AND json_extract(locator_json, '$.kind') = 'page_box' "
+                    "AND json_extract(locator_json, '$.page') = ? ORDER BY id LIMIT 300",
+                    (row["document_id"], row["id"], loc["page"])).fetchall()
+                cited = self.claims_citing([s["id"] for s in sibs])
+                out["siblings"] = [{"evidence": claims_mod.evidence_dict(s, doc), "claims": cited.get(s["id"], [])} for s in sibs]
+            return out
+        out = self._legacy(row)
+        out.update(claims=[], siblings=[])
+        return out
+
+    def claims_citing(self, evidence_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+        """Contract claims per evidence id, for the claims that cite it."""
+        out: dict[str, list[dict[str, Any]]] = {}
+        for i in range(0, len(evidence_ids), 500):
+            part = evidence_ids[i:i + 500]
+            links = self.conn.execute(
+                f"SELECT evidence_id, claim_id FROM claim_evidence WHERE evidence_id IN ({','.join('?' * len(part))})", part).fetchall()
+            if not links:
+                continue
+            cids = sorted({l["claim_id"] for l in links})
+            rows = {r["id"]: r for r in self.conn.execute(
+                f"SELECT * FROM claims WHERE id IN ({','.join('?' * len(cids))})", cids)}
+            ev_of: dict[str, list[str]] = {}
+            for l in self.conn.execute(
+                f"SELECT claim_id, evidence_id FROM claim_evidence WHERE claim_id IN ({','.join('?' * len(cids))}) ORDER BY claim_id, position", cids):
+                ev_of.setdefault(l["claim_id"], []).append(l["evidence_id"])
+            for l in links:
+                out.setdefault(l["evidence_id"], []).append(claims_mod.claim_dict(rows[l["claim_id"]], ev_of.get(l["claim_id"], [])))
+        for v in out.values():
+            v.sort(key=lambda c: c["id"])
+        return out
 
     def _legacy(self, row: sqlite3.Row) -> dict[str, Any]:
         """Map one of Omar's string-locator evidence rows onto the contract."""
