@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Evidence } from './api';
 import { evidenceApi } from './evidence/api';
 import { EvidenceViewer } from './evidence/EvidenceViewer';
@@ -174,9 +175,12 @@ interface SourcesProviderProps {
   defaultSource?: { ids: string[]; title: string } | null;
   /** Opened on arrival, for example from a link to one source. */
   initialOpen?: { ids: string[]; title: string; claimId?: string } | null;
+  /** Open sources as a pop-up in the middle of the screen, over a dimmed page, so the page never reflows.
+   *  The default everywhere; `overlay={false}` keeps the old docked side column. */
+  overlay?: boolean;
 }
 
-export function SourcesProvider({ evidence, children, defaultSource = null, initialOpen = null }: SourcesProviderProps) {
+export function SourcesProvider({ evidence, children, defaultSource = null, initialOpen = null, overlay = true }: SourcesProviderProps) {
   const [open, setOpen] = useState<{ ids: string[]; title: string; claimId?: string } | null>(initialOpen);
   // The last source stays mounted (hidden) after Close, so opening it again is instant.
   const [last, setLast] = useState(initialOpen);
@@ -229,36 +233,48 @@ export function SourcesProvider({ evidence, children, defaultSource = null, init
     };
   }, [open, close]);
 
-  const shown: { ids: string[]; title: string; claimId?: string } | null = open ?? defaultSource;
+  // Over the page there is no docked default: the panel shows only an opened source.
+  const shown: { ids: string[]; title: string; claimId?: string } | null = open ?? (overlay ? null : defaultSource);
   const panel = shown ?? last;
+  const aside = panel && (
+    <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby={titleId} hidden={!shown}
+      role={overlay && open ? 'dialog' : undefined} aria-modal={overlay && open ? true : undefined}>
+      <div className="source-panel-head">
+        <h2 id={titleId} tabIndex={-1} ref={headingRef}>
+          {panel.title}
+        </h2>
+        {open && <button type="button" className="btn small-btn" onClick={close}>
+          Close source
+        </button>}
+      </div>
+      <ul className="source-list">
+        {panel.ids.map((id) => {
+          const item = evidence.get(id);
+          // The viewer shows the file itself; evidence the backend cannot open falls back to the excerpt card.
+          return (
+            <li key={id}>
+              <EvidenceViewer id={id} claimId={panel.claimId} fallback={item ? <EvidencePage item={item} /> : undefined} />
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
   return (
     <SourcesContext.Provider value={{ show, kindOf }}>
-      <div className={`with-sources${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
+      <div className={`with-sources${overlay ? ' is-overlay' : ''}${shown ? ' has-panel' : ''}${open ? ' panel-open' : ''}`}>
         <div className="with-sources-main">{children}</div>
-        {panel && (
-          <aside className={`source-panel${open ? ' is-open' : ' is-default'}`} aria-labelledby={titleId} hidden={!shown}>
-            <div className="source-panel-head">
-              <h2 id={titleId} tabIndex={-1} ref={headingRef}>
-                {panel.title}
-              </h2>
-              {open && <button type="button" className="btn small-btn" onClick={close}>
-                Close source
-              </button>}
-            </div>
-            <ul className="source-list">
-              {panel.ids.map((id) => {
-                const item = evidence.get(id);
-                // The viewer shows the file itself; evidence the backend cannot open falls back to the excerpt card.
-                return (
-                  <li key={id}>
-                    <EvidenceViewer id={id} claimId={panel.claimId} fallback={item ? <EvidencePage item={item} /> : undefined} />
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
-        )}
+        {!overlay && aside}
       </div>
+      {overlay && panel && createPortal(
+        // Rendered at the app root: a frosted or sticky ancestor would otherwise trap the fixed pop-up,
+        // and the root still carries the theme's colours.
+        <div className="with-sources is-overlay source-layer">
+          <div className={`source-scrim${open ? ' on' : ''}`} onClick={close} aria-hidden="true" />
+          {aside}
+        </div>,
+        document.querySelector('.app.harbour') ?? document.body,
+      )}
     </SourcesContext.Provider>
   );
 }

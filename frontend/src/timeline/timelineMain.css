@@ -247,18 +247,25 @@
 .tlm-ambw { color: var(--tl-amb-ink); }
 
 /* ---------------------------------------------------------------- the problem panel */
-.tlm-scrim { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.12); opacity: 0; pointer-events: none; transition: opacity 0.18s; z-index: 40; }
+/* A pop-up in the middle of the screen over a dimmed, slightly blurred page (like the part page's sources):
+   nothing behind it moves. It is as tall as its content, up to 88% of the screen; each column scrolls on its own. */
+.tlm-scrim { position: fixed; inset: 0; background: rgba(8, 15, 30, 0.5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 40; }
 .tlm-scrim.on { opacity: 1; pointer-events: auto; }
 .tlm-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(1080px, 86vw); background: var(--panel); border-left: 1px solid var(--rule-2);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.1); transform: translateX(105%); transition: transform 0.18s ease; z-index: 41; display: flex; flex-direction: column;
+  position: fixed; top: 50%; left: 50%; width: min(1180px, calc(100vw - 48px)); max-height: min(88dvh, 900px);
+  background: var(--panel); border: 1px solid var(--rule-2); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32); z-index: 41; display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -48%) scale(0.98);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
 }
-.tlm-drawer.on { transform: none; }
-.tlm-x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; color: var(--muted); z-index: 2; cursor: pointer; padding: 4px; border-radius: 6px; }
+.tlm-drawer.on { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%); transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s; }
+.tlm-x { position: absolute; right: 14px; top: 14px; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); z-index: 3; cursor: pointer; padding: 0; border-radius: 999px; box-shadow: var(--shadow); }
 .tlm-x:hover { background: var(--sunken); color: var(--ink); }
-.tlm-dp { display: grid; grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); flex: 1; min-height: 0; }
-.tlm-card { overflow: auto; padding: 18px 20px; border-right: 1px solid var(--rule); }
-.tlm-ev { overflow: auto; padding: 40px 16px 16px; background: var(--bg); }
+/* Two columns: the problem and its action on the left, the cited source on the right. */
+.tlm-dp { display: grid; grid-template-columns: minmax(400px, 5fr) minmax(0, 7fr); flex: 1 1 auto; min-height: 0; }
+.tlm-card { overflow: auto; min-height: 0; padding: 22px 24px 24px; border-right: 1px solid var(--rule); }
+.tlm-dp:has(.tlm-draft) { grid-template-columns: minmax(460px, 1fr) minmax(0, 1fr); }
+.tlm-ev { overflow: auto; min-height: 0; padding: 60px 22px 22px; background: var(--bg); }
 .tlm-who { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); padding-right: 30px; }
 .tlm-kind { font-weight: 650; padding: 1px 8px; border-radius: 10px; background: var(--warn-tint); color: var(--warn-ink); }
 .tlm-kind.red { background: var(--short-tint); color: var(--short-ink); }
@@ -283,7 +290,7 @@
 .tlm-sw.amb { background: repeating-linear-gradient(135deg, var(--tl-amb) 0 4px, var(--tl-amb-2) 4px 8px); }
 .tlm-sw.red { background: var(--short); }
 
-.tlm-act { background: var(--sunken); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tlm-act { background: var(--sunken); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .tlm-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 16px;
   border: 0; border-radius: 9px; background: var(--blue); color: var(--on-blue); font-size: 15px; font-weight: 650; cursor: pointer;
@@ -293,20 +300,20 @@
 .tlm-cta:active:not(:disabled) { transform: scale(0.99); }
 .tlm-cta:disabled { opacity: 0.55; cursor: progress; }
 .tlm-cta .mail-icon { color: inherit; display: inline-flex; }
-.tlm-btns { display: flex; gap: 8px; align-items: center; }
+.tlm-btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .tlm-btns .tlm-cta { flex: 1; }
 .tlm-ghost { border: 1px solid var(--rule-2); background: var(--panel); border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
 .tlm-ghost:disabled { opacity: 0.5; cursor: default; }
 .tlm-demo { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--demo-tint); color: var(--demo-ink); white-space: nowrap; }
-.tlm-draft { background: var(--panel); border: 1px solid var(--rule-2); border-radius: 8px; font-size: 12.5px; overflow: hidden; animation: tlm-in 0.15s ease; }
-.tlm-draft .h { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--rule); color: var(--muted); }
-.tlm-draft .h b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.tlm-draft { background: var(--panel); border: 1px solid var(--rule-2); border-radius: 10px; font-size: 13.5px; overflow: hidden; animation: tlm-in 0.15s ease; }
+.tlm-draft .h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 10px 14px; border-bottom: 1px solid var(--rule); color: var(--muted); }
+.tlm-draft .h b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 .tlm-draft .h .tlm-link { margin-left: auto; }
-.tlm-mailsub { margin: 0; padding: 8px 10px 0; font-weight: 650; }
-.tlm-draft pre, .tlm-mail pre { margin: 0; padding: 8px 10px 10px; white-space: pre-wrap; font: 12.5px/1.5 var(--font); }
-.tlm-draft pre { max-height: 240px; overflow: auto; }
-.tlm-subj { width: 100%; border: 0; border-bottom: 1px solid var(--rule); padding: 8px 10px; font: 600 12.5px var(--font); background: var(--panel); color: var(--ink); }
-.tlm-draft textarea, .tlm-more textarea { width: 100%; min-height: 200px; border: 0; padding: 8px 10px; font: 12.5px/1.5 var(--font); resize: vertical; background: var(--panel); color: var(--ink); }
+.tlm-mailsub { margin: 0; padding: 12px 14px 0; font-weight: 650; line-height: 1.4; }
+.tlm-draft pre, .tlm-mail pre { margin: 0; padding: 10px 14px 14px; white-space: pre-wrap; font: 13.5px/1.6 var(--font); }
+.tlm-draft pre { max-height: min(46dvh, 420px); overflow: auto; }
+.tlm-subj { width: 100%; border: 0; border-bottom: 1px solid var(--rule); padding: 12px 14px; font: 600 13.5px var(--font); background: var(--panel); color: var(--ink); }
+.tlm-draft textarea, .tlm-more textarea { width: 100%; min-height: 280px; border: 0; padding: 10px 14px 14px; font: 13.5px/1.6 var(--font); resize: vertical; background: var(--panel); color: var(--ink); }
 .tlm-more textarea { min-height: 90px; border: 1px solid var(--rule-2); border-radius: 6px; margin: 6px 0; }
 .tlm-more summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .tlm-mailrow { display: flex; align-items: center; gap: 8px; border: 1px solid var(--rule-2); background: var(--panel); border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
@@ -331,7 +338,7 @@
   .tlm *, .tlm-drawer, .tlm-scrim, .tlm-pop { transition: none !important; animation: none !important; }
 }
 @media (max-width: 1100px) {
-  .tlm-dp { grid-template-columns: 1fr; overflow: auto; display: block; }
+  .tlm-dp { grid-template-columns: 1fr; overflow: auto; display: block; min-height: 0; }
   .tlm-card { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; }
   .tlm-ev { overflow: visible; }
 }

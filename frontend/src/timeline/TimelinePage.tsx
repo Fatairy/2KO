@@ -1052,7 +1052,10 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   useEffect(() => {
     if (!issue) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose();
+      if (e.key === 'Escape') {
+        if (!e.defaultPrevented) onClose(); // a larger source view closes first
+        return;
+      }
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t?.isContentEditable) return;
       const k2 = e.key.toLowerCase();
@@ -1087,7 +1090,8 @@ function Drawer({ issue, board, evidence, onClose, onChanged, preview, onPreview
   return (
     <>
       <div className={`tlm-scrim${issue ? ' on' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`tlm-drawer${issue ? ' on' : ''}`} aria-hidden={!issue} aria-label="Problem">
+      <aside className={`tlm-drawer${issue ? ' on' : ''}`} aria-hidden={!issue} aria-label="Problem"
+        role={issue ? 'dialog' : undefined} aria-modal={issue ? true : undefined}>
         <button type="button" className="tlm-x" onClick={onClose} title="Close (Esc)" aria-label="Close">
           <G n="x" />
         </button>
