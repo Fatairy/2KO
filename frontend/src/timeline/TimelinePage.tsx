@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import './timelineMain.css';
 import {
   ApiError,
@@ -24,7 +24,7 @@ import { SourceIcon, SupplyLegend } from './SupplyBar';
 // The shortage timeline (design/ux v13, Karim: "this is the main feature"). On top, the pump runway: how many
 // pumps are certain this week and which parts stop it. Below, one row per part over the days: past days done,
 // a ✓ for every certain day, and a pin on the exact day a problem starts. A pin opens the problem with one big
-// action; one click drafts the supplier email, a second sends it (simulated in demo mode). The pin then carries
+// action; one click drafts the supplier email, a second sends it (a real email in live mode, simulated otherwise). The pin then carries
 // the mail state: sent and waiting, reminder due, or the reply with the update to accept.
 // Every number comes from the API; anything missing is marked, never filled in.
 
@@ -261,6 +261,9 @@ function peg(s: PartSupply, srcs: Src[]): Piece[][] {
 
 /* ------------------------------------------------------------------ page */
 
+/** Live mode: "Approve & send" delivers a real email through Gmail, so no "demo" label is shown. */
+const LiveMode = createContext(false);
+
 export function TimelinePage({ view, list, materialId }: {
   view: 'parts' | 'pumps'; list: CaseList | null; materialId?: string;
 }) {
@@ -329,6 +332,7 @@ export function TimelinePage({ view, list, materialId }: {
   const currentPump = board.pumps.find(p => p.productId === pump)?.productId ?? board.pumps.find((p) => p.firstOpenDay)?.productId ?? board.pumps[0]?.productId;
 
   return (
+    <LiveMode.Provider value={list?.mode === 'live'}>
     <SourcesProvider evidence={evidence}>
       <div className="tlm">
         {view === 'pumps' && !currentPump && <p>No pumps in this production plan.</p>}
@@ -381,6 +385,7 @@ export function TimelinePage({ view, list, materialId }: {
         }}
       />
     </SourcesProvider>
+    </LiveMode.Provider>
   );
 }
 
@@ -1349,6 +1354,7 @@ const changed = (u: Upd) => diffKeys(u).map((f) => `${f.replace(/_/g, ' ')} ${pr
 const changedFrom = (u: Upd) => diffKeys(u).map((f) => `${f.replace(/_/g, ' ')}: ${pretty(u.before[f])} vs ${pretty(u.after[f])}`).join(', ');
 
 function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = false }: { caseId: string; lc: LoopCase | undefined; onChanged: () => Promise<void>; setMailView: (v: 'sent' | 'reply' | null) => void; setEv: (id: string) => void; secondary?: boolean }) {
+  const live = useContext(LiveMode);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ subject: string; body: string } | null>(null);
@@ -1477,7 +1483,7 @@ function LoopAction({ caseId, lc, onChanged, setMailView, setEv, secondary = fal
             <button type="button" className="tlm-ghost" disabled={busy} data-key="r" onClick={() => { setRejected(draft.id); setEdit(null); }} title="Nothing is sent; the draft stays in the loop's history">Reject</button>
             <span className="tlm-keys" title="Keyboard: A approve, E edit, R reject">A · E · R</span>
           </div>
-          {lc && lc.sends.length === 0 && <span className="tlm-demo" title="Demo and replay mode record the send without delivering it">demo: simulated</span>}
+          {!live && <span className="tlm-demo" title="Demo and replay mode record the send without delivering it">demo: simulated</span>}
         </div>
         {err && <p className="tlm-error">{err}</p>}
       </div>
