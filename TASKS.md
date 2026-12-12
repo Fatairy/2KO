@@ -115,7 +115,7 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Port supplier loop onto MCP mail adapter | ✅ | supplier-loop (E) | `cp-e-loop-mcp` | 3286069; 214 tests, build OK, browser check in replay; decision card C on Felix home; Hwaseong proposal kept pending; not merged |
+| Port supplier loop onto MCP mail adapter | ✅ | supplier-loop (E) | `cp-e-loop-mcp` | slim card + mail icons + `GET /api/loop/mail-state` (fields sent to D); 215 tests, build OK; Hwaseong kept pending; not merged |
 | `documents` + `claims` tables; load extractor claims into SQLite | ✅ | cp-a | claude/cp-a-claims-evidence-5ba8ee | 49706b4, not merged. 398 docs, 4,250 page_box + 1,643 table_row evidence, 16,810 claims; `python -m backend.claims load` |
 | Evidence endpoint: page/scan box + email sentence | ✅ | cp-a | claude/cp-a-claims-evidence-5ba8ee | `backend/evidence.py`: evidence, file (409/403), rows, messages, claims; tests/test_claims.py green |
 | Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | cp-c-conflicts (C) | `cp-c-conflicts` | |
