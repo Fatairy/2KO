@@ -38,6 +38,13 @@ function queueRow(summary: CaseSummary, detail: CaseDetail | null) {
   return { summary, name: partName(summary), review, group };
 }
 
+function refreshFailure(source: RefreshSource, code: string | null, hasSnapshot: boolean) {
+  const reason = source === 'portal' && code === 'unauthorized'
+    ? 'The portal rejected the team token. Update ACME_API_KEY in .env and restart the server, or choose Reload local files.'
+    : `Reload failed${code ? ` (${code})` : ''}.`;
+  return hasSnapshot ? `${reason} Showing the previous forecast.` : reason;
+}
+
 /** Reload buttons and their outcome, shared by the queue header. */
 function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
   const [busy, setBusy] = useState<RefreshSource | null>(null);
@@ -55,8 +62,7 @@ function useRefresh(list: CaseList | null, onListChanged: () => Promise<void>) {
       } else if (outcome === 'unchanged') {
         setNotice({ tone: 'ok', text: 'No changes since the last refresh.' });
       } else if (outcome === 'failed') {
-        const code = result.lastRefresh?.errorCode ?? 'unknown_error';
-        setNotice({ tone: 'error', text: `Reload failed (${code}). Showing the previous forecast.` });
+        setNotice({ tone: 'error', text: refreshFailure(source, result.lastRefresh?.errorCode ?? null, hadSnapshot) });
       }
       await onListChanged();
     } catch (err) {
@@ -119,7 +125,7 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
         <NoticeBanner notice={notice} />
         {last && last.result === 'failed' && !notice && (
           <div className="notice notice-error" role="status">
-            The last reload failed{last.errorCode ? ` (${last.errorCode})` : ''}. The earlier forecast is still shown.
+            {refreshFailure(last.source, last.errorCode, list?.snapshotId != null)}
           </div>
         )}
         {listError && (
