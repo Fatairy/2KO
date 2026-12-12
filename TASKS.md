@@ -106,6 +106,20 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 | Typed update function → preview → accept → state + UI change | ✅ | supplier-loop | `supplier-loop` | Live proposal `update_po_line` 25 Jan → 1 Feb, left pending on purpose for the demo; accept tested |
 | Reminders on silence; background Reply Reader | ✅ | supplier-loop | `supplier-loop` | Reader live every 60 s; reminders drafted after 24 h, sent only on approval (stub-tested) |
 
+## 8. Finish the product (plan section 15): one app on Karim E's UI
+
+| Task | Status | Who | Branch | Notes |
+|---|---|---|---|---|
+| Port supplier loop onto MCP mail adapter | ⬜ | | | `supplier-loop` conflicts with `main` |
+| `documents` + `claims` tables; load extractor claims into SQLite | ⬜ | | | |
+| Evidence endpoint: page/scan box + email sentence | ⬜ | | | |
+| Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | | | |
+| Pump throughput per day + shared-part allocation + usable stock | ⬜ | | | |
+| Rule check: rev C confirmation (ECN-118); Pune release + failed lot | ⬜ | | | |
+| Replay 11 → 12 Dec + "since last sync" feed | ⬜ | | | |
+| Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ | | | Base: Karim E's UI |
+| Merge branches, full tests + build, demo script, pitch video | ⬜ | | | |
+
 ## Running alongside
 
 | Stream | Status | Who | Notes |
