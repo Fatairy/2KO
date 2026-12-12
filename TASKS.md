@@ -75,8 +75,8 @@ Folder: `frontend/`.
 | Trim repetitive copy in Parts | ✅ | parts-ui | `ui/parts-view` | Removed duplicate captions and workflow instructions; build, 145 tests and browser fixture checks passed. |
 | Collapse forecast metadata in Parts | ✅ | parts-ui | `ui/parts-view` | Forecast details is collapsed by default. Build, 145 tests, and keyboard and evidence checks passed. |
 | Searchable Parts dropdown | ✅ | parts-ui | `ui/parts-view` | Search by part name or ID above the forecast. Build, 145 tests, keyboard selection, and mobile checks passed. |
-| Simplify Parts decisions | 🔧 | parts-ui | `ui/parts-view` | Select conflicting sources directly; split reply review, forecast preview, and decision. |
-| Dedicated next-action screen | 🔧 | parts-ui | `ui/parts-view` | Move actions to their own route and add horizontal stage navigation. |
+| Simplify Parts decisions | ✅ | parts-ui | `ui/parts-view` | Select source cards directly; confirmation still requires a reason. Verified simulated acceptance, manual correction, and rejection. |
+| Dedicated next-action screen | ✅ | parts-ui | `ui/parts-view` | `#/actions/{caseId}` with six horizontal stages. Build, 145 tests, browser navigation, and mobile layout checks passed. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
