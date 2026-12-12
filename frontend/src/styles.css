@@ -983,7 +983,7 @@ textarea:focus-visible {
 
 @media (min-width: 1360px) {
   .with-sources.has-panel {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 34%, 520px);
   }
 }
 
@@ -1893,7 +1893,7 @@ textarea:focus-visible {
     right: 12px;
     bottom: 12px;
     z-index: 40;
-    width: min(400px, calc(100vw - 24px));
+    width: min(520px, calc(100vw - 24px));
     overflow: auto;
     box-shadow: var(--shadow-pop);
   }
@@ -2217,6 +2217,13 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 12px;
+}
+
+.source-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
 .source-card {

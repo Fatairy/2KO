@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Evidence } from './api';
+import { EvidenceViewer } from './evidence/EvidenceViewer';
 import { formatStampShort } from './format';
 
 /** Runs a write through the operator-token gate, keeps busy and notice state in the page. */
@@ -158,10 +159,12 @@ interface SourcesProviderProps {
   children: ReactNode;
   /** Shown in the docked panel until the person opens another source. */
   defaultSource?: { ids: string[]; title: string } | null;
+  /** Opened on arrival, for example from a link to one source. */
+  initialOpen?: { ids: string[]; title: string } | null;
 }
 
-export function SourcesProvider({ evidence, children, defaultSource = null }: SourcesProviderProps) {
-  const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(null);
+export function SourcesProvider({ evidence, children, defaultSource = null, initialOpen = null }: SourcesProviderProps) {
+  const [open, setOpen] = useState<{ ids: string[]; title: string } | null>(initialOpen);
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -208,7 +211,12 @@ export function SourcesProvider({ evidence, children, defaultSource = null }: So
             <ul className="source-list">
               {shown.ids.map((id) => {
                 const item = evidence.get(id);
-                return <li key={id}>{item ? <EvidencePage item={item} /> : <p className="muted">Source {id} is not stored with this part.</p>}</li>;
+                // The viewer shows the file itself; evidence the backend cannot open falls back to the excerpt card.
+                return (
+                  <li key={id}>
+                    <EvidenceViewer id={id} fallback={item ? <EvidencePage item={item} /> : undefined} />
+                  </li>
+                );
               })}
             </ul>
           </aside>
