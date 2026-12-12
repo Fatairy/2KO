@@ -1,17 +1,15 @@
-"""Chaser spend guard, Gmail adapter refusals and portal verification. All offline, using mock transports."""
+"""Chaser spend guard and portal verification. All offline, using mock transports."""
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from backend import chaser, mail, portal
+from backend import chaser, portal
 from backend.db import connect
 from backend.service import Settings
 
@@ -119,51 +117,7 @@ def test_a_timeout_keeps_the_reservation_and_falls_back(conn, monkeypatch):
     assert status["status"] == "reserved" and status["reserved_usd"] > 0  # still counted against the ceiling
 
 
-# ---------------------------------------------------------------- Gmail
-
-
-def _grant(tmp_path: Path, account: str = "acct-1") -> str:
-    path = tmp_path / "grant.json"
-    path.write_text(json.dumps({"account_id": account, "access_token": "tok"}), encoding="utf-8")
-    return str(path)
-
-
-def test_gmail_without_configuration_refuses_before_any_request(tmp_path, monkeypatch):
-    monkeypatch.delenv("GMAIL_TOKEN_FILE", raising=False)
-    monkeypatch.delenv("GMAIL_ACCOUNT_ID", raising=False)
-    with pytest.raises(mail.MailNotConfigured):
-        mail.GmailAdapter.from_env().send(to="a@b.invalid", subject="s", body="b")
-
-
-def test_gmail_refuses_a_grant_for_another_account(tmp_path):
-    adapter = mail.GmailAdapter(token_file=_grant(tmp_path, "other"), account_id="registered")
-    with pytest.raises(mail.MailNotConfigured):
-        adapter.send(to="a@b.invalid", subject="s", body="b")
-
-
-def test_gmail_success_returns_provider_ids(tmp_path):
-    def handler(request):
-        payload = json.loads(request.content)
-        raw = base64.urlsafe_b64decode(payload["raw"]).decode()
-        assert "Subject: [Chase C-001]" in raw
-        return httpx.Response(200, json={"id": "m-1", "threadId": "t-1"})
-
-    adapter = mail.GmailAdapter(token_file=_grant(tmp_path), account_id="acct-1", transport=httpx.MockTransport(handler))
-    result = adapter.send(to="a@b.invalid", subject="[Chase C-001] Dock", body="hello")
-    assert (result.message_id, result.thread_id) == ("m-1", "t-1")
-
-
-def test_gmail_connection_loss_after_dispatch_is_unknown_not_retried(tmp_path):
-    calls = {"n": 0}
-
-    def handler(request):
-        calls["n"] += 1
-        raise httpx.ReadTimeout("no answer", request=request)
-
-    adapter = mail.GmailAdapter(token_file=_grant(tmp_path), account_id="acct-1", transport=httpx.MockTransport(handler))
-    with pytest.raises(mail.DispatchUnknown):
-        adapter.send(to="a@b.invalid", subject="s", body="b")
-    assert calls["n"] == 1  # one provider attempt per approved draft
+# Gmail adapter tests live in tests/test_mail_mcp.py (the adapter talks to the Gmail MCP server).
 
 
 # ---------------------------------------------------------------- portal

@@ -293,8 +293,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         guard(request)
         if settings.mode != "live":
             raise ApiError(409, "live_only", "reply sync is available in live mode")
-        need(svc)._case_row(case_id)
-        raise ApiError(409, "mailbox_unavailable", "Gmail reading is not configured; use paste intake")
+        return need(svc).sync_replies(case_id, body.sendId)
 
     @app.post("/api/cases/{case_id}/replies")
     def paste_reply(case_id: str, body: PasteReply, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:

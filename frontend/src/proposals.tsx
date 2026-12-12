@@ -168,7 +168,7 @@ function GmailReplyCheck({ detail, busy, perform, reload, current }: ReplyProps)
   return (
     <section className="callout" aria-labelledby="gmail-check-heading">
       <h4 id="gmail-check-heading">Check Gmail replies</h4>
-      <p className="muted small">Looks in the registered mailbox for replies to an email that was really sent. Reading the mailbox is not set up in this demo, so the check says so and fetches nothing.</p>
+      <p className="muted small">Looks in the registered mailbox for replies to an email that was really sent, and files each one as a proposal for you to review. If the mailbox is not connected, the check says so and fetches nothing.</p>
       <div className="actions">
         <button type="button" className="btn" disabled={!send || busy !== null} data-step-focus={current && send ? '' : undefined} onClick={() => void check()}>
           Check Gmail replies

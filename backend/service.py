@@ -104,6 +104,16 @@ def _norm_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+def _reply_fingerprint(case_id: str, sender: str, received_at: str, body: str) -> str:
+    """Case-scoped reply fingerprint shared by paste and Gmail: sender, minute-level time, body text."""
+    return _sha("paste", case_id, sender.strip().lower(), received_at[:16], _norm_text(body))
+
+
+# One Gmail read per send at a time (plan section 4). Service objects are per request.
+_SYNC_GUARD = threading.Lock()
+_SYNC_BUSY: set[str] = set()
+
+
 class Service:
     def __init__(self, conn: sqlite3.Connection, settings: Settings, refresh_lock: Any = None):
         self.conn = conn
@@ -682,14 +692,16 @@ class Service:
             approved = now_iso()
             send_id = new_id("snd")
             live = self.settings.mode == "live"
+            # The sender mailbox is frozen with the approved message; reply reading must match it.
+            mailbox = mail.configured_mailbox() if live else None
             self.conn.execute(
                 "UPDATE drafts SET state = 'frozen', updated_at = ? WHERE id = ?", (approved, draft_id)
             )
             self.conn.execute(
                 "INSERT INTO sends(id, case_id, allocation_id, po_line_id, draft_id, draft_revision, sender_mailbox, google_account_id, "
                 "recipient, subject, body, chase_reference, approved_at, sent_at, actor, status, provider_message_id, thread_id, failure_reason) "
-                "VALUES (?,?,?,?,?,?,NULL,NULL,?,?,?,?,?,NULL,?,?,NULL,NULL,NULL)",
-                (send_id, draft["case_id"], draft["allocation_id"], draft["po_line_id"], draft_id, draft["revision"],
+                "VALUES (?,?,?,?,?,?,?,NULL,?,?,?,?,?,NULL,?,?,NULL,NULL,NULL)",
+                (send_id, draft["case_id"], draft["allocation_id"], draft["po_line_id"], draft_id, draft["revision"], mailbox,
                  draft["recipient"], draft["subject"], draft["body"], draft["chase_reference"], approved,
                  self.settings.actor, "sending" if live else "simulated"),
             )
@@ -819,7 +831,7 @@ class Service:
             if send_row["status"] != "sent":
                 raise ApiError(409, "send_not_confirmed", "a reply can attach only to a confirmed send")
             alloc = self._allocation_in_case(case_id, send_row["allocation_id"])
-        fingerprint = _sha("paste", case_id, sender.strip().lower(), received_at[:16], _norm_text(body))
+        fingerprint = _reply_fingerprint(case_id, sender, received_at, body)
         existing = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()
         if existing is not None:
             return self._proposal_by_id(existing["id"])
@@ -847,6 +859,103 @@ class Service:
                  case["revision"]),
             )
         return self._proposal_by_id(pid)
+
+    def sync_replies(self, case_id: str, send_id: str) -> dict[str, Any]:
+        """Reply Reader: read Gmail replies to one confirmed send and file each as a proposal.
+
+        Read-only towards Gmail and the forecast: it saves evidence and proposals, and a person
+        still reviews every proposal before the forecast changes.
+        """
+        if self.settings.mode != "live":
+            raise ApiError(409, "live_only", "reply sync is available in live mode")
+        self._case_row(case_id)
+        self._require_active(case_id)
+        send = self._send_row(send_id)
+        if send["case_id"] != case_id:
+            raise ApiError(422, "send_not_in_case", "the send belongs to another case")
+        if send["status"] != "sent":
+            raise ApiError(409, "send_not_confirmed", "replies can be read only for a confirmed send")
+        adapter = mail.gmail()
+        if not adapter.mailbox:
+            raise ApiError(409, "mailbox_unavailable", "Gmail reading is not configured (GMAIL_ACCOUNT_ID); use paste intake")
+        if not send["sender_mailbox"] or _norm_sender(send["sender_mailbox"]) != _norm_sender(adapter.mailbox):
+            raise ApiError(409, "mailbox_mismatch", "the configured mailbox is not the one this email was sent from")
+        alloc = self._allocation_in_case(case_id, send["allocation_id"])
+        with _SYNC_GUARD:
+            if send_id in _SYNC_BUSY:
+                raise ApiError(409, "sync_in_progress", "a mailbox check for this send is already running")
+            _SYNC_BUSY.add(send_id)
+        try:
+            try:
+                replies = adapter.list_replies(chase_reference=send["chase_reference"], sender=send["recipient"],
+                                               since=send["sent_at"] or send["approved_at"])
+            except mail.MailNotConfigured as exc:
+                raise ApiError(409, "mailbox_unavailable", str(exc))
+            except Exception as exc:
+                raise ApiError(502, "provider_error", f"the mailbox check failed: {type(exc).__name__}")
+            found = [pid for pid in (self._file_gmail_reply(case_id, send, alloc, r) for r in replies) if pid]
+        finally:
+            with _SYNC_GUARD:
+                _SYNC_BUSY.discard(send_id)
+        return {"proposals": [self._proposal_by_id(pid) for pid in dict.fromkeys(found)]}
+
+    def _file_gmail_reply(self, case_id: str, send: sqlite3.Row, alloc: dict[str, Any], reply: Any) -> str | None:
+        """Store one Gmail reply as evidence plus a proposal. Returns the proposal ID, or None if ignored."""
+        if _norm_sender(reply.sender) != _norm_sender(send["recipient"]):
+            return None  # not the supplier this email went to
+        locator = f"gmail:{reply.message_id}"
+        prior = self._gmail_proposal(case_id, locator)
+        if prior is not False:
+            return prior  # already read: deduplicated by provider message ID
+        body = reply.body
+        excerpt = body or "(no text body: attachment-only or HTML reply; open it in Gmail)"
+        fingerprint = _reply_fingerprint(case_id, reply.sender, reply.received_at, body)
+        notes = []
+        if send["thread_id"] and reply.thread_id and reply.thread_id != send["thread_id"]:
+            notes.append("the reply is in a different Gmail thread than the sent email")
+        if body:
+            extraction = chaser.extract_reply(self.conn, self.settings, body)
+            state, reason, allocations, quote, milestone, commitment = self._judge_extraction(
+                extraction, body, alloc, sender=reply.sender, recipient=send["recipient"])
+        else:
+            state, reason, allocations, quote, milestone, commitment = (
+                "needs_review", "The reply has no text body, so it goes to manual review.", None, None, None, None)
+        if notes:
+            state = "needs_review"
+            allocations = None
+            reason = f"{reason} Review needed: {'; '.join(notes)}."
+        ev_id = radar.Evidence("gmail_metadata", now_iso()).add("reply", locator, excerpt, reply.received_at)
+        with write_txn(self.conn):
+            prior = self._gmail_proposal(case_id, locator)
+            if prior is not False:
+                return prior
+            self.conn.execute(
+                "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
+                (ev_id, case_id, "reply", locator, excerpt, reply.received_at, "gmail_metadata", now_iso()),
+            )
+            pasted = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()
+            if pasted is not None:
+                return pasted["id"]  # the same reply was pasted earlier: keep it, the Gmail evidence is now on file
+            pid = new_id("prp")
+            self.conn.execute(
+                "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
+                "VALUES (?,?,?,?,?,?,?,?,?,'gmail_metadata',?,?,?,?,?,?,?,NULL,NULL,?,?)",
+                (pid, case_id, send["id"], fingerprint, alloc["id"], alloc["poLineId"], alloc["shipmentId"],
+                 milestone, commitment, reply.sender, reply.received_at, state,
+                 radar.to_json(allocations) if allocations is not None else None, quote, body, json.dumps([ev_id]), reason,
+                 self._case_row(case_id)["revision"]),
+            )
+        return pid
+
+    def _gmail_proposal(self, case_id: str, locator: str) -> str | None | bool:
+        """False when this Gmail message was never read; else the linked proposal ID (or None)."""
+        ev = self.conn.execute("SELECT id FROM evidence WHERE case_id = ? AND locator = ?", (case_id, locator)).fetchone()
+        if ev is None:
+            return False
+        row = self.conn.execute(
+            "SELECT id FROM proposals WHERE case_id = ? AND evidence_ids_json LIKE ?", (case_id, f'%"{ev["id"]}"%')
+        ).fetchone()
+        return row["id"] if row else None
 
     @staticmethod
     def _judge_extraction(extraction, body, alloc, sender=None, recipient=None):

@@ -140,38 +140,6 @@ def test_an_unexpected_send_error_is_recorded_as_delivery_unknown(tmp_path, data
     assert client.get(f"/api/cases/{CARTON_ID}").json()["recordedSends"][0]["status"] == "delivery_unknown"
 
 
-def test_gmail_grant_with_invalid_json_is_not_configured(tmp_path):
-    grant = tmp_path / "grant.json"
-    grant.write_text("{not json", encoding="utf-8")
-    adapter = mail.GmailAdapter(token_file=str(grant), account_id="acct-1")
-    with pytest.raises(mail.MailNotConfigured):
-        adapter.send(to="a@b.invalid", subject="s", body="b")
-
-
-def test_gmail_message_that_cannot_be_built_is_refused_before_the_request(tmp_path):
-    grant = tmp_path / "grant.json"
-    grant.write_text(json.dumps({"account_id": "acct-1", "access_token": "tok"}), encoding="utf-8")
-    calls = {"n": 0}
-
-    def handler(request):
-        calls["n"] += 1
-        return httpx.Response(200, json={"id": "m"})
-
-    adapter = mail.GmailAdapter(token_file=str(grant), account_id="acct-1", transport=httpx.MockTransport(handler))
-    with pytest.raises(mail.MailNotConfigured):
-        adapter.send(to="a@b.invalid", subject="two\nlines", body="b")
-    assert calls["n"] == 0
-
-
-def test_a_200_reply_without_an_id_is_an_unknown_outcome(tmp_path):
-    grant = tmp_path / "grant.json"
-    grant.write_text(json.dumps({"account_id": "acct-1", "access_token": "tok"}), encoding="utf-8")
-    adapter = mail.GmailAdapter(token_file=str(grant), account_id="acct-1",
-                                transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"threadId": "t"})))
-    with pytest.raises(mail.DispatchUnknown):
-        adapter.send(to="a@b.invalid", subject="s", body="b")
-
-
 def test_an_unexpected_reconcile_error_keeps_delivery_unknown(tmp_path, data_dir, monkeypatch):
     from tests.test_flows import _unknown_send
 
