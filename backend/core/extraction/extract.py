@@ -18,10 +18,12 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 try:  # as a package: python -m backend.core.extraction
     from .. import costlog
+    from .. import observability as tracing
     from . import locator
 except ImportError:  # as loose files
     sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent))
     import costlog  # noqa: E402
+    import observability as tracing  # noqa: E402
     import locator  # noqa: E402
 
 MODEL = os.environ.get("TWOKO_EXTRACT_MODEL", "gpt-5.6-luna")
@@ -145,8 +147,7 @@ def read_document(kind, path, rel):
         return c["pred"], dict(c["cost"], cached=True)
     require_paid_permission()
     if _client is None:
-        from openai import OpenAI
-        _client = OpenAI(api_key=api_key())
+        _client = tracing.openai_class()(api_key=api_key())
     kw = dict(model=MODEL, input=[{"role": "user", "content": model_input(kind, path)}],
               text={"format": {"type": "json_schema", "name": kind, "schema": SCHEMAS[kind], "strict": True}})
     if EFFORT and not MODEL.startswith("gpt-4"):

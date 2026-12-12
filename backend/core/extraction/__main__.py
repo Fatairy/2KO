@@ -12,6 +12,7 @@ import argparse, concurrent.futures as cf, json, pathlib, sys, time
 
 from . import extract as X
 from . import locator
+from .. import observability as tracing
 
 
 def main():
@@ -77,6 +78,7 @@ def main():
     for f, e in errors:
         print(f"ERROR {f}: {e}", file=sys.stderr)
     from . import check
+    tracing.flush()
     sys.exit(check.run(out) or (1 if errors else 0))
 
 

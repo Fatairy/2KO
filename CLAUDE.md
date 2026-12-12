@@ -59,3 +59,11 @@ When you **start**, **finish** or get **blocked** on a task:
 - Every agent action ends in an approval card: an agent prepares, a person approves (plan sections 4 and 8).
 - Use the shapes in `contracts/core/` (stream 0). Don't invent your own claim format.
 - Never send email to Acme staff or suppliers without a person's explicit yes.
+
+## Tracing and debugging LLM calls (Langfuse)
+
+Every OpenAI call is traced to Langfuse when `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` are set in the repo `.env`. With no keys it's a no-op, so tests and replay are unchanged.
+- `backend/core/observability.py`: the extractor uses the Langfuse OpenAI wrapper, and `backend/chaser.py` wraps its raw `/v1/responses` call as a `chaser-<purpose>` generation. Each carries model, input, output, tokens, cost and errors.
+- **Debug with traces before guessing:** `scripts/langfuse.sh observations list --limit 20 --json` (newest calls, with ERROR levels and inputs/outputs), `scripts/langfuse.sh traces get <id> --json`, `scripts/langfuse.sh <resource> --help`. The script reads the keys from `.env` and never prints them.
+- Skill: `.claude/skills/langfuse` (official). Read its `references/instrumentation.md` before adding new instrumentation. Name generations by feature, and never put keys or whole files into trace input.
+- Traces contain prompt text, which can include Acme data. Langfuse Cloud is a third party; **the team agreed on 12 Dec 2026 to trace real Acme data there** for the hackathon. Still never trace keys, tokens or whole files.

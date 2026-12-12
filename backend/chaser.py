@@ -13,6 +13,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
+from .core import observability as tracing
 from .db import write_txn
 
 BUDGET_USD = 10.0
@@ -181,21 +182,30 @@ def call_model(conn: sqlite3.Connection, *, api_key: str, model: str, purpose: s
         "max_output_tokens": MAX_OUTPUT_TOKENS,
         "text": {"format": {"type": "json_schema", "name": schema_name, "strict": True, "schema": schema}},
     }
-    try:
-        with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
-            resp = client.post("https://api.openai.com/v1/responses",
-                               headers={"Authorization": f"Bearer {api_key}"}, json=body)
-        if resp.status_code != 200:
-            if resp.status_code < 500:
-                settle(conn, ledger_id, actual_usd=None, input_tokens=None, output_tokens=None, released=True)
+    with tracing.generation(f"chaser-{purpose}", model=model,
+                            input={"instructions": instructions, "payload": payload},
+                            metadata={"schema": schema_name, "ledger_id": ledger_id}) as gen:
+        try:
+            with httpx.Client(timeout=TIMEOUT_SECONDS) as client:
+                resp = client.post("https://api.openai.com/v1/responses",
+                                   headers={"Authorization": f"Bearer {api_key}"}, json=body)
+            if resp.status_code != 200:
+                if resp.status_code < 500:
+                    settle(conn, ledger_id, actual_usd=None, input_tokens=None, output_tokens=None, released=True)
+                gen.update(level="ERROR", status_message=f"OpenAI HTTP {resp.status_code}")
+                return None
+            data = resp.json()
+            usage = data.get("usage", {})
+            cost = (usage.get("input_tokens", 0) * prices[0] + usage.get("output_tokens", 0) * prices[1]) / 1_000_000
+            settle(conn, ledger_id, actual_usd=cost, input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))
+            parsed = json.loads(_output_text(data))
+            gen.update(output=parsed,
+                       usage_details={"input": usage.get("input_tokens", 0), "output": usage.get("output_tokens", 0)},
+                       cost_details={"total": cost})
+            return parsed
+        except Exception as exc:  # timeout, transport error or schema mismatch: keep the reservation, fall back
+            gen.update(level="ERROR", status_message=f"{type(exc).__name__}: fell back to template")
             return None
-        data = resp.json()
-        usage = data.get("usage", {})
-        cost = (usage.get("input_tokens", 0) * prices[0] + usage.get("output_tokens", 0) * prices[1]) / 1_000_000
-        settle(conn, ledger_id, actual_usd=cost, input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))
-        return json.loads(_output_text(data))
-    except Exception:  # timeout, transport error or schema mismatch: keep the reservation, fall back
-        return None
 
 
 def may_send_to_model(settings: Any) -> bool:
