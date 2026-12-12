@@ -161,7 +161,7 @@ export function CasePage({ caseId, mode, showActions, onChanged }: CasePageProps
   const encodedCaseId = encodeURIComponent(detail.id);
   const retiredNotice = detail.retired && (
     <div className="notice notice-error" role="alert">
-      This part is no longer in the current forecast, so changes are refused. Reload plant data in <a href="#/parts">Parts</a> and open the current part.
+      This part is no longer in the current forecast, so changes are refused. Refresh the plant data in <a href="#/parts">Parts</a> and open the current part.
     </div>
   );
 

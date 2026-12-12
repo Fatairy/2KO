@@ -241,6 +241,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, Any]:
         return {"ok": True, "mode": settings.mode}
 
+    @app.get("/api/mail/status")
+    def mail_status() -> dict[str, Any]:
+        """When the team mailbox was last checked for supplier emails and replies (live mode, every minute)."""
+        from . import mail_watch
+
+        return mail_watch.status(settings)
+
     @app.get("/api/cases")
     def list_cases(svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         if settings.mode == "fixture":
@@ -399,6 +406,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from . import mail_watch
 
     mail_watch.start(settings)  # live mode: new supplier emails and replies every minute (MAIL_WATCH=0 to stop)
+
+    from . import portal_watch
+
+    portal_watch.start(settings, refresh_lock)  # live mode: refresh from the portal every hour (PORTAL_REFRESH_MINUTES)
 
     if FRONTEND_DIST.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")

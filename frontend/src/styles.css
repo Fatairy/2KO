@@ -2721,3 +2721,31 @@ html:has(dialog:modal) {
 .loop-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 .loop-line .grow { flex: 1; }
 .info { cursor: help; color: var(--muted); font-size: 12px; }
+
+/* "Gmail last checked …" under the Emails and Replies titles */
+.mail-freshness {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 12px;
+  max-width: none;
+}
+
+.mail-freshness-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ok, #2e7a4e);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok, #2e7a4e) 22%, transparent);
+}
+
+.mail-freshness.is-warn {
+  color: var(--warn-ink, #8a5a00);
+}
+
+.mail-freshness.is-warn .mail-freshness-dot {
+  background: var(--warn, #d99a00);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn, #d99a00) 22%, transparent);
+}
+

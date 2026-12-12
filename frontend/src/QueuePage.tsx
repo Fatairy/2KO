@@ -40,8 +40,8 @@ function queueRow(summary: CaseSummary, detail: CaseDetail | null) {
 
 function refreshFailure(source: RefreshSource, code: string | null, hasSnapshot: boolean) {
   const reason = source === 'portal' && code === 'unauthorized'
-    ? 'The portal rejected the team token. Update ACME_API_KEY in .env and restart the server, or choose Reload local files.'
-    : `Reload failed${code ? ` (${code})` : ''}.`;
+    ? 'The portal rejected the team token. Update ACME_API_KEY in .env and restart the server.'
+    : `${source === 'portal' ? 'Portal refresh' : 'Reload'} failed${code ? ` (${code})` : ''}.`;
   return hasSnapshot ? `${reason} Showing the previous forecast.` : reason;
 }
 
@@ -90,15 +90,28 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
   }, [caseId, inferredCaseId]);
   const noData = list !== null && cases.length === 0;
   const last = list?.lastRefresh ?? null;
-  const localReload = (
+  // Live mode refreshes from the portal only (on demand here, and every hour on the server).
+  // Demo and replay have no portal, so they keep their one reload button.
+  const refreshButton = mode === 'live' ? (
     <button
       type="button"
-      className={`btn small-btn${noData && mode !== 'live' ? ' primary' : ''}`}
+      className={`btn small-btn${noData ? ' primary' : ''}`}
+      disabled={busy !== null}
+      aria-busy={busy === 'portal'}
+      onClick={() => void refresh('portal')}
+      title="Pulls the latest files from the Acme portal. The server also refreshes every hour."
+    >
+      {busy === 'portal' ? 'Refreshing…' : 'Refresh from portal'}
+    </button>
+  ) : (
+    <button
+      type="button"
+      className={`btn small-btn${noData ? ' primary' : ''}`}
       disabled={busy !== null}
       aria-busy={busy === 'local'}
       onClick={() => void refresh('local')}
     >
-      {busy === 'local' ? 'Reloading…' : mode === 'live' ? 'Reload local files' : 'Reload data'}
+      {busy === 'local' ? 'Reloading…' : 'Reload data'}
     </button>
   );
 
@@ -109,17 +122,7 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
           {cases.length > 0 ? <PartPicker groups={groups} selected={selected} /> : <h2>Parts</h2>}
           <div className="parts-toolbar-actions">
             {last?.lastSuccessfulAt && <span className="parts-last-refresh muted small">Last refresh: {formatStampShort(last.lastSuccessfulAt)}</span>}
-            {mode === 'live' ? (
-              <details className="queue-refresh">
-                <summary className={`btn small-btn${noData ? ' primary' : ''}`}>{busy === null ? 'Refresh data' : 'Refreshing…'}</summary>
-                <div className="queue-refresh-actions">
-                  {localReload}
-                  <button type="button" className="btn small-btn" disabled={busy !== null} aria-busy={busy === 'portal'} onClick={() => void refresh('portal')}>
-                    {busy === 'portal' ? 'Refreshing…' : 'Refresh from portal'}
-                  </button>
-                </div>
-              </details>
-            ) : localReload}
+            {refreshButton}
           </div>
         </header>
         <NoticeBanner notice={notice} />
@@ -139,7 +142,7 @@ export function LineBoard({ list, listError, mode, onListChanged, caseId, showAc
         {noData && (
           <div className="empty">
             <p className="empty-title">No plant data yet</p>
-            <p className="muted">Reload data to build the forecast.</p>
+            <p className="muted">{mode === 'live' ? 'Refresh from the portal to build the forecast.' : 'Reload data to build the forecast.'}</p>
           </div>
         )}
       </section>

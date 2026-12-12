@@ -23,6 +23,23 @@ from . import mail, mail_import
 
 WATCH_SECONDS = float(os.environ.get("MAIL_WATCH_SECONDS", "60"))
 _pass_lock = threading.Lock()  # one pass at a time, even if a pass runs long
+# The last finished pass, for the "last checked" line on the Emails and Replies pages.
+_status: dict[str, Any] = {"lastCheckedAt": None, "ok": None, "error": None, "lastNewAt": None, "running": False}
+
+
+def status(settings: Any) -> dict[str, Any]:
+    """When the mailbox was last checked, and whether the watch is on."""
+    enabled = settings.mode == "live" and os.environ.get("MAIL_WATCH", "1") == "1"
+    return {**_status, "enabled": enabled, "intervalSeconds": int(WATCH_SECONDS), "mode": settings.mode}
+
+
+def _record(ok: bool, error: str | None, found_new: bool) -> None:
+    from .service import now_iso
+
+    at = now_iso()
+    _status.update(lastCheckedAt=at, ok=ok, error=error)
+    if found_new:
+        _status["lastNewAt"] = at
 
 
 def run_once(settings: Any, *, adapter: mail.GmailAdapter | None = None) -> dict[str, Any]:
@@ -57,7 +74,9 @@ def run_once(settings: Any, *, adapter: mail.GmailAdapter | None = None) -> dict
                 try:
                     svc.sync_replies(send["case_id"], send["id"])
                 except ApiError as exc:
-                    if exc.code not in ("case_retired", "sync_in_progress"):
+                    # A part or delivery that left the current forecast (retired, delivered) has nothing left
+                    # to file a reply against: skip that send, it is not a mailbox problem.
+                    if exc.code not in ("case_retired", "allocation_missing", "sync_in_progress"):
                         out["errors"].append({"sendId": send["id"], "code": exc.code})
                     continue
                 after = conn.execute("SELECT COUNT(*) FROM proposals WHERE send_id = ?", (send["id"],)).fetchone()[0]
@@ -78,12 +97,22 @@ def start(settings: Any) -> None:
     def loop() -> None:
         while True:
             time.sleep(WATCH_SECONDS)
+            _status["running"] = True
             try:
+                if not mail.gmail().mailbox:
+                    _record(False, "not_configured", False)
+                    continue
                 result = run_once(settings)
-                if result["imported"] or result["replies"] or result["errors"]:
+                found_new = bool(result["imported"] or result["replies"])
+                problem = result["errors"][0]["code"] if result["errors"] else None
+                _record(problem is None, problem, found_new)
+                if found_new or result["errors"]:
                     print(f"[mail-watch] imported {len(result['imported'])} email(s), "
                           f"{sum(result['replies'].values())} new reply(ies), errors {result['errors']}", flush=True)
             except Exception as exc:  # keep watching; the next pass retries
+                _record(False, "mailbox_unavailable" if "MCP" in str(exc) or "Gmail" in str(exc) else type(exc).__name__, False)
                 print(f"[mail-watch] pass failed: {type(exc).__name__}: {exc}", flush=True)
+            finally:
+                _status["running"] = False
 
     threading.Thread(target=loop, name="mail-watch", daemon=True).start()

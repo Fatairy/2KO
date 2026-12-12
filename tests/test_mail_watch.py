@@ -99,3 +99,37 @@ def test_the_loop_mail_feed_lists_sends_and_replies_newest_first(tmp_path, data_
     feed = client.get("/api/loop/mail").json()
     assert [s["sentAt"] for s in feed["sends"]] == ["2026-12-12T11:46:32+01:00", "2026-12-12T10:00:00+01:00"]  # Berlin time
     assert [(r["id"], r["summary"], r["title"]) for r in feed["replies"]] == [("r-1", "Confirms 1 Feb.", "po_date:X/1")]
+
+
+def test_the_mail_status_says_when_the_mailbox_was_last_checked(tmp_path, data_dir, monkeypatch):
+    monkeypatch.setattr(mail_watch, "_status", {"lastCheckedAt": None, "ok": None, "error": None, "lastNewAt": None, "running": False})
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live")))
+    first = client.get("/api/mail/status").json()
+    assert first["lastCheckedAt"] is None and first["enabled"] is False  # tests switch the watch off (MAIL_WATCH=0)
+    assert first["intervalSeconds"] == int(mail_watch.WATCH_SECONDS)
+
+    mail_watch._record(True, None, found_new=True)
+    checked = client.get("/api/mail/status").json()
+    assert checked["ok"] is True and checked["lastCheckedAt"] == checked["lastNewAt"]
+
+    mail_watch._record(False, "mailbox_unavailable", found_new=False)
+    failed = client.get("/api/mail/status").json()
+    assert (failed["ok"], failed["error"]) == (False, "mailbox_unavailable")
+    assert failed["lastNewAt"] == checked["lastNewAt"], "a failed check keeps the time new mail was last found"
+
+
+def test_a_send_whose_delivery_left_the_forecast_is_skipped_quietly(tmp_path, data_dir, monkeypatch):
+    from backend.service import ApiError, Service
+
+    settings = make_settings(tmp_path, data_dir, mode="live")
+    client = TestClient(create_app(settings))
+    assert client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH).status_code == 200
+    gmail = WatchedGmail()
+    monkeypatch.setattr(mail, "gmail", lambda: gmail)
+    assert [r["chaseReference"] for r in mail_watch.run_once(settings, adapter=gmail)["imported"]] == ["C-002"]
+
+    def gone(self, case_id, send_id):
+        raise ApiError(409, "allocation_missing", "the delivery is no longer on order")
+
+    monkeypatch.setattr(Service, "sync_replies", gone)
+    assert mail_watch.run_once(settings, adapter=gmail)["errors"] == []
