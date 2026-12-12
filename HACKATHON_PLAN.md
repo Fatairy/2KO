@@ -396,3 +396,34 @@ The 12 Dec portal sync changed 24 files. It closed the carton case (PO `45003189
 **4. Demo.** Replay the 11 Dec snapshot, then 12 Dec, and show the system reacting. This also keeps the carton story, which is now resolved on the live data.
 
 **Owner:** this is A's (Omar's) import area. Check ownership with Omar before anyone builds it.
+
+## 13. Supplier loop: options → send → reply → update (extends section 4, decided by Karim 12 Dec)
+
+The approve-and-send and Reply Reader flow in sections 1, 2 and 4 stays as written: a person's **Approve & send** dispatches the exact revision once; replies become proposals; only an accepted proposal changes state. This section adds five things.
+
+1. **The AI suggests several fixes, and a person chooses.** For a case, the agent proposes 2–4 options, each with what it changes, its cost or risk, the evidence behind it, and the email it would send. It marks one as recommended. A person picks one (Maren: "exceptions w/ options and a recommendation"). The chosen option becomes the draft. Typical options:
+   - accept the new date;
+   - ask for a partial delivery;
+   - expedite by air (PP-07 limits);
+   - ask a second source;
+   - reject a price increase.
+2. **Any decision can send a mail, not only a shortage chase.** Examples from the 12 Dec data:
+   - answer Dongguan's +6% price increase (due 18 Dec);
+   - confirm or counter Hwaseong's contract amendment (prices held only if signed by 15 Dec);
+   - ask ProRotor about the 63 → 77 day lead time;
+   - chase SHP-2026-04249's slip from 24 to 26 Dec.
+3. **Typed update functions.** For each case type, the agent writes a small, typed update, e.g. `update_shipment(shipment_id, eta, status, evidence)` or `update_po_line(po_line_id, confirmed_date, quantity, evidence)`. It turns an extracted reply into a proposed state change. The update is validated against the current state and PO balance, previewed before/after, and applied only on a person's accept. It goes through `apply_review_decision` (section 3).
+4. **Tracing into the email.** Reply claims use the core contract's `message_span` locator: message id plus the character span of the verbatim quote. The `EvidenceViewer` highlights the sentence inside the mail, just like a box on a PDF.
+5. **Reminders and background reading.**
+   - Silence after a set time creates a reminder draft, which still needs approval.
+   - The Reply Reader also runs in the background, not only while a case page is open.
+
+**Getting the send grant (blocking).** `backend/mail.py` needs `GMAIL_TOKEN_FILE` + `GMAIL_ACCOUNT_ID`. We need a grant script:
+- one browser sign-in to the registered team mailbox, with `gmail.send gmail.readonly openid email`;
+- check that the ID token's verified email is the registered mailbox;
+- write `{account_id, email, access_token, refresh_token, expiry}` to `~/.config/2ko/gmail_grant.json` (mode 600);
+- refresh the access token before it expires, which the adapter doesn't do today.
+
+Keep tokens out of the repo.
+
+**Safety.** Every email to a supplier still needs a person's explicit approval of the exact text. Test sending to a team-owned address first. Owner: B's area (Chaser and Reply Reader); agree with Omar and Karim E before merging.
