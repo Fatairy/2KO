@@ -2,8 +2,6 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { evidenceFixtures } from './dev/evidenceFixtures.mjs';
 
-declare const process: { env: Record<string, string | undefined> };
-
 declare const process: { env: Record<string, string | undefined> }; // no @types/node here
 
 // The FastAPI backend serves the production build at / and the API at /api.

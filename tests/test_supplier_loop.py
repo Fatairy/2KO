@@ -367,7 +367,7 @@ def test_gmail_replies_are_searched_by_subject_and_copied(tmp_path, data):
     phrase, sender = gmail.searches[0]
     assert phrase == "PO 4500318980/1: please confirm delivery date" and sender == "supplier@example.test"
     row = loop.conn.execute("SELECT * FROM messages WHERE id = 'm-in-1'").fetchone()
-    assert row["recipient"] == "team@example.test" and row["date"].endswith("Z") and "On Sat" not in row["body"]
+    assert row["to_addr"] == "team@example.test" and row["date"].endswith("Z") and "On Sat" not in row["body"]
 
 
 def test_apply_review_decision_is_the_only_state_writer(tmp_path, data):

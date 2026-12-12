@@ -79,10 +79,6 @@ CREATE TABLE IF NOT EXISTS loop_state (
     update_id TEXT NOT NULL, evidence_ids_json TEXT NOT NULL, at TEXT NOT NULL,
     PRIMARY KEY (subject_type, subject_id, field)
 );
-CREATE TABLE IF NOT EXISTS messages (
-    id TEXT PRIMARY KEY, thread_id TEXT, sender TEXT NOT NULL, recipient TEXT, date TEXT NOT NULL,
-    subject TEXT, body TEXT NOT NULL, origin TEXT NOT NULL, case_id TEXT, copied_at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS loop_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, type TEXT NOT NULL, actor TEXT NOT NULL,
     at TEXT NOT NULL, detail_json TEXT NOT NULL
@@ -878,9 +874,11 @@ class Loop:
     def _copy_message(self, mid: str, thread_id: str | None, sender: str, to: str | None, date: str,
                       subject: str | None, body: str, origin: str, case_id: str) -> None:
         """The SQLite copy of a read message; evidence spans index its body."""
+        from .claims import store_message  # one messages table: checkpoint A's
+        source = "gmail" if "gmail" in origin else ("paste" if ("paste" in origin or "user" in origin) else "replay")
         with write_txn(self.conn):
-            self.conn.execute("INSERT OR IGNORE INTO messages(id, thread_id, sender, recipient, date, subject, body, origin, case_id, copied_at) "
-                              "VALUES (?,?,?,?,?,?,?,?,?,?)", (mid, thread_id, sender, to, date, subject, body, origin, case_id, now_iso()))
+            store_message(self.conn, message_id=mid, source=source, sender=sender, recipient=to,
+                          date=date, subject=subject, body=body, thread_id=thread_id)
 
     # ---- automatic: reminders on silence, background Reply Reader
     def _thread_of(self, draft: sqlite3.Row) -> dict[str, Any]:
@@ -1143,16 +1141,6 @@ def register(app: Any, settings: Any, guard: Callable, open_service: Callable, n
     @app.get("/api/loop/mail-state")
     def mail_state(svc: Any = Depends(open_service)) -> dict[str, Any]:
         return loop(svc).mail_states()
-
-    @app.get("/api/messages/{message_id}")
-    def message(message_id: str, svc: Any = Depends(open_service)) -> dict[str, Any]:
-        s = need(svc)
-        init(s.conn)
-        row = s.conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
-        if row is None:
-            raise LoopError(404, "message_not_found", f"no message {message_id}")
-        return {"id": row["id"], "from": row["sender"], "to": row["recipient"], "date": row["date"],
-                "subject": row["subject"], "body": row["body"]}
 
     @app.post("/api/loop/tick")
     def tick(request: Request, svc: Any = Depends(open_service)) -> dict[str, Any]:
