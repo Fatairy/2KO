@@ -89,6 +89,19 @@ Owner: A's import area. **Check with Omar before building.**
 | "Since last sync" feed: events with what they affect and a source link; actions as approval cards | ⬜ | | | Examples in plan section 12 |
 | Demo replay: 11 Dec snapshot → 12 Dec | ⬜ | | | Keeps the carton story, now resolved on live data |
 
+## 7. Supplier loop: options → send → reply → update (plan section 13)
+
+Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merging.
+
+| Task | Status | Who | Branch | Notes |
+|---|---|---|---|---|
+| Gmail send grant script (send + readonly + openid email, refresh) | ⬜ | supplier-loop fork | | Blocks live send; needs Karim's browser sign-in |
+| AI suggests 2–4 options with a recommendation; a person picks | ⬜ | supplier-loop fork | | |
+| Chosen option → draft → Approve & send (team-owned address first) | ⬜ | supplier-loop fork | | Every supplier mail needs Karim's explicit yes |
+| Reply read → extracted claims with `message_span` evidence | ⬜ | supplier-loop fork | | |
+| Typed update function → preview → accept → state + UI change | ⬜ | supplier-loop fork | | Through `apply_review_decision` |
+| Reminders on silence; background Reply Reader | ⬜ | | | |
+
 ## Running alongside
 
 | Stream | Status | Who | Notes |
