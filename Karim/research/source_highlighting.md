@@ -31,7 +31,7 @@ The AI model decides *what* the claim is (for example "printed 80,000 is crossed
 | **Apple Vision OCR** (`ocrmac`) | WZ HV label scan, ProRotor SN scan with stamp, Hwaseong DN scan (KO), both image-only contracts | **Best.** Handwritten "8 000" ✔, "80:000" (the printed number, crossed out) ✔, "24,000" under the red stamp ✔, Korean ✔, Polish diacritics ✔ ("Poznań", "Zamówienie"), contracts clean | 0.6–0.7 s per page | `pip install ocrmac`, nothing else. **macOS only** | EN, DE, PL, ZH, KO, JA, … | Yes. Line boxes; the script narrows to the matched part |
 | **RapidOCR** (PaddleOCR models, ONNX) | Same scans | Usable but worse. Under the stamp it read **"24,00"** (wrong number). Korean comes out as garbage with the default model. Drops spaces ("KartonNowakSp.zo.o."). Read the handwritten digits as "000 8" | 0.4 s per page | `pip install rapidocr_onnxruntime` | ZH/EN by default; others need extra models | Yes, 4-point boxes |
 | **Tesseract 5** (`brew install tesseract tesseract-lang`, 163 languages) | WZ (pol+eng), SN (chi_sim+eng), DN (kor+eng) | **Worse than Apple Vision.** Handwritten "8 000" ✔ (split into the words "8" and "000"). Crossed-out "80.000" → garbage "BU888__". "24,000" under the stamp **missed entirely**. "3 762" ✔. Korean and Chinese titles misread. Material code on the WZ note missing | 0.3–0.4 s per page | brew, ~1 GB with languages | many | Yes, word boxes (TSV) |
-| **OpenAI vision** (`gpt-4.1-mini`) | **not run yet: no key.** [`openai_vision_test.py`](openai_vision_test.py) is ready: 3 scans, 1 call each. It prints tokens, cost, and IoU of its boxes against the OCR boxes. It skips cleanly without a key | Expected: good at *meaning* (which number is crossed out), weak at boxes | 2–5 s per page | key only | all | to be measured |
+| **OpenAI vision** (`gpt-4.1-mini`) | WZ, SN and DN scans, **run 12 Dec** | **Meaning: all correct.** WZ: printed 80,000 flagged crossed out ✔, handwritten 8,000 flagged handwritten ✔. SN: 24,000 ✔. DN: 3,762 ✔. PO and delivery-note numbers ✔. **Boxes: all wrong**, IoU 0.00 against the OCR box on all 4 values | ~2,580 tokens in, ≈ $0.0012 per page (3 pages ≈ $0.0035) | key only | all | **No**: use it for meaning, never for boxes |
 | **Qwen2.5-VL-7B-Instruct 4-bit, local** via `mlx-vlm` (vLLM has no Apple GPU support) | WZ, SN | **Not usable for boxes.** WZ: it flagged "80.000" as crossed out ✔, but **missed the handwritten 8,000** ✘; its box covers the right area but is loose. SN: "24,000" read ✔, but the box is at (864,441), while the real one is at (1005,612): ✘ | **17–20 s per page** on this Mac, plus a ~5 GB download | `uv pip install mlx-vlm` + model | multi | boxes not reliable |
 | Florence-2 | not tested | Skipped: Qwen 7B already lost to Apple Vision, and Florence-2 is a smaller model | — | torch + model | — | — |
 | Azure Document Intelligence / Google Document AI | not tested | Very good (words + boxes + tables + handwriting), but it means **uploading Acme files to a third party**. Needs Karim's OK. Use it for production, not for the hackathon | 1–3 s | account + key | multi | yes |
@@ -110,10 +110,6 @@ Numbers match loosely ("8,000" = "8 000" = "8.000"), but as whole numbers, so 8,
 
 ## Not done
 
-- OpenAI vision has not run yet, because there is no key. When the key exists, run:
-  ```bash
-  python -I Karim/research/openai_vision_test.py
-  ```
-  It needs `pip install openai pymupdf pillow ocrmac`; expect about $0.005 for the 3 pages.
+- ~~OpenAI vision has not run yet~~ Ran 12 Dec: the meaning was right on all 3 scans and the boxes were wrong on all of them (see the table). This confirms the split: the model says *what*, and the locator says *where*.
 - Only 5 images and 2 contracts were checked by eye, not all 60 scans.
 - Florence-2 and Azure/Google were not run. Azure/Google would need Karim's OK to upload.

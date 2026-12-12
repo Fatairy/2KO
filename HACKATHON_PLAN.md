@@ -329,3 +329,28 @@ Each card and view above needs "show me where it says that". Trace a claim to it
 
 **Owner:** this is a **core** piece (see the core table in section 2). A builds the index and the locate API; C builds the `EvidenceViewer`.
 **Limits:** OCR finds both 80,000 and 8,000 but doesn't know which one is crossed out; the model or a person decides that. Only 5 scans and 2 contracts have been checked by eye. Azure or Google Document AI would be better, but they mean uploading Acme files, so not for the hackathon.
+
+## 11. Parallel work streams (12 Dec)
+
+The live status of every task is in [`TASKS.md`](TASKS.md). People and agents update it as they work (rules in [`CLAUDE.md`](CLAUDE.md)).
+
+**Step 0 comes first: the contract.** Every stream passes claims around, so the shapes are fixed once before anyone builds. That means one `Claim` record (value, exact quote, source file, page + box or row, linked order/shipment/batch/supplier, extracted-by), plus `Conflict` and `Decision`. The fixtures are cases we already know: the 3 located examples, `SHP-2026-04234`, PO `4500318980`, and Felix's 14 later-date OC lines. These live in `contracts/core/`.
+
+**Then four streams run in parallel.** They touch different folders and meet only at the contract.
+
+| # | Stream | Does | Output | Core owner (section 2) |
+|---|---|---|---|---|
+| 1 | **Extraction + experiments** | OpenAI reads OCs, contracts and scans → claims with an exact quote. The experiments choose the tools, model and configuration, scored against the known answers, and track the cost per document | Claims from documents, plus an accuracy and cost table | B |
+| 2 | **Tracing index** | PyMuPDF + Apple OCR over all documents once, then a "locate quote → page + box" API | `GET /evidence/{claim_id}` | A |
+| 3 | **Conflicts + timeline engine** | SAP, tracker and shipment exports → claims; conflict detection; Raj's shipment timeline. Deterministic, no AI | Conflicts + timeline API | A |
+| 4 | **Dashboard** | Approval card, `EvidenceViewer`, the views for Felix, Raj and Clara, built against the fixtures first | The frontend | C |
+
+**Later:** stream 5, **Clara's rule check**, which reuses streams 1 and 2.
+
+**Already running:**
+- **Radar + Chaser**, the carton case from sections 1–7.
+- **Client liaison**, Acme round two.
+
+**Working rules:**
+- Each stream works in its own git worktree and branch.
+- Status updates go straight to `main`: commit `TASKS.md` only, then pull and push.
