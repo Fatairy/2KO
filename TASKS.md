@@ -76,6 +76,7 @@ Folder: `frontend/`.
 | Collapse forecast metadata in Parts | ✅ | parts-ui | `ui/parts-view` | Forecast details is collapsed by default. Build, 145 tests, and keyboard and evidence checks passed. |
 | Searchable Parts dropdown | ✅ | parts-ui | `ui/parts-view` | Search by part name or ID above the forecast. Build, 145 tests, keyboard selection, and mobile checks passed. |
 | Simplify Parts decisions | 🔧 | parts-ui | `ui/parts-view` | Select conflicting sources directly; split reply review, forecast preview, and decision. |
+| Dedicated next-action screen | 🔧 | parts-ui | `ui/parts-view` | Move actions to their own route and add horizontal stage navigation. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
