@@ -12,6 +12,7 @@ import re
 import sqlite3
 import threading
 import uuid
+from email.utils import parseaddr
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -79,18 +80,39 @@ def _sha(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
+def check_alloc_fields(day: Any, at: Any) -> str | None:
+    """Problem text when an allocation date is not an ISO date or a time is not HH:MM."""
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        return "date must be an ISO date (YYYY-MM-DD)"
+    try:
+        datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        return "date is not a real calendar date"
+    if at is not None and not (isinstance(at, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at)):
+        return "time must be HH:MM or empty"
+    return None
+
+
+def _norm_sender(sender: str | None) -> str:
+    """Lower-case address from 'Name <addr>' or a bare address."""
+    text = (sender or "").strip()
+    addr = parseaddr(text)[1] or text
+    return addr.strip().lower()
+
+
 def _norm_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
 class Service:
-    def __init__(self, conn: sqlite3.Connection, settings: Settings):
+    def __init__(self, conn: sqlite3.Connection, settings: Settings, refresh_lock: Any = None):
         self.conn = conn
         self.settings = settings
         # Snapshot evidence is local data in every mode. Mode is shown separately, and only the
         # simulated reply itself carries the replay_fixture origin.
         self.origin = "local_snapshot"
-        self._refresh_lock = threading.Lock()
+        # create_app shares one lock across the per-request Service instances.
+        self._refresh_lock = refresh_lock if refresh_lock is not None else threading.Lock()
 
     # ------------------------------------------------------------ reads
 
@@ -145,7 +167,8 @@ class Service:
 
     def list_cases(self) -> dict[str, Any]:
         sid, as_of = self._snapshot_summary()
-        rows = self.conn.execute("SELECT * FROM cases").fetchall()
+        active = self._active_case_ids()
+        rows = [r for r in self.conn.execute("SELECT * FROM cases").fetchall() if active is None or r["id"] in active]
         summaries = [self._summary(json.loads(r["detail_json"]), r["revision"]) for r in rows]
         summaries.sort(key=lambda s: (RISK_ORDER.get(s["risk"], 9), s["firstShortDay"] or "9999", s["id"]))
         return {
@@ -155,6 +178,19 @@ class Service:
             "lastRefresh": self.refresh_state(),
             "cases": summaries,
         }
+
+    def _active_case_ids(self) -> set[str] | None:
+        """Cases in the newest computation; None for a database that predates the record."""
+        ids = get_json_meta(self.conn, "active_case_ids")
+        return None if ids is None else set(ids)
+
+    def _is_retired(self, case_id: str) -> bool:
+        active = self._active_case_ids()
+        return active is not None and case_id not in active
+
+    def _require_active(self, case_id: str) -> None:
+        if self._is_retired(case_id):
+            raise ApiError(409, "case_retired", "this case is no longer in the current computation; refresh and use a current case")
 
     def _summary(self, detail: dict[str, Any], revision: int) -> dict[str, Any]:
         cid = detail["id"]
@@ -208,6 +244,7 @@ class Service:
         summary = self._summary(detail, row["revision"])
         return {
             **summary,
+            "retired": self._is_retired(case_id),
             "projectionRevision": row["projection_rev"],
             "asOf": detail["asOf"],
             "stockCutoff": detail["stockCutoff"],
@@ -349,6 +386,7 @@ class Service:
                      radar.to_json(view["working"]) if view["working"] else None,
                      radar.to_json(view["comparison"]) if view["comparison"] else None, ts),
                 )
+        set_json_meta(self.conn, "active_case_ids", sorted(computed["cases"]))
         for rec in computed["evidence"].values():
             self.conn.execute(
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
@@ -406,6 +444,13 @@ class Service:
         return self._apply_snapshot("local", inputs, attempted)
 
     def _apply_snapshot(self, source: str, inputs: dict[str, Any], attempted: str) -> dict[str, Any]:
+        try:
+            return self._apply_snapshot_txn(source, inputs, attempted)
+        except (ValueError, KeyError, TypeError):
+            # The transaction rolled back, so the prior snapshot is still active. ApiError propagates.
+            return self._record_failure(source, attempted, self._active_snapshot_id(), "invalid_source")
+
+    def _apply_snapshot_txn(self, source: str, inputs: dict[str, Any], attempted: str) -> dict[str, Any]:
         digest = import_acme.digest_of(inputs["manifest"])
         with write_txn(self.conn):
             pinned = get_meta(self.conn, "replay_digest") if self.settings.mode == "replay" else None
@@ -468,6 +513,8 @@ class Service:
             return self._record_failure("portal", attempted, prior_id, exc.code)
         except import_acme.SourceError as exc:
             return self._record_failure("portal", attempted, prior_id, exc.code)
+        except ValueError:
+            return self._record_failure("portal", attempted, prior_id, "invalid_source")
         return self._apply_snapshot("portal", inputs, attempted)
 
     # ------------------------------------------------------------ drafts
@@ -494,6 +541,8 @@ class Service:
     def create_draft(self, case_id: str, allocation_id: str) -> dict[str, Any]:
         self._require_write_mode()
         inputs = self._inputs()
+        self._case_row(case_id)
+        self._require_active(case_id)
         alloc = self._allocation_in_case(case_id, allocation_id)
         if alloc["status"] == "excluded":
             raise ApiError(409, "allocation_excluded", "an excluded allocation cannot be chased")
@@ -501,22 +550,22 @@ class Service:
         if not contact.get("contact_email"):
             raise ApiError(422, "no_supplier_contact", "supplier has no eligible contact address")
         po_number, line = alloc["poLineId"].split("/")
+        if self._open_draft(case_id, allocation_id) is not None:
+            raise ApiError(409, "open_draft_exists", "an open draft already exists for this allocation; edit or reject it first")
+        detail = self.conn.execute("SELECT detail_json FROM cases WHERE id = ?", (case_id,)).fetchone()
+        material = json.loads(detail["detail_json"])["materialId"]
+        qty = alloc["quantity"]
+        contact_name = (contact.get("contact_name") or "").split(" ")[0] or "there"
+        # The model call and its ledger writes run before the write lock is taken: they open
+        # their own transactions and must not hold the database lock during a network call.
+        body, origin = self._draft_body(contact_name, po_number, line, qty, alloc, material, inputs)
+        evidence = list(alloc.get("evidenceIds", []))
         with write_txn(self.conn):
-            open_draft = self.conn.execute(
-                "SELECT id FROM drafts WHERE case_id = ? AND allocation_id = ? AND state = 'draft'",
-                (case_id, allocation_id),
-            ).fetchone()
-            if open_draft is not None:
+            if self._open_draft(case_id, allocation_id) is not None:
                 raise ApiError(409, "open_draft_exists", "an open draft already exists for this allocation; edit or reject it first")
             ref = self._next_chase_reference()
             draft_id = new_id("drf")
-            detail = self.conn.execute("SELECT detail_json FROM cases WHERE id = ?", (case_id,)).fetchone()
-            material = json.loads(detail["detail_json"])["materialId"]
-            qty = alloc["quantity"]
-            contact_name = (contact.get("contact_name") or "").split(" ")[0] or "there"
             subject = f"[Chase {ref}] Dock ETA confirmation for PO {po_number}"
-            body, origin = self._draft_body(contact_name, po_number, line, qty, alloc, material, inputs)
-            evidence = list(alloc.get("evidenceIds", []))
             now = now_iso()
             self.conn.execute(
                 "INSERT INTO drafts(id, case_id, allocation_id, po_line_id, recipient, subject, body, chase_reference, revision, state, origin, fingerprint, evidence_ids_json, reject_reason, created_at, updated_at) "
@@ -526,6 +575,12 @@ class Service:
             )
             row = self.conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
         return self._draft_out(row)
+
+    def _open_draft(self, case_id: str, allocation_id: str):
+        return self.conn.execute(
+            "SELECT id FROM drafts WHERE case_id = ? AND allocation_id = ? AND state = 'draft'",
+            (case_id, allocation_id),
+        ).fetchone()
 
     def _next_chase_reference(self) -> str:
         rows = self.conn.execute("SELECT chase_reference FROM drafts").fetchall()
@@ -554,6 +609,8 @@ class Service:
 
     def update_draft(self, draft_id: str, expected_revision: int, subject: str | None, body: str | None) -> dict[str, Any]:
         self._require_write_mode()
+        if subject is not None and re.search(r"[\r\n]", subject):
+            raise ApiError(422, "invalid_subject", "the subject must be a single line")
         with write_txn(self.conn):
             row = self._draft_row(draft_id)
             if row["state"] != "draft":
@@ -650,6 +707,8 @@ class Service:
             outcome = ("failed", None, None, str(exc))
         except mail.DispatchUnknown as exc:
             outcome = ("delivery_unknown", None, None, str(exc))
+        except Exception as exc:  # never leave a send in `sending`; the provider outcome is unknown
+            outcome = ("delivery_unknown", None, None, f"unexpected error during dispatch: {type(exc).__name__}")
         with write_txn(self.conn):
             status, msg_id, thread_id, reason = outcome
             self.conn.execute(
@@ -673,6 +732,8 @@ class Service:
             match = mail.gmail().find_sent(chase_reference=row["chase_reference"], recipient=row["recipient"], subject=row["subject"])
         except mail.MailNotConfigured as exc:
             raise ApiError(409, "mailbox_unavailable", str(exc))
+        except Exception as exc:  # status stays delivery_unknown
+            raise ApiError(502, "provider_error", f"the sent-mail lookup failed: {type(exc).__name__}")
         if match is None:
             return self._send_out(row)
         with write_txn(self.conn):
@@ -687,6 +748,8 @@ class Service:
     def replay_reply(self, case_id: str, send_id: str, scenario: str = "split") -> dict[str, Any]:
         if self.settings.mode != "replay":
             raise ApiError(409, "replay_only", "replay replies are available in replay mode only")
+        self._case_row(case_id)
+        self._require_active(case_id)
         send = self._send_row(send_id)
         if send["case_id"] != case_id or send["status"] != "simulated":
             raise ApiError(422, "send_not_eligible", "send must be a simulated send for this case")
@@ -746,6 +809,7 @@ class Service:
         if not body.strip() or not sender.strip():
             raise ApiError(422, "invalid_reply", "sender and body are required")
         case = self._case_row(case_id)
+        self._require_active(case_id)
         alloc, send_row = None, None
         if send_id is not None:
             send_row = self._send_row(send_id)
@@ -760,7 +824,8 @@ class Service:
             return self._proposal_by_id(existing["id"])
 
         extraction = chaser.extract_reply(self.conn, self.settings, body)
-        state, reason, allocations, quote, milestone, commitment = self._judge_extraction(extraction, body, alloc)
+        state, reason, allocations, quote, milestone, commitment = self._judge_extraction(
+            extraction, body, alloc, sender=sender, recipient=send_row["recipient"] if send_row is not None else None)
 
         ev_id = radar.Evidence("user_attested", now_iso()).add(
             "reply", f"paste:{pasted_reference or 'no-reference'}", body[:4000], received_at
@@ -783,7 +848,7 @@ class Service:
         return self._proposal_by_id(pid)
 
     @staticmethod
-    def _judge_extraction(extraction, body, alloc):
+    def _judge_extraction(extraction, body, alloc, sender=None, recipient=None):
         """Return (state, reason, allocations, quote, milestone, commitment) for a pasted reply."""
         if extraction is None:
             return ("needs_review", "No model extraction is available, so the reply stays pending for manual review.",
@@ -794,12 +859,16 @@ class Service:
         problems = []
         if alloc is None:
             problems.append("no send is identified")
+        elif recipient is not None and _norm_sender(sender) != _norm_sender(recipient):
+            problems.append("the sender does not match the recipient of the confirmed send")
         if milestone != "dock_eta":
             problems.append(f"milestone is {milestone}, not a dock arrival")
         if commitment != "confirmed":
             problems.append(f"commitment is {commitment}")
         if not rows or any(r.get("date") is None or r.get("quantity") is None or r["quantity"] <= 0 for r in rows):
             problems.append("a date or positive quantity is missing")
+        if rows and any(check_alloc_fields(r.get("date"), r.get("time")) for r in rows if r.get("date") is not None):
+            problems.append("a date or time is malformed")
         if not quote or _norm_text(quote) not in _norm_text(body):
             problems.append("the quote is not verbatim in the reply")
         if alloc is not None and rows and sum(r["quantity"] for r in rows) > alloc["quantity"]:
@@ -823,6 +892,7 @@ class Service:
                 allocations: list[dict[str, Any]], manual: dict[str, Any] | None) -> dict[str, Any]:
         self._require_write_mode()
         case = self._case_row(case_id)
+        self._require_active(case_id)
         if case["revision"] != expected_revision:
             raise ApiError(409, "stale_revision", "the case changed; reload before previewing")
         proposal = self._proposal_row(case_id, proposal_id)
@@ -870,6 +940,8 @@ class Service:
             raise ApiError(422, "correction_mismatch", "correction targets a different allocation")
         if manual.get("sendId") != proposal["send_id"]:
             raise ApiError(422, "correction_mismatch", "correction must reference the original recorded send")
+        if _norm_sender(manual.get("sender")) != _norm_sender(proposal["sender"]):
+            raise ApiError(422, "correction_mismatch", "the attested sender must match the sender recorded on the reply")
         if manual.get("senderAttested") is not True:
             raise ApiError(422, "correction_mismatch", "the sender must be attested")
         if manual.get("milestone") != "dock_eta" or manual.get("commitment") != "confirmed":
@@ -887,6 +959,9 @@ class Service:
             qty = int(a["quantity"])
             if qty <= 0:
                 raise ApiError(422, "invalid_quantity", "quantities must be positive integers")
+            problem = check_alloc_fields(a.get("date"), a.get("time"))
+            if problem:
+                raise ApiError(422, "invalid_allocation", problem)
             out.append({"date": a["date"], "time": a.get("time"), "quantity": qty})
         return out
 
@@ -906,6 +981,7 @@ class Service:
         actor = self.settings.actor
         with write_txn(self.conn):
             case = self._case_row(case_id)
+            self._require_active(case_id)
             existing = self.conn.execute(
                 "SELECT * FROM decisions WHERE case_id = ? AND target_type = ? AND target_id = ?",
                 (case_id, target_type, target_id),

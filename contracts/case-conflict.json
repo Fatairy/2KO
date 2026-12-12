@@ -13,6 +13,7 @@
   ],
   "nextDockEta": null,
   "reviewState": "conflict_open",
+  "retired": false,
   "projectionRevision": 1,
   "asOf": "2026-12-11T23:59:59",
   "stockCutoff": "2026-12-11T23:59:59",
@@ -289,7 +290,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!3",
       "excerpt": "Inbound NHSU-S1: CMP-SYN-004 x42000, arrived port",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-5c2c15c1b622",
@@ -297,7 +298,7 @@
       "locator": "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx:Tracker!2",
       "excerpt": "Tracker SHP-S-234: status 'in transit', ETA 2026-12-10, observation time unknown",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-6acffc436efd",
@@ -305,7 +306,7 @@
       "locator": "acme/master/bom.csv:3",
       "excerpt": "FG-SYN-1 uses CMP-SYN-004 x1 valid 2024-01-01 to 9999-12-31",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-876387db9261",
@@ -313,7 +314,7 @@
       "locator": "acme/erp/stock_snapshot.csv:4",
       "excerpt": "CMP-SYN-004 batch BATCH-R2: 39500 on 2026-12-11",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-bf35ad35d6d6",
@@ -321,7 +322,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Plan!4",
       "excerpt": "FG-SYN-1: 7320 pumps per day",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-d00ce189300a",
@@ -329,7 +330,7 @@
       "locator": "acme/erp/open_shipments.csv:3",
       "excerpt": "SHP-S-234 NHSU-S1 to DEHAM (PLT-SYN), eta 2026-12-10, status arrived_port",
       "observedAt": "2026-12-11T15:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-d125da87ec6d",
@@ -337,7 +338,7 @@
       "locator": "acme/erp/open_shipments.csv:3",
       "excerpt": "Shipment export SHP-S-234: status 'arrived_port', updated 2026-12-11T15:00:00",
       "observedAt": "2026-12-11T15:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-f65d8b9d1c5b",
@@ -345,7 +346,7 @@
       "locator": "acme/erp/purchase_orders_2025H2-2026.csv:3",
       "excerpt": "PO 9000000002 line 1: CMP-SYN-004 x42000, status open, promised 2026-12-12",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-fce33caaad33",
@@ -353,7 +354,7 @@
       "locator": "acme/erp/stock_snapshot.csv:3",
       "excerpt": "CMP-SYN-004 batch BATCH-R1: 26500 on 2026-12-11",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     }
   ],
   "events": [],
@@ -363,8 +364,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T01:40:24+01:00",
-    "lastSuccessfulAt": "2026-12-12T01:40:24+01:00",
+    "attemptedAt": "2026-12-12T06:27:08+01:00",
+    "lastSuccessfulAt": "2026-12-12T06:27:08+01:00",
     "errorCode": null
   },
   "snapshotId": 1,

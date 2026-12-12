@@ -56,8 +56,11 @@ class GmailAdapter:
         path = Path(self.token_file)
         if not path.exists():
             raise MailNotConfigured("Gmail grant file is missing; complete the OAuth authorization first")
-        grant = json.loads(path.read_text(encoding="utf-8"))
-        if grant.get("account_id") != self.account_id or not grant.get("access_token"):
+        try:
+            grant = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise MailNotConfigured("Gmail grant file cannot be read; complete the OAuth authorization again") from exc
+        if not isinstance(grant, dict) or grant.get("account_id") != self.account_id or not grant.get("access_token"):
             raise MailNotConfigured("Gmail grant does not match the registered account")
         return grant
 
@@ -67,20 +70,28 @@ class GmailAdapter:
         return httpx.Client(timeout=10.0, transport=self.transport)
 
     def send(self, *, to: str, subject: str, body: str) -> SendResult:
+        # Everything before the request is a refusal: nothing has reached Gmail yet.
         grant = self._grant()
-        message = EmailMessage()
-        message["To"] = to
-        message["Subject"] = subject
-        message.set_content(body)
-        raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+        try:
+            message = EmailMessage()
+            message["To"] = to
+            message["Subject"] = subject
+            message.set_content(body)
+            raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+        except Exception as exc:
+            raise MailNotConfigured(f"the message could not be built: {type(exc).__name__}") from exc
         try:
             with self._client() as client:
                 resp = client.post(SEND_URL, headers={"Authorization": f"Bearer {grant['access_token']}"}, json={"raw": raw})
         except Exception as exc:  # the request may have reached Gmail: never retry the send
             raise DispatchUnknown(f"no acknowledgement from Gmail: {type(exc).__name__}") from exc
+        # From here on the request was sent: any surprise is an unknown outcome, never a retry.
         if resp.status_code == 200:
-            data = resp.json()
-            return SendResult(message_id=data["id"], thread_id=data.get("threadId", ""))
+            try:
+                data = resp.json()
+                return SendResult(message_id=str(data["id"]), thread_id=str(data.get("threadId", "")))
+            except Exception as exc:
+                raise DispatchUnknown("Gmail returned HTTP 200 without a usable message id; outcome unknown") from exc
         if resp.status_code in (400, 401, 403, 404):
             raise MailNotConfigured(f"Gmail rejected the request before delivery (HTTP {resp.status_code})")
         raise DispatchUnknown(f"Gmail returned HTTP {resp.status_code}; outcome unknown")

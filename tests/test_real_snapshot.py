@@ -88,3 +88,7 @@ def test_fitted_magnet_produces_no_standalone_case(inputs):
     out = radar.compute(inputs, [], captured_at="2026-12-12T00:00:00")
     assert f"{PLANT}:CMP-MAG-005:2026-W51" not in out["cases"]
     assert any(d["kind"] == "parts_cross_check" and "CMP-MAG-005" in d["detail"] for d in out["diagnostics"])
+
+
+def test_next_dock_eta_on_the_real_carton_case_is_the_booked_date(inputs):
+    assert run(inputs)["nextDockEta"] == "2026-12-12"

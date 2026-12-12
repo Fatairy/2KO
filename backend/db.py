@@ -15,7 +15,8 @@ class ConfigMismatch(RuntimeError):
     """The database was created with a different mode or planning configuration."""
 
 
-def connect(path: str | Path) -> sqlite3.Connection:
+def connect(path: str | Path, *, init_schema: bool = True) -> sqlite3.Connection:
+    """Open one connection. Each request opens its own; only startup needs init_schema."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
@@ -23,7 +24,8 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA journal_mode = WAL")
-    conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    if init_schema:
+        conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
     return conn
 
 

@@ -50,6 +50,27 @@ def _int(value: Any, where: str) -> int:
     return int(number)
 
 
+TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$")
+
+
+def _time(value: Any, where: str) -> str | None:
+    """Return HH:MM:SS for an optional HH:MM or HH:MM:SS cell; blank is None; anything else is invalid."""
+    text = _str(value)
+    if text is None:
+        return None
+    match = TIME_RE.match(text)
+    if match:
+        hour, minute, second = int(match[1]), int(match[2]), int(match[3] or 0)
+        if hour < 24 and minute < 60 and second < 60:
+            return f"{hour:02d}:{minute:02d}:{second:02d}"
+    raise SourceError("invalid_source", f"{where}: not a time of day (HH:MM or HH:MM:SS): {text!r}")
+
+
+def _receipt_at(row: dict[str, Any]) -> str | None:
+    stamp = _time(row.get("receipt_time"), f"GR {row['gr_number']} receipt_time")
+    return f"{_date(row['gr_date'])}T{stamp}" if stamp else None
+
+
 def _date(value: Any) -> str | None:
     """Return an ISO date string, or None when blank. Accepts date objects from workbooks."""
     if value is None:
@@ -302,14 +323,14 @@ def load_inputs(
     stock = []
     for row in stock_rows:
         snapshot_date = _date(row["snapshot_date"])
-        snapshot_time = _str(row.get("snapshot_time"))  # optional HH:MM; absent means end of day
+        snapshot_time = _time(row.get("snapshot_time"), f"stock {row['material_id']} snapshot_time")  # optional; absent means end of day
         stock.append({
             "site": row["site"].strip(),
             "material_id": row["material_id"].strip(),
             "batch": row["batch"].strip(),
             "quantity": _int(row["quantity"], f"stock {row['material_id']}"),
             "snapshot_date": snapshot_date,
-            "snapshot_at": f"{snapshot_date}T{snapshot_time}:00" if snapshot_time else None,
+            "snapshot_at": f"{snapshot_date}T{snapshot_time}" if snapshot_time else None,
             "row": f"acme/erp/stock_snapshot.csv:{row['_row']}",
         })
 
@@ -334,7 +355,7 @@ def load_inputs(
             "gr_number": row["gr_number"].strip(),
             "gr_date": _date(row["gr_date"]),
             # Optional receipt time (HH:MM). Without it a receipt counts at the next cutoff after its day.
-            "receipt_at": (f"{_date(row['gr_date'])}T{_str(row.get('receipt_time'))}:00" if _str(row.get("receipt_time")) else None),
+            "receipt_at": _receipt_at(row),
             # Blank PO numbers are kept as unattributed receipts; radar reports them as diagnostics.
             "po_number": _str(row["po_number"]),
             "po_line": str(int(row["po_line"])) if _str(row["po_line"]) else None,

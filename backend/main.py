@@ -12,18 +12,20 @@ import hmac
 import os
 import secrets
 import sys
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from . import chaser
 from .db import ConfigMismatch, connect, pin_configuration, write_txn
-from .service import ApiError, Service, Settings
+from .service import ApiError, Service, Settings, check_alloc_fields
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTRACTS = ROOT / "contracts"
@@ -129,6 +131,22 @@ class Allocation(Strict):
     time: Optional[str] = None
     quantity: int
 
+    @field_validator("date")
+    @classmethod
+    def _date_is_iso(cls, value: str) -> str:
+        problem = check_alloc_fields(value, None)
+        if problem:
+            raise ValueError(problem)
+        return value
+
+    @field_validator("time")
+    @classmethod
+    def _time_is_hhmm(cls, value: Optional[str]) -> Optional[str]:
+        problem = check_alloc_fields("2000-01-01", value)
+        if problem:
+            raise ValueError(problem)
+        return value
+
 
 class ManualCorrection(Strict):
     allocationId: str
@@ -167,7 +185,7 @@ class ReviewBody(Strict):
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or settings_from_env()
     app = FastAPI(title="2KO Shortage Radar", version="0.1.0")
-    state: dict[str, Any] = {"settings": settings, "service": None}
+    refresh_lock = threading.Lock()  # one refresh at a time across every request
 
     if settings.mode != "fixture":
         conn = connect(settings.db_path)
@@ -178,12 +196,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with write_txn(conn):
             # A single backend process resolves reservations abandoned by a previous run.
             conn.execute("UPDATE sends SET status = 'delivery_unknown' WHERE status = 'sending'")
-        state["service"] = Service(conn, settings)
+        conn.close()
 
-    def service() -> Service:
-        if state["service"] is None:
+    def open_service() -> Iterator[Service | None]:
+        """One SQLite connection per request: sync routes run in a thread pool."""
+        if settings.mode == "fixture":
+            yield None
+            return
+        request_conn = connect(settings.db_path, init_schema=False)
+        try:
+            yield Service(request_conn, settings, refresh_lock=refresh_lock)
+        finally:
+            request_conn.close()
+
+    def need(svc: Service | None) -> Service:
+        if svc is None:
             raise ApiError(409, "fixture_read_only", "fixture mode has no database")
-        return state["service"]
+        return svc
 
     @app.exception_handler(ApiError)
     async def api_error(_req: Request, exc: ApiError):
@@ -210,81 +239,81 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"ok": True, "mode": settings.mode}
 
     @app.get("/api/cases")
-    def list_cases() -> dict[str, Any]:
+    def list_cases(svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         if settings.mode == "fixture":
             return _fixture("cases.json")
-        return service().list_cases()
+        return need(svc).list_cases()
 
     @app.get("/api/cases/{case_id}")
-    def case_detail(case_id: str, variant: str = "baseline") -> dict[str, Any]:
+    def case_detail(case_id: str, variant: str = "baseline", svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         if settings.mode == "fixture":
             return _fixture_case(case_id, variant)
-        return service().case_detail(case_id)
+        return need(svc).case_detail(case_id)
 
     @app.get("/api/spend")
-    def spend() -> dict[str, Any]:
-        if settings.mode == "fixture" or state["service"] is None:
+    def spend(svc: Service | None = Depends(open_service)) -> dict[str, Any]:
+        if settings.mode == "fixture" or svc is None:
             return {"attempts": 0, "settledUsd": 0.0, "reservedUsd": 0.0, "ceilingUsd": chaser.BUDGET_USD}
-        return chaser.spend_summary(state["service"].conn)
+        return chaser.spend_summary(svc.conn)
 
     # ---------------------------------------------------- writes
 
     @app.post("/api/data/refresh")
-    def refresh(body: RefreshBody, request: Request) -> dict[str, Any]:
+    def refresh(body: RefreshBody, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().refresh(body.source)
+        return need(svc).refresh(body.source)
 
     @app.post("/api/cases/{case_id}/drafts")
-    def create_draft(case_id: str, body: DraftCreate, request: Request) -> dict[str, Any]:
+    def create_draft(case_id: str, body: DraftCreate, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().create_draft(case_id, body.allocationId)
+        return need(svc).create_draft(case_id, body.allocationId)
 
     @app.patch("/api/drafts/{draft_id}")
-    def patch_draft(draft_id: str, body: DraftPatch, request: Request) -> dict[str, Any]:
+    def patch_draft(draft_id: str, body: DraftPatch, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().update_draft(draft_id, body.expectedRevision, body.subject, body.body)
+        return need(svc).update_draft(draft_id, body.expectedRevision, body.subject, body.body)
 
     @app.post("/api/drafts/{draft_id}/reject")
-    def reject_draft(draft_id: str, body: RevisionReason, request: Request) -> dict[str, Any]:
+    def reject_draft(draft_id: str, body: RevisionReason, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().reject_draft(draft_id, body.expectedRevision, body.reason)
+        return need(svc).reject_draft(draft_id, body.expectedRevision, body.reason)
 
     @app.post("/api/drafts/{draft_id}/approve-send")
-    def approve_send(draft_id: str, body: Approve, request: Request) -> dict[str, Any]:
+    def approve_send(draft_id: str, body: Approve, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().approve_send(draft_id, body.expectedRevision)
+        return need(svc).approve_send(draft_id, body.expectedRevision)
 
     @app.post("/api/sends/{send_id}/reconcile")
-    def reconcile(send_id: str, request: Request) -> dict[str, Any]:
+    def reconcile(send_id: str, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().reconcile_send(send_id)
+        return need(svc).reconcile_send(send_id)
 
     @app.post("/api/cases/{case_id}/replies/sync")
-    def sync_replies(case_id: str, body: ReplySync, request: Request) -> dict[str, Any]:
+    def sync_replies(case_id: str, body: ReplySync, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         if settings.mode != "live":
             raise ApiError(409, "live_only", "reply sync is available in live mode")
-        service()._case_row(case_id)
+        need(svc)._case_row(case_id)
         raise ApiError(409, "mailbox_unavailable", "Gmail reading is not configured; use paste intake")
 
     @app.post("/api/cases/{case_id}/replies")
-    def paste_reply(case_id: str, body: PasteReply, request: Request) -> dict[str, Any]:
+    def paste_reply(case_id: str, body: PasteReply, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().paste_reply(
+        return need(svc).paste_reply(
             case_id, send_id=body.sendId, sender=body.sender, received_at=body.receivedAt,
             body=body.body, pasted_reference=body.pastedMessageReference,
         )
 
     @app.post("/api/cases/{case_id}/replay-reply")
-    def replay_reply(case_id: str, body: ReplayReply, request: Request) -> dict[str, Any]:
+    def replay_reply(case_id: str, body: ReplayReply, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().replay_reply(case_id, body.sendId, body.scenario)
+        return need(svc).replay_reply(case_id, body.sendId, body.scenario)
 
     @app.post("/api/cases/{case_id}/reviews/preview")
-    def preview(case_id: str, body: PreviewBody, request: Request) -> dict[str, Any]:
+    def preview(case_id: str, body: PreviewBody, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         manual = body.manualCorrection.model_dump() if body.manualCorrection else None
-        return service().preview(
+        return need(svc).preview(
             case_id,
             expected_revision=body.expectedRevision,
             proposal_id=body.proposalId,
@@ -293,9 +322,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.post("/api/cases/{case_id}/reviews")
-    def review(case_id: str, body: ReviewBody, request: Request) -> dict[str, Any]:
+    def review(case_id: str, body: ReviewBody, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
-        return service().review(case_id, body.model_dump())
+        return need(svc).review(case_id, body.model_dump())
 
     # ---------------------------------------------------- static frontend
 

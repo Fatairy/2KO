@@ -43,12 +43,13 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **94 passed** in about 1.7 s |
+| `.venv/bin/python -m pytest -q` | **123 passed** in about 2.2 s |
 | `… pytest -q tests/test_radar.py` | 34 passed |
 | `… pytest -q tests/test_api.py` | 24 passed |
 | `… pytest -q tests/test_adapters.py` | 15 passed |
 | `… pytest -q tests/test_flows.py` | 14 passed |
-| `… pytest -q tests/test_real_snapshot.py` | 7 passed (reads ./acme-data; skipped when absent) |
+| `… pytest -q tests/test_fixes.py` | 28 passed |
+| `… pytest -q tests/test_real_snapshot.py` | 8 passed (reads ./acme-data; skipped when absent) |
 | `npm --prefix frontend run typecheck` | Passed (exit 0) |
 | `npm --prefix frontend run build` | Passed (exit 0); `frontend/dist` built |
 | `npm --prefix frontend audit` (earlier clean install) | 0 vulnerabilities |
@@ -57,7 +58,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (section 5) |
 | Browser runs in Chrome against `127.0.0.1:8000` (replay and live) | Completed (section 8) |
 
-Test count by file: radar 34, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 94.
+Test count by file: radar 34, API and workflow 24, flows 14, fixes 28, adapters 15, real-snapshot 8. Total 123.
 
 ## 3. Observed forecast numbers (authorized local snapshot)
 
@@ -271,3 +272,22 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 ## 10. Data handling
 
 No authorized Acme content is committed. `acme-data/`, `.local/` (databases, portal cache, ledger), `.env`, `.venv/` and mail captures are git-ignored. Contract fixtures (`contracts/`) come from the synthetic snapshot in `tests/synthetic_acme.py`. The replay fixture replies in `contracts/replay-reply.json` are synthetic and labelled as such, including the pending scenario.
+
+## 11. Fixes after code review
+
+A code review of the branch against `main` found ten bugs. All ten are fixed, with regression tests in `tests/test_fixes.py` (one more is in `tests/test_real_snapshot.py`).
+
+| # | Bug | Fix |
+|---|---|---|
+| 1 | A model-written draft opened a transaction inside another one (500) and would hold the write lock during the OpenAI call | The model call and its ledger writes run before the draft transaction |
+| 2 | One SQLite connection was shared by concurrent request threads, so transactions could interleave | Each request opens its own connection; the refresh single-flight lock is shared across the app |
+| 3 | An unexpected Gmail error left a send stuck in `sending` (500); a subject with a line break could break the message | Errors before the request are `failed`, after it `delivery_unknown`, with a final catch-all; subjects with CR or LF get 422; reconcile errors return 502 and keep `delivery_unknown` |
+| 4 | Portal network errors and malformed listings returned 500 with no failed attempt recorded | They become `portal_unavailable` or `invalid_manifest`, and the attempt is recorded |
+| 5 | A snapshot that loaded but could not be computed returned 500 | The failure is recorded as `invalid_source` and the prior snapshot stays active; stock and receipt times accept `HH:MM` or `HH:MM:SS` |
+| 6 | A pasted reply from a different sender could become ready | The sender must match the confirmed send's recipient; a manual correction must name the recorded sender |
+| 7 | Cases missing from the newest computation stayed in the queue and accepted writes | The queue shows only current cases; older cases read as `retired: true` and refuse writes with 409 |
+| 8 | A receipt repeated on several rows reduced the PO balance more than once | Receipts count once per receipt and PO line; conflicting quantities withhold that line |
+| 9 | A bad date or time in a preview returned 500 | Dates must be ISO dates and times `HH:MM`; bad values get 422 |
+| 10 | `nextDockEta` could show an overdue or superseded booking | It is taken from credited or scheduled installments after the overdue and review rules |
+
+After the fixes, the replay walkthrough still passes on the real snapshot, and the frontend typecheck and build pass. The contract fixtures were regenerated: they gain `retired: false`, and the reload fixture's `nextDockEta` becomes `2026-12-18T05:30:00`. Their timestamps and generated IDs changed as well.

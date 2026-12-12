@@ -229,18 +229,28 @@ def compute(
         lots["lots"].setdefault(row["batch"], set()).add(row["quantity"])
 
     # 4. Receipts and open PO balances ------------------------------------------------------
+    # A receipt repeated on several export rows counts once. Conflicting quantities for one
+    # receipt on one PO line withhold its credit and make that line's balance uncertain.
     received: dict[tuple[str, str], int] = {}
     receipt_rows: dict[tuple[str, str], list[str]] = {}
+    conflict_lines: set[tuple[str, str]] = set()
     unattributed = 0
+    po_receipts: dict[tuple[str, tuple[str, str]], list[dict[str, Any]]] = {}
     for gr in inputs["receipts"]:
         if gr["plant"] != plant:
             continue
         if not gr["po_number"] or not gr["po_line"]:
             unattributed += 1
             continue
-        key = (gr["po_number"], gr["po_line"])
-        received[key] = received.get(key, 0) + gr["qty_received"]
-        receipt_rows.setdefault(key, []).append(gr["row"])
+        po_receipts.setdefault((gr["gr_number"], (gr["po_number"], gr["po_line"])), []).append(gr)
+    for (gr_number, key), rows in sorted(po_receipts.items()):
+        receipt_rows.setdefault(key, []).append(rows[0]["row"])
+        if len({r["qty_received"] for r in rows}) > 1:
+            conflict_lines.add(key)
+            diagnostics.append({"kind": "receipt_quantity_conflict",
+                                "detail": f"receipt {gr_number} has conflicting quantities on PO line {key[0]}/{key[1]}; its credit is withheld and the balance is uncertain"})
+            continue
+        received[key] = received.get(key, 0) + rows[0]["qty_received"]
 
     if unattributed:
         diagnostics.append({
@@ -311,7 +321,7 @@ def compute(
             for r in matched:
                 ev_ids.append(ev.add("inbound", r["row"], f"Inbound {r['reference']}: {r['part_id']} x{r['quantity']}, {r['status']}"))
             if receipt_rows.get(key):
-                ev_ids.append(ev.add("goods_receipt", receipt_rows[key][0], f"receipts already posted against {po['po_number']}/{po['po_line']}: {received[key]}"))
+                ev_ids.append(ev.add("goods_receipt", receipt_rows[key][0], f"receipts already posted against {po['po_number']}/{po['po_line']}: {received.get(key, 0)}"))
 
             reason = None
             milestone = "dock_eta" if ship["destination"] == plant and ship["dest_site"] == plant else "port_eta"
@@ -355,6 +365,10 @@ def compute(
     for aid, alloc in allocations.items():
         if alloc["po_key"] in lines_held and alloc["excluded_reason"] is None:
             alloc["excluded_reason"] = "unlinked receipt on this PO line: installment attribution unresolved, withheld"
+
+    for aid, alloc in allocations.items():
+        if alloc["po_key"] in conflict_lines and alloc["excluded_reason"] is None:
+            alloc["excluded_reason"] = "receipt quantity conflict on this PO line: balance uncertain, withheld"
 
     # Budget per PO line: eligible allocations may not exceed the open balance.
     eligible_by_line: dict[tuple[str, str], list[str]] = {}
@@ -596,10 +610,6 @@ def compute(
             risk, scenario, first_short, deficit = "clear", None, None, (0 if working else None)
 
         mat_allocs = allocation_views.get(mat, [])
-        next_dock = min(
-            (a["eta"]["value"] for a in mat_allocs if a["excluded_reason"] is None and a["eta"] and a["milestone"] == "dock_eta"),
-            default=None,
-        )
         milestones, alloc_out = [], []
         for alloc in sorted(mat_allocs, key=lambda a: a["id"]):
             line = f"{alloc['po_number']}/{alloc['po_line']}"
@@ -640,6 +650,12 @@ def compute(
                     "type": "promised", "status": "open", "date": alloc["promised"], "time": None,
                     "quantity": alloc["balance"], "evidenceIds": alloc["evidence_ids"][:1], "source": "purchase_order", "observedAt": None,
                 })
+
+        # Next dock ETA comes from the working projection after overdue and reviewed handling.
+        next_dock = min(
+            (i["dockEta"] for a in alloc_out for i in a["installments"] if i["status"] in ("credited", "scheduled")),
+            default=None,
+        )
 
         case_conflicts = conflicts_by_material.get(mat, [])
         for conflict in case_conflicts:

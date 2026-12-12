@@ -14,6 +14,7 @@
   ],
   "nextDockEta": "2026-12-12",
   "reviewState": "none",
+  "retired": false,
   "projectionRevision": 1,
   "asOf": "2026-12-11T23:59:59",
   "stockCutoff": "2026-12-11T23:59:59",
@@ -321,7 +322,7 @@
       "locator": "acme/master/bom.csv:2",
       "excerpt": "FG-SYN-1 uses CMP-SYN-009 x1 valid 2024-01-01 to 9999-12-31",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-184ff7f47265",
@@ -329,7 +330,7 @@
       "locator": "acme/erp/goods_receipts.csv:2",
       "excerpt": "receipts already posted against 9000000003/1: 68687",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-3536a1719b1e",
@@ -337,7 +338,7 @@
       "locator": "acme/erp/purchase_orders_2025H2-2026.csv:4",
       "excerpt": "PO 9000000003 line 1: CMP-SYN-009 x70000, status open, promised 2026-12-21",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-6a9529fd2f33",
@@ -345,7 +346,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!2",
       "excerpt": "Inbound PO S7K: CMP-SYN-009 x20000, booked",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-805737dedde8",
@@ -353,7 +354,7 @@
       "locator": "acme/erp/open_shipments.csv:2",
       "excerpt": "SHP-S-287 PO S7K to PLT-SYN (PLT-SYN), eta 2026-12-12, status booked",
       "observedAt": "2026-12-11T16:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-bf35ad35d6d6",
@@ -361,7 +362,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Plan!4",
       "excerpt": "FG-SYN-1: 7320 pumps per day",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-ced9fa1f4503",
@@ -369,7 +370,7 @@
       "locator": "acme/erp/stock_snapshot.csv:2",
       "excerpt": "CMP-SYN-009 batch BATCH-C: 31000 on 2026-12-11",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-d3514b78a1d0",
@@ -377,7 +378,7 @@
       "locator": "acme/erp/open_shipments.csv:4",
       "excerpt": "SHP-S-308 PO S1896 to PLT-SYN (PLT-SYN), eta 2026-12-20, status booked",
       "observedAt": "2026-12-11T03:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-f82a1ad23c13",
@@ -385,7 +386,7 @@
       "locator": "acme/erp/purchase_orders_2025H2-2026.csv:2",
       "excerpt": "PO 9000000001 line 1: CMP-SYN-009 x20000, status open, promised 2026-12-12",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     }
   ],
   "events": [],
@@ -395,8 +396,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T01:40:24+01:00",
-    "lastSuccessfulAt": "2026-12-12T01:40:24+01:00",
+    "attemptedAt": "2026-12-12T06:27:08+01:00",
+    "lastSuccessfulAt": "2026-12-12T06:27:08+01:00",
     "errorCode": null
   },
   "snapshotId": 1,

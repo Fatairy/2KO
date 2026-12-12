@@ -45,7 +45,12 @@ class PortalClient:
         return httpx.Client(timeout=15.0, follow_redirects=False, transport=self.transport)
 
     def _get(self, client, url: str):
-        resp = client.get(url, headers={"Authorization": f"Bearer {self.token}"})
+        import httpx
+
+        try:
+            resp = client.get(url, headers={"Authorization": f"Bearer {self.token}"})
+        except httpx.HTTPError as exc:
+            raise PortalError("portal_unavailable", f"portal request failed: {type(exc).__name__}") from exc
         if resp.status_code in (401, 403):
             raise PortalError("unauthorized", "portal rejected the team token")
         if 300 <= resp.status_code < 400:
@@ -55,24 +60,40 @@ class PortalClient:
         return resp
 
     def list_files(self) -> list[dict[str, Any]]:
-        with self._client() as client:
-            data = self._get(client, f"{self.base_url}/api/v1/files").json()
-        items = data["files"] if isinstance(data, dict) and "files" in data else data
-        out = []
-        for item in items:
-            url = item.get("url")
-            if url and urlsplit(url).netloc != self.origin:
-                raise PortalError("invalid_manifest", "listing points at a host other than the portal")
-            size = item.get("bytes", item.get("size"))
-            out.append({"path": _safe_relative(item["path"]), "sha256": str(item["sha256"]).lower(), "size": int(size)})
+        import httpx
+
+        try:
+            with self._client() as client:
+                resp = self._get(client, f"{self.base_url}/api/v1/files")
+            data = resp.json()
+        except httpx.HTTPError as exc:
+            raise PortalError("portal_unavailable", f"portal request failed: {type(exc).__name__}") from exc
+        except ValueError as exc:
+            raise PortalError("invalid_manifest", "portal listing is not valid JSON") from exc
+        try:
+            items = data["files"] if isinstance(data, dict) and "files" in data else data
+            out = []
+            for item in items:
+                url = item.get("url")
+                if url and urlsplit(url).netloc != self.origin:
+                    raise PortalError("invalid_manifest", "listing points at a host other than the portal")
+                size = item.get("bytes", item.get("size"))
+                out.append({"path": _safe_relative(item["path"]), "sha256": str(item["sha256"]).lower(), "size": int(size)})
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise PortalError("invalid_manifest", f"portal listing has an unexpected shape: {type(exc).__name__}") from exc
         return out
 
     def download(self, path: str, dest: Path, expected_sha: str) -> None:
         url = f"{self.base_url}/api/v1/files/{quote(path)}"
         if urlsplit(url).netloc != self.origin:
             raise PortalError("redirect_refused", "download host differs from the configured portal")
-        with self._client() as client:
-            resp = self._get(client, url)
+        import httpx
+
+        try:
+            with self._client() as client:
+                resp = self._get(client, url)
+        except httpx.HTTPError as exc:
+            raise PortalError("portal_unavailable", f"portal request failed: {type(exc).__name__}") from exc
         digest = hashlib.sha256(resp.content).hexdigest()
         if digest != expected_sha:
             raise PortalError("checksum_mismatch", f"{path} changed after listing")

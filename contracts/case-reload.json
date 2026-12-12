@@ -12,8 +12,9 @@
     "9000000001/1",
     "9000000003/1"
   ],
-  "nextDockEta": "2026-12-12",
+  "nextDockEta": "2026-12-18T05:30:00",
   "reviewState": "proposal_pending",
+  "retired": false,
   "projectionRevision": 2,
   "asOf": "2026-12-11T23:59:59",
   "stockCutoff": "2026-12-11T23:59:59",
@@ -481,7 +482,7 @@
       "locator": "acme/master/bom.csv:2",
       "excerpt": "FG-SYN-1 uses CMP-SYN-009 x1 valid 2024-01-01 to 9999-12-31",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-184ff7f47265",
@@ -489,7 +490,7 @@
       "locator": "acme/erp/goods_receipts.csv:2",
       "excerpt": "receipts already posted against 9000000003/1: 68687",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-2a5de7841534",
@@ -505,7 +506,7 @@
       "locator": "acme/erp/purchase_orders_2025H2-2026.csv:4",
       "excerpt": "PO 9000000003 line 1: CMP-SYN-009 x70000, status open, promised 2026-12-21",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-6a9529fd2f33",
@@ -513,7 +514,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!2",
       "excerpt": "Inbound PO S7K: CMP-SYN-009 x20000, booked",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-805737dedde8",
@@ -521,7 +522,7 @@
       "locator": "acme/erp/open_shipments.csv:2",
       "excerpt": "SHP-S-287 PO S7K to PLT-SYN (PLT-SYN), eta 2026-12-12, status booked",
       "observedAt": "2026-12-11T16:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-bf35ad35d6d6",
@@ -529,7 +530,7 @@
       "locator": "acme/context/weekly_plan_2026-W51.xlsx!Plan!4",
       "excerpt": "FG-SYN-1: 7320 pumps per day",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-c23616ef644a",
@@ -545,7 +546,7 @@
       "locator": "acme/erp/stock_snapshot.csv:2",
       "excerpt": "CMP-SYN-009 batch BATCH-C: 31000 on 2026-12-11",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-d3514b78a1d0",
@@ -553,7 +554,7 @@
       "locator": "acme/erp/open_shipments.csv:4",
       "excerpt": "SHP-S-308 PO S1896 to PLT-SYN (PLT-SYN), eta 2026-12-20, status booked",
       "observedAt": "2026-12-11T03:00:00",
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     },
     {
       "id": "ev-f82a1ad23c13",
@@ -561,17 +562,17 @@
       "locator": "acme/erp/purchase_orders_2025H2-2026.csv:2",
       "excerpt": "PO 9000000001 line 1: CMP-SYN-009 x20000, status open, promised 2026-12-12",
       "observedAt": null,
-      "origin": "replay_fixture"
+      "origin": "local_snapshot"
     }
   ],
   "events": [
     {
-      "id": "evt-8c3417cd1657",
+      "id": "evt-2b78686df7b2",
       "type": "review_accept",
       "actor": "Replay operator",
-      "at": "2026-12-12T01:40:24+01:00",
+      "at": "2026-12-12T06:27:08+01:00",
       "reason": "fixture: split accepted",
-      "targetId": "prp-022c3a72af70",
+      "targetId": "prp-41641c0bf326",
       "beforeProjectionRevision": 1,
       "afterProjectionRevision": 2,
       "evidenceIds": [
@@ -581,14 +582,14 @@
   ],
   "drafts": [
     {
-      "id": "drf-17b78d427e9d",
+      "id": "drf-7923b0075912",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-001",
+      "chaseReference": "C-002",
       "revision": 1,
       "state": "frozen",
       "origin": "case_template",
@@ -600,14 +601,14 @@
       "rejectReason": null
     },
     {
-      "id": "drf-3010ca1068bf",
+      "id": "drf-f6ddc65c42c6",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "recipient": "alex.example@suppliers.invalid",
-      "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
+      "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
-      "chaseReference": "C-002",
+      "chaseReference": "C-001",
       "revision": 1,
       "state": "frozen",
       "origin": "case_template",
@@ -621,19 +622,19 @@
   ],
   "recordedSends": [
     {
-      "id": "snd-2a6f3d6de166",
+      "id": "snd-29505e8f8e45",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
-      "draftId": "drf-17b78d427e9d",
+      "draftId": "drf-f6ddc65c42c6",
       "draftRevision": 1,
       "senderMailbox": null,
       "recipient": "alex.example@suppliers.invalid",
       "subject": "[Chase C-001] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
       "chaseReference": "C-001",
-      "approvedAt": "2026-12-12T01:40:24+01:00",
-      "sentAt": "2026-12-12T01:40:24+01:00",
+      "approvedAt": "2026-12-12T06:27:08+01:00",
+      "sentAt": "2026-12-12T06:27:08+01:00",
       "actor": "Replay operator",
       "status": "simulated",
       "providerMessageId": null,
@@ -641,19 +642,19 @@
       "failureReason": null
     },
     {
-      "id": "snd-a2d8249c53ab",
+      "id": "snd-38ec696dd599",
       "caseId": "PLT-SYN:CMP-SYN-009:2026-W51",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
-      "draftId": "drf-3010ca1068bf",
+      "draftId": "drf-7923b0075912",
       "draftRevision": 1,
       "senderMailbox": null,
       "recipient": "alex.example@suppliers.invalid",
       "subject": "[Chase C-002] Dock ETA confirmation for PO 9000000001",
       "body": "Hi Alex, can you confirm how many of the 20,000 cartons on PO 9000000001, line 1, are allocated or dispatched on shipment SHP-S-287, and the expected date and time at the Hamburg plant dock? If the full quantity will arrive after the start of Friday's production on 18 December, what partial quantity could reach the plant sooner?",
       "chaseReference": "C-002",
-      "approvedAt": "2026-12-12T01:40:24+01:00",
-      "sentAt": "2026-12-12T01:40:24+01:00",
+      "approvedAt": "2026-12-12T06:27:08+01:00",
+      "sentAt": "2026-12-12T06:27:08+01:00",
       "actor": "Replay operator",
       "status": "simulated",
       "providerMessageId": null,
@@ -663,9 +664,9 @@
   ],
   "proposals": [
     {
-      "id": "prp-022c3a72af70",
+      "id": "prp-41641c0bf326",
       "baseRevision": 1,
-      "sendId": "snd-2a6f3d6de166",
+      "sendId": "snd-29505e8f8e45",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "shipmentId": "SHP-S-287",
@@ -692,9 +693,9 @@
       "evidenceIds": [
         "ev-2a5de7841534"
       ],
-      "previewId": "prv-c2ee45839e6a",
+      "previewId": "prv-4e3681460628",
       "preview": {
-        "previewId": "prv-c2ee45839e6a",
+        "previewId": "prv-4e3681460628",
         "forecast": {
           "comparison": {
             "asOf": "2026-12-11T23:59:59",
@@ -918,9 +919,9 @@
       "reason": null
     },
     {
-      "id": "prp-09119d09e801",
+      "id": "prp-a5da066374be",
       "baseRevision": 2,
-      "sendId": "snd-a2d8249c53ab",
+      "sendId": "snd-38ec696dd599",
       "allocationId": "9000000001/1@SHP-S-287",
       "poLineId": "9000000001/1",
       "shipmentId": "SHP-S-287",
@@ -951,8 +952,8 @@
   "lastRefresh": {
     "source": "local",
     "result": "updated",
-    "attemptedAt": "2026-12-12T01:40:24+01:00",
-    "lastSuccessfulAt": "2026-12-12T01:40:24+01:00",
+    "attemptedAt": "2026-12-12T06:27:08+01:00",
+    "lastSuccessfulAt": "2026-12-12T06:27:08+01:00",
     "errorCode": null
   },
   "snapshotId": 1,
