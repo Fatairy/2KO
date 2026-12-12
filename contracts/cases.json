@@ -1,0 +1,49 @@
+{
+  "snapshotId": 1,
+  "asOf": "2026-12-11T23:59:59",
+  "mode": "fixture",
+  "lastRefresh": {
+    "source": "local",
+    "result": "updated",
+    "attemptedAt": "2026-12-12T07:27:35+01:00",
+    "lastSuccessfulAt": "2026-12-12T07:27:35+01:00",
+    "errorCode": null
+  },
+  "cases": [
+    {
+      "id": "PLT-SYN:CMP-SYN-009:2026-W51",
+      "materialId": "CMP-SYN-009",
+      "materialName": "Shipping carton",
+      "plant": "PLT-SYN",
+      "revision": 1,
+      "risk": "conditional",
+      "riskScenario": "Delay scenario: unreviewed booked supply withheld",
+      "unavailableReason": null,
+      "firstShortDay": "2026-12-18",
+      "deficitUnits": 5600,
+      "affectedLines": [
+        "9000000001/1",
+        "9000000003/1"
+      ],
+      "nextDockEta": "2026-12-12",
+      "reviewState": "none"
+    },
+    {
+      "id": "PLT-SYN:CMP-SYN-004:2026-W51",
+      "materialId": "CMP-SYN-004",
+      "materialName": "Rotor assembly",
+      "plant": "PLT-SYN",
+      "revision": 1,
+      "risk": "clear",
+      "riskScenario": null,
+      "unavailableReason": null,
+      "firstShortDay": null,
+      "deficitUnits": 0,
+      "affectedLines": [
+        "9000000002/1"
+      ],
+      "nextDockEta": null,
+      "reviewState": "conflict_open"
+    }
+  ]
+}

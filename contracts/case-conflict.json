@@ -1,0 +1,374 @@
+{
+  "id": "PLT-SYN:CMP-SYN-004:2026-W51",
+  "materialId": "CMP-SYN-004",
+  "materialName": "Rotor assembly",
+  "plant": "PLT-SYN",
+  "revision": 1,
+  "risk": "clear",
+  "riskScenario": null,
+  "unavailableReason": null,
+  "firstShortDay": null,
+  "deficitUnits": 0,
+  "affectedLines": [
+    "9000000002/1"
+  ],
+  "nextDockEta": null,
+  "reviewState": "conflict_open",
+  "retired": false,
+  "projectionRevision": 1,
+  "asOf": "2026-12-11T23:59:59",
+  "stockCutoff": "2026-12-11T23:59:59",
+  "working": {
+    "asOf": "2026-12-11T23:59:59",
+    "creditedInstallments": [],
+    "days": [
+      {
+        "closing": 58680,
+        "countedInstallmentIds": [],
+        "date": "2026-12-14",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 66000,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 51360,
+        "countedInstallmentIds": [],
+        "date": "2026-12-15",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 58680,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 44040,
+        "countedInstallmentIds": [],
+        "date": "2026-12-16",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 51360,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 36720,
+        "countedInstallmentIds": [],
+        "date": "2026-12-17",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 44040,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 29400,
+        "countedInstallmentIds": [],
+        "date": "2026-12-18",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 36720,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      }
+    ],
+    "deficitUnits": 0,
+    "demandEvidenceIds": [
+      "ev-bf35ad35d6d6",
+      "ev-6acffc436efd"
+    ],
+    "firstShortDay": null,
+    "label": "Working projection: booked deliveries and reviewed decisions",
+    "revision": 1,
+    "stockBasis": "book stock; release unknown (no qualification evidence supplied)",
+    "stockEvidenceIds": [
+      "ev-fce33caaad33",
+      "ev-876387db9261"
+    ]
+  },
+  "priorWorking": null,
+  "comparison": {
+    "asOf": "2026-12-11T23:59:59",
+    "creditedInstallments": [],
+    "days": [
+      {
+        "closing": 58680,
+        "countedInstallmentIds": [],
+        "date": "2026-12-14",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 66000,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 51360,
+        "countedInstallmentIds": [],
+        "date": "2026-12-15",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 58680,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 44040,
+        "countedInstallmentIds": [],
+        "date": "2026-12-16",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 51360,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 36720,
+        "countedInstallmentIds": [],
+        "date": "2026-12-17",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 44040,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      },
+      {
+        "closing": 29400,
+        "countedInstallmentIds": [],
+        "date": "2026-12-18",
+        "demand": 7320,
+        "demandEvidenceIds": [],
+        "inbound": 0,
+        "opening": 36720,
+        "phase": "active",
+        "receiptEvidenceIds": [],
+        "unmet": 0
+      }
+    ],
+    "deficitUnits": 0,
+    "demandEvidenceIds": [
+      "ev-bf35ad35d6d6",
+      "ev-6acffc436efd"
+    ],
+    "firstShortDay": null,
+    "label": "Delay scenario: unreviewed booked supply withheld",
+    "revision": 1,
+    "stockBasis": "book stock; release unknown (no qualification evidence supplied)",
+    "stockEvidenceIds": [
+      "ev-fce33caaad33",
+      "ev-876387db9261"
+    ]
+  },
+  "milestones": [
+    {
+      "date": "2026-12-10",
+      "evidenceIds": [
+        "ev-f65d8b9d1c5b",
+        "ev-d00ce189300a",
+        "ev-2332d9fa964c"
+      ],
+      "id": "9000000002/1@SHP-S-234#port_eta",
+      "observedAt": null,
+      "poLineId": "9000000002/1",
+      "quantity": 42000,
+      "scope": "allocation",
+      "shipmentId": "SHP-S-234",
+      "source": "shipment_export",
+      "status": "arrived_port",
+      "time": null,
+      "type": "port_eta"
+    },
+    {
+      "date": "2026-12-12",
+      "evidenceIds": [
+        "ev-f65d8b9d1c5b"
+      ],
+      "id": "9000000002/1@SHP-S-234#promised",
+      "observedAt": null,
+      "poLineId": "9000000002/1",
+      "quantity": 42000,
+      "scope": "po_line",
+      "shipmentId": null,
+      "source": "purchase_order",
+      "status": "open",
+      "time": null,
+      "type": "promised"
+    }
+  ],
+  "allocations": [
+    {
+      "evidenceIds": [
+        "ev-f65d8b9d1c5b",
+        "ev-d00ce189300a",
+        "ev-2332d9fa964c"
+      ],
+      "id": "9000000002/1@SHP-S-234",
+      "installments": [],
+      "poLineId": "9000000002/1",
+      "promised": "2026-12-12",
+      "quantity": 42000,
+      "reason": "port or airport milestone, not a plant dock arrival",
+      "shipmentId": "SHP-S-234",
+      "status": "excluded",
+      "supplierId": "SUP-S02",
+      "unconfirmedUnits": 0
+    }
+  ],
+  "conflicts": [
+    {
+      "claimIds": [
+        "conf-SHP-S-234-f47e635523#tracker",
+        "conf-SHP-S-234-f47e635523#export"
+      ],
+      "claims": [
+        {
+          "date": null,
+          "evidenceIds": [
+            "ev-5c2c15c1b622"
+          ],
+          "id": "conf-SHP-S-234-f47e635523#tracker",
+          "observedAt": null,
+          "poLineId": null,
+          "quantity": null,
+          "scope": "shipment",
+          "shipmentId": "SHP-S-234",
+          "source": "tracker",
+          "status": "in_transit",
+          "time": null,
+          "type": "shipment_status"
+        },
+        {
+          "date": null,
+          "evidenceIds": [
+            "ev-d125da87ec6d"
+          ],
+          "id": "conf-SHP-S-234-f47e635523#export",
+          "observedAt": "2026-12-11T15:00:00",
+          "poLineId": null,
+          "quantity": null,
+          "scope": "shipment",
+          "shipmentId": "SHP-S-234",
+          "source": "shipment_export",
+          "status": "arrived_port",
+          "time": null,
+          "type": "shipment_status"
+        }
+      ],
+      "evidenceIds": [
+        "ev-5c2c15c1b622",
+        "ev-d125da87ec6d"
+      ],
+      "id": "conf-SHP-S-234-f47e635523",
+      "kind": "shipment_status",
+      "reason": "Tracker says 'in transit' with no observation time; export says 'arrived_port'. Credited supply is unchanged by this choice.",
+      "selectedClaimId": null,
+      "shipmentId": "SHP-S-234",
+      "status": "open"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-2332d9fa964c",
+      "sourceType": "inbound",
+      "locator": "acme/context/weekly_plan_2026-W51.xlsx!Inbound!3",
+      "excerpt": "Inbound NHSU-S1: CMP-SYN-004 x42000, arrived port",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-5c2c15c1b622",
+      "sourceType": "tracker",
+      "locator": "acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx:Tracker!2",
+      "excerpt": "Tracker SHP-S-234: status 'in transit', ETA 2026-12-10, observation time unknown",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-6acffc436efd",
+      "sourceType": "bom",
+      "locator": "acme/master/bom.csv:3",
+      "excerpt": "FG-SYN-1 uses CMP-SYN-004 x1 valid 2024-01-01 to 9999-12-31",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-876387db9261",
+      "sourceType": "stock",
+      "locator": "acme/erp/stock_snapshot.csv:4",
+      "excerpt": "CMP-SYN-004 batch BATCH-R2: 39500 on 2026-12-11",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-bf35ad35d6d6",
+      "sourceType": "plan",
+      "locator": "acme/context/weekly_plan_2026-W51.xlsx!Plan!4",
+      "excerpt": "FG-SYN-1: 7320 pumps per day",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-d00ce189300a",
+      "sourceType": "shipment",
+      "locator": "acme/erp/open_shipments.csv:3",
+      "excerpt": "SHP-S-234 NHSU-S1 to DEHAM (PLT-SYN), eta 2026-12-10, status arrived_port",
+      "observedAt": "2026-12-11T15:00:00",
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-d125da87ec6d",
+      "sourceType": "shipment",
+      "locator": "acme/erp/open_shipments.csv:3",
+      "excerpt": "Shipment export SHP-S-234: status 'arrived_port', updated 2026-12-11T15:00:00",
+      "observedAt": "2026-12-11T15:00:00",
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-f65d8b9d1c5b",
+      "sourceType": "purchase_order",
+      "locator": "acme/erp/purchase_orders_2025H2-2026.csv:3",
+      "excerpt": "PO 9000000002 line 1: CMP-SYN-004 x42000, status open, promised 2026-12-12",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    },
+    {
+      "id": "ev-fce33caaad33",
+      "sourceType": "stock",
+      "locator": "acme/erp/stock_snapshot.csv:3",
+      "excerpt": "CMP-SYN-004 batch BATCH-R1: 26500 on 2026-12-11",
+      "observedAt": null,
+      "origin": "local_snapshot"
+    }
+  ],
+  "events": [],
+  "drafts": [],
+  "recordedSends": [],
+  "proposals": [],
+  "lastRefresh": {
+    "source": "local",
+    "result": "updated",
+    "attemptedAt": "2026-12-12T07:27:35+01:00",
+    "lastSuccessfulAt": "2026-12-12T07:27:35+01:00",
+    "errorCode": null
+  },
+  "snapshotId": 1,
+  "snapshotAsOf": "2026-12-11T23:59:59"
+}
