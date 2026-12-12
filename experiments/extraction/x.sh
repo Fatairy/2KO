@@ -1,0 +1,3 @@
+#!/bin/sh
+# run one experiment config from the repo root: experiments/extraction/x.sh --set scan --model ...
+cd "$(dirname "$0")/../.." && exec .venv/bin/python -I -W ignore experiments/extraction/run.py "$@"
