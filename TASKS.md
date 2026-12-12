@@ -28,8 +28,8 @@ Folder: `experiments/extraction/`, then the code moves to `backend/core/extracti
 | Price monitoring: cost per document / page / model, running total vs. budget | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | `experiments/extraction/costlog.py` → `tracked(client.responses.create, file=, task=, ...)`; shared log ~/.2ko/openai_costs.jsonl; prices in `openai_prices.json` (verified 12 Dec). Experiments spent $1.49. |
 | Experiment: models and configuration, scored on the answer key | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | 4 models × quote/ids/pdf/ocrtext × detail × prompt, on 19→297 OCs, 60 scans, 2 image-only contracts. Answer key: 3 later-date OC lines (3/3, 0 false). |
 | Pick a winner; write the decision with its numbers | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | **gpt-5.6-luna, effort none, value+quote → local locator v2 (script-first OCR) + quote–value check.** 99.9% on all 297 OCs, 100% on 60 scans and contracts, 100% boxes. All documents ≈ $0.19. Output validates as contracts/core Claims. |
-| Extractor: OCs → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
-| Extractor: contracts + scans → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
+| Extractor: OCs → claims with quote | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` (`python -I backend/core/extraction/cli.py --all`). 297 OCs → 1,569 po_line claims (quantity, unit_price, confirmed date), all values right; check finds exactly the 3 later-date lines. Bundle: `Karim/data/derived/claims_extraction.json` (local). |
+| Extractor: contracts + scans → claims with quote | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | 60 scans (68/68 quantities, WZ 8,000 verified + 80,000 superseded, same ids/boxes as the fixtures) + 6 contracts (validity, Incoterm, payment, Annex A prices). 2 unverified are real catches. Full run $0.14, then cached. Locator is interim for stream 2. |
 
 ## 2. Tracing index
 
