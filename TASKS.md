@@ -13,10 +13,10 @@ Folder: `contracts/core/`. It comes first, because all four streams build agains
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: Felix's 14 later-date OC lines (answer key for stream 1) | ⬜ | Karim L (main session) | `experiment` | |
+| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | 🔧 | Karim L (main session) | `experiment` | |
+| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | 🔧 | Karim L (main session) | `experiment` | |
+| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | 🔧 | Karim L (main session) | `experiment` | |
+| Fixtures: Felix's 14 later-date OC lines (answer key for stream 1) | 🔧 | Karim L (main session) | `experiment` | |
 
 ## 1. Extraction + experiments
 
