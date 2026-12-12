@@ -3,34 +3,21 @@
 
 .tlm,
 .tlm-drawer {
-  --tl-amb: #f6d58e;
-  --tl-amb-2: #fff4dc;
-  --tl-amb-line: #e0a93a;
-  --tl-amb-ink: #7a4a00;
-  --tl-done: #eef0f2;
-  --tl-grid: #f0f2f4;
-  --tl-we: #f7f8fa;
-  --tl-ms: #8250df;
-  --tl-ms-tint: #f1eafe;
+  --tl-amb: var(--warn-rule);
+  --tl-amb-2: var(--warn-tint);
+  --tl-amb-line: var(--warn);
+  --tl-amb-ink: var(--warn-ink);
+  --tl-done: var(--sunken);
+  --tl-grid: var(--rule);
+  --tl-we: var(--mist);
+  --tl-ms: var(--sea);
+  --tl-ms-tint: var(--blue-tint);
 }
 .tlm {
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-}
-@media (prefers-color-scheme: dark) {
-  .tlm,
-  .tlm-drawer {
-    --tl-amb: #7a5a1c;
-    --tl-amb-2: #2b2414;
-    --tl-amb-line: #b98a2e;
-    --tl-amb-ink: #f2cf8a;
-    --tl-done: #1d222b;
-    --tl-grid: #1f242d;
-    --tl-we: #191d24;
-    --tl-ms-tint: #261d3a;
-  }
 }
 
 .tlm-i {
@@ -50,8 +37,7 @@
 .tlm-skeleton { height: 420px; border-radius: 12px; background: linear-gradient(90deg, var(--sunken), var(--hover), var(--sunken)); background-size: 200% 100%; animation: tlm-shine 1.2s linear infinite; }
 @keyframes tlm-shine { to { background-position: -200% 0; } }
 
-.tlm button,
-.tlm-drawer button { font: inherit; color: inherit; }
+:where(.tlm, .tlm-drawer) button { font: inherit; color: inherit; }
 .tlm-link {
   border: 0;
   background: none;
@@ -71,13 +57,12 @@
   border-radius: 12px;
   background: var(--panel);
   padding: 14px 18px 12px;
-  max-width: 820px;
   box-shadow: var(--shadow);
 }
 .tlm-ptop { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .tlm-psw { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; }
 .tlm-psw button { border: 0; background: none; padding: 6px 14px; font-size: 13px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 6px; transition: background 0.12s, color 0.12s; }
-.tlm-psw button.on { background: var(--ink); color: var(--panel); }
+.tlm-psw button.on { background: var(--blue); color: var(--on-blue); }
 .tlm-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tl-amb-line); }
 .tlm-phead { display: flex; align-items: baseline; gap: 10px; }
 .tlm-big { border: 0; background: none; padding: 0; cursor: pointer; font: 650 24px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -264,7 +249,7 @@
 .tlm-ne { align-self: center; font: 700 13px var(--mono); color: var(--short); }
 .tlm-sc { flex: 1 1 120px; border: 1px solid var(--rule-2); border-radius: 8px; padding: 8px 10px; cursor: pointer; background: var(--panel); min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; transition: border-color 0.12s; }
 .tlm-sc:hover:not(:disabled) { border-color: var(--muted); }
-.tlm-sc.on { border: 1.5px solid var(--ink); }
+.tlm-sc.on { border: 1.5px solid var(--blue); background: var(--blue-tint); }
 .tlm-sc:disabled { cursor: default; }
 .tlm-sc .l { font-size: 11.5px; color: var(--muted); }
 .tlm-sc .v { font: 600 15px var(--mono); overflow-wrap: anywhere; }

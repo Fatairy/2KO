@@ -28,7 +28,8 @@
     linear-gradient(32deg, #55b2fd38, var(--bg) 56%, #66c5f32b);
 }
 
-.harbour :is(.panel, .details-group, .board-section, .case-header:not(.part-actions-head), .workflow-nav) {
+.harbour :is(.panel, .details-group, .board-section, .case-header:not(.part-actions-head), .workflow-nav,
+  .tlm-pp, .tlm-scroll, .pp-card, .cc, .cc-toolbar, .sb:not(:where(.sb-section .sb))) {
   background: var(--pane);
   border: 1px solid var(--rim);
   box-shadow: var(--depth);
@@ -44,7 +45,7 @@
 .harbour .plant-context { color: var(--ink-2); }
 .harbour .nav-mode { color: inherit; }
 
-.harbour :is(.part-picker-menu, .source-panel.is-open, .modal) {
+.harbour :is(.part-picker-menu, .source-panel.is-open, .modal, .tlm-drawer) {
   background: var(--frost-dense);
   border: 1px solid var(--rim);
   box-shadow: var(--shadow-pop), inset 0 1px 0 #ffffff30;
@@ -127,7 +128,7 @@
     --rim: var(--rule-2);
   }
   .harbour::before { display: none; }
-  .harbour :is(.app-bar, .app-nav, .panel, .case-header, .workflow-nav, .board-section, .source-panel, .modal) {
+  .harbour :is(.app-bar, .app-nav, .panel, .case-header, .workflow-nav, .board-section, .source-panel, .modal, .tlm-drawer) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

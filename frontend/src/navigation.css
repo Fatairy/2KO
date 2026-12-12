@@ -162,7 +162,7 @@ html { scroll-padding-top: 90px; }
     box-shadow: 0 6px 24px #061d3945;
     padding: 6px;
   }
-  .app-nav > ul { display: grid; grid-template-columns: 1fr 1fr 1.35fr 1fr 1fr 1fr; gap: 1px; }
+  .app-nav > ul { display: grid; grid-template-columns: 1fr 1fr 1fr 1.35fr 1fr 1fr; gap: 1px; }
   .app-nav > ul > li > a, .nav-more button {
     width: 100%;
     min-height: 54px;
