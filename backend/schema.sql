@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS evidence (
     excerpt      TEXT NOT NULL,
     observed_at  TEXT,
     origin       TEXT NOT NULL,
-    captured_at  TEXT NOT NULL
+    captured_at  TEXT NOT NULL,
+    document_id  TEXT,                        -- documents.id; NULL for Omar's string-only rows
+    locator_json TEXT                         -- contracts/core locator object; locator keeps the string form
 );
 
 -- Planner decisions. One row per (case, target) for the lifetime of the case.
@@ -177,4 +179,60 @@ CREATE TABLE IF NOT EXISTS spend_ledger (
     actual_usd      REAL,
     input_tokens    INTEGER,
     output_tokens   INTEGER
+);
+
+-- Checkpoint A: documents, claims and their evidence (contracts/core shapes).
+-- One row per distinct file content. id = 'doc:' + first 12 hex of sha256.
+-- path is relative to ACME_DATA_DIR, or 'gmail:<id>' / 'paste:<evidence id>' for messages.
+CREATE TABLE IF NOT EXISTS documents (
+    id         TEXT PRIMARY KEY,
+    path       TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ('pdf', 'image', 'csv', 'xlsx', 'email')),
+    sha256     TEXT NOT NULL,             -- 64 hex, no prefix
+    pages      INTEGER,                   -- pdf pages; 1 for image, csv and email; sheet count for xlsx
+    size       INTEGER,
+    loaded_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS documents_path ON documents(path);
+
+-- One fact a source states (contracts/core Claim). Evidence links live in claim_evidence.
+CREATE TABLE IF NOT EXISTS claims (
+    id                 TEXT PRIMARY KEY,   -- clm:<subject type>:<subject id>:<field>:<source tag>
+    subject_type       TEXT NOT NULL,
+    subject_id         TEXT NOT NULL,
+    field              TEXT NOT NULL,
+    value_json         TEXT NOT NULL,
+    value_type         TEXT NOT NULL,
+    unit               TEXT,
+    milestone          TEXT,
+    quote              TEXT,
+    extracted_by_json  TEXT NOT NULL,
+    verification       TEXT NOT NULL CHECK (verification IN ('verified', 'unverified', 'superseded', 'disputed')),
+    meaning            TEXT,
+    document_id        TEXT,
+    loaded_at          TEXT NOT NULL,
+    source_column      TEXT                -- table claims: the header of the cell the value came from
+);
+CREATE INDEX IF NOT EXISTS claims_subject ON claims(subject_type, subject_id);
+
+CREATE TABLE IF NOT EXISTS claim_evidence (
+    claim_id     TEXT NOT NULL REFERENCES claims(id),
+    evidence_id  TEXT NOT NULL,
+    position     INTEGER NOT NULL,
+    PRIMARY KEY (claim_id, evidence_id)
+);
+CREATE INDEX IF NOT EXISTS claim_evidence_evidence ON claim_evidence(evidence_id);
+
+-- Every Gmail (or pasted / replayed) message the reply path read, copied when it was read.
+CREATE TABLE IF NOT EXISTS messages (
+    id           TEXT PRIMARY KEY,         -- Gmail message id, or 'paste:<evidence id>' / 'replay:<evidence id>'
+    thread_id    TEXT,
+    source       TEXT NOT NULL CHECK (source IN ('gmail', 'paste', 'replay')),
+    from_addr    TEXT NOT NULL,
+    to_addr      TEXT,
+    date         TEXT,
+    subject      TEXT,
+    body         TEXT NOT NULL,
+    document_id  TEXT,
+    captured_at  TEXT NOT NULL
 );

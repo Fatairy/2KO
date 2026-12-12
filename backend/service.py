@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import chaser, import_acme, mail, radar
+from . import chaser, claims, import_acme, mail, radar
 from .db import get_json_meta, get_meta, set_json_meta, set_meta, write_txn
 from zoneinfo import ZoneInfo
 
@@ -448,10 +448,26 @@ class Service:
             raise ApiError(409, "refresh_in_progress", "an import is already running; wait for it to finish")
         try:
             if self.settings.mode == "live" and source == "portal":
-                return self._refresh_portal()
-            return self._refresh_local()
+                result = self._refresh_portal()
+            else:
+                result = self._refresh_local()
+            if (result.get("lastRefresh") or {}).get("result") != "failed":
+                self._refresh_claims()
+            return result
         finally:
             self._refresh_lock.release()
+
+    def _refresh_claims(self) -> None:
+        """Reload documents, evidence and claims when a source changed. Never fails the forecast refresh."""
+        if not self.settings.data_dir:
+            return
+        try:
+            claims.refresh(self.conn, self.settings.data_dir, plan_file=self.settings.plan_file)
+            with write_txn(self.conn):
+                set_meta(self.conn, "claims_refresh_error", "")
+        except Exception as exc:  # recorded, the snapshot refresh already succeeded
+            with write_txn(self.conn):
+                set_meta(self.conn, "claims_refresh_error", f"{type(exc).__name__}: {exc}"[:500])
 
     def _refresh_local(self) -> dict[str, Any]:
         attempted = now_iso()
@@ -836,6 +852,8 @@ class Service:
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
                 (ev_id, case_id, "reply", f"replay:{REPLAY_FIXTURE_PATH.name}#{scenario}", fixture["quote"], replied_at, "replay_fixture", now_iso()),
             )
+            claims.store_message(self.conn, message_id=f"replay:{ev_id}", source="replay", sender=send["recipient"],
+                                 recipient=send["sender_mailbox"], date=received, subject=f"Re: {send['subject']}", body=fixture["body"])
             self.conn.execute(
                 "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?)",
@@ -889,6 +907,9 @@ class Service:
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
                 (ev_id, case_id, "reply", f"paste:{pasted_reference or 'no-reference'}", body[:4000], received_at, "user_attested", now_iso()),
             )
+            claims.store_message(self.conn, message_id=f"paste:{ev_id}", source="paste", sender=sender,
+                                 recipient=send_row["sender_mailbox"] if send_row is not None else None,
+                                 date=received_at, subject=None, body=body)
             self.conn.execute(
                 "INSERT INTO proposals(id, case_id, send_id, fingerprint, allocation_id, po_line_id, shipment_id, milestone, commitment, source, sender, received_at, state, allocations_json, quote, body, evidence_ids_json, preview_id, manual_json, reason, base_revision) "
                 "VALUES (?,?,?,?,?,?,?,?,?,'user_attested',?,?,?,?,?,?,?,NULL,NULL,?,?)",
@@ -980,6 +1001,10 @@ class Service:
                 "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) VALUES (?,?,?,?,?,?,?,?)",
                 (ev_id, case_id, "reply", locator, excerpt, reply.received_at, "gmail_metadata", now_iso()),
             )
+            # Copy the message as read, so the evidence viewer can show it without Gmail.
+            claims.store_message(self.conn, message_id=reply.message_id, source="gmail", sender=reply.sender,
+                                 recipient=getattr(reply, "recipient", "") or send["sender_mailbox"], date=reply.received_at,
+                                 subject=reply.subject, body=body, thread_id=reply.thread_id or None)
             pasted = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()
             if pasted is not None:
                 return pasted["id"]  # the same reply was pasted earlier: keep it, the Gmail evidence is now on file
