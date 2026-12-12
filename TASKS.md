@@ -13,10 +13,10 @@ Folder: `contracts/core/`. It comes first, because all four streams build agains
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: Felix's 14 later-date OC lines (answer key for stream 1) | ⬜ | Karim L (main session) | `experiment` | |
+| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | ✅ | Karim L (main session) | `main` | `contracts/core/schema.json` + `types.ts`; check with `validate.py` |
+| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | ✅ | Karim L (main session) | `main` | `fixtures/located-examples.json`: stream 2's acceptance test |
+| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | ✅ | Karim L (main session) | `main` | `fixtures/conflicts.json` + `decisions.json` |
+| Fixtures: Felix's 14 later-date OC lines (answer key for stream 1) | ⛔ | Karim L (main session) | | My parse finds 3 vs SAP promised_date, not 14; asked client-liaison how the 14 were computed |
 
 ## 1. Extraction + experiments
 
@@ -24,10 +24,10 @@ Folder: `experiments/extraction/`, then the code moves to `backend/core/extracti
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Research: best OpenAI-based tools for extraction + source location | ⬜ | extraction-experiments session | | |
-| Price monitoring: cost per document / page / model, running total vs. budget | ⬜ | extraction-experiments session | | |
-| Experiment: models and configuration, scored on the answer key | ⬜ | extraction-experiments session | | |
-| Pick a winner; write the decision with its numbers | ⬜ | | | |
+| Research: best OpenAI-based tools for extraction + source location | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | |
+| Price monitoring: cost per document / page / model, running total vs. budget | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | |
+| Experiment: models and configuration, scored on the answer key | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | |
+| Pick a winner; write the decision with its numbers | ⬜ | extraction-experiments | `claude/extraction-experiments-f10741` | after the experiments |
 | Extractor: OCs → claims with quote | ⬜ | | | |
 | Extractor: contracts + scans → claims with quote | ⬜ | | | |
 
