@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from . import chaser
+from .evidence import EvidenceError, build_router as evidence_router, error_response
 from .db import ConfigMismatch, connect, pin_configuration, write_txn
 from .service import ApiError, Service, Settings, check_alloc_fields
 
@@ -218,6 +219,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def api_error(_req: Request, exc: ApiError):
         return JSONResponse(status_code=exc.status, content={"code": exc.code, "message": exc.message})
 
+    @app.exception_handler(EvidenceError)
+    async def evidence_error(_req: Request, exc: EvidenceError):
+        return error_response(exc)
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(_req: Request, exc: RequestValidationError):
         return JSONResponse(status_code=422, content={"code": "invalid_request", "message": str(exc.errors()[0]["msg"])})
@@ -324,6 +329,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def review(case_id: str, body: ReviewBody, request: Request, svc: Service | None = Depends(open_service)) -> dict[str, Any]:
         guard(request)
         return need(svc).review(case_id, body.model_dump())
+
+    # ---------------------------------------------------- evidence, documents, messages, claims (checkpoint A)
+
+    app.include_router(evidence_router(settings))
 
     # ---------------------------------------------------- static frontend
 
