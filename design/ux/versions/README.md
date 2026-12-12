@@ -9,6 +9,7 @@ Every change to [`../index.html`](../index.html) first saves the current page he
 | [v3](v3-question-marks.html) | Small `?` on unconfirmed dates with a hover card; no arrows, no scenario toggle; needed-by tick | `b25cdfa` |
 | [v4](v4-flow-row.html) | Separate flow row under a part: supply blocks pour into day buckets | `f740642` |
 | [v5](v5-flow-from-bars.html) | Flow inside the timeline: ribbons drop from each bar into the days at the bottom of the group | `ff5bcdc` |
-| current | Shipment steps shown inside the bar's own row (no extra rows) | — |
+| [v6](v6-steps-in-bar.html) | Shipment steps shown inside the bar's own row (no extra rows) | `3df0ffa` |
+| current | Two bars per part: Required (coloured per day) and Supply (stock and trucks, ribbons into the days); bell on the right; shipments & issues on demand | — |
 
 Open them through the local server: `http://127.0.0.1:8771/ux/versions/v3-question-marks.html`.

@@ -1,21 +1,17 @@
 # Shortage timeline: the chosen design, and the four directions before it
 
-## Current design: Gantt timeline ([`index.html`](index.html))
+## Current design: two bars per part ([`index.html`](index.html))
 
-Chosen with Karim on 12 Dec after the four directions below felt noisy. It borrows from project-dependency tools (ClickUp, Asana, Linear timelines):
+Agreed with Karim on 12 Dec. Each part has two bars on one day axis:
 
-- **One group per part**, time running left to right (7–24 Dec, plus a "Later" column for Jan/Feb).
-- The part's header row carries its **coverage** (amber = below safety, red = short) and a **flag** on the day it runs out or drops below safety.
-- **Each delivery is one bar** with an icon (truck, ship, plane) and a status colour (green confirmed, blue booked), drawn only as far as we actually know it.
-- **A small `?` marks what we have but nobody has confirmed**, on the exact date it concerns ("booked for today, not dispatched", "port vs in transit", "no dock date", "1,400 failed inspection"). Hovering it shows the sources, what is at stake and the decide-by; clicking opens the decision. After a chase is approved the `?` turns into an envelope (waiting for the reply). Every `?` comes from a real conflict in the data, never from an invented what-if.
-- **Needed-by tick** on each open delivery row: the day its part runs short or drops below safety. No arrows between rows, and no scenario toggle: stock counts only what nobody disputes, and days that are short only if a `?` goes wrong are hatched ("at risk"), not solid red.
-- **Where each delivery goes (▸ on a part).** The part opens in place: an "In stock" bar joins the delivery bars, the days move to the bottom of the group as buckets of one day's demand, and ribbons drop from the end of each bar into the days it covers (stock first, then deliveries by date; ribbon width = quantity). Supply with a `?` pours nothing; hovering its `?` draws a red ribbon into the day it would rescue (cartons: SHP-04287 into Fri 18). Cartons open by default.
-- **Raj's steps stay inside the bar's row.** The ▸ on a delivery turns its bar into a line of milestones (departed → port → pick-up → dock) with each date and source above or below the line, and a violet `?` where no source gives a date. No extra rows; everyone else sees the plain bar.
-- **Versions.** Every earlier page is kept in [`versions/`](versions/README.md); a copy is saved there before each change.
-- **Avatars say who decides**; the "Needs a decision" strip at the top lists them by decide-by. The person filter (Maren, Felix, Raj, Clara) shows only their rows.
-- **Clicking a bar opens the same panel** from the right: sources side by side, the highlight in the original page, the effect on the projection, approve / edit / reject. Approving changes the bars, markers and stock cells.
+- **Required** (always visible): one block per production day, holding that day's demand. Its colour is the verdict: grey done, green covered by something certain, amber hatched covered only if an unconfirmed delivery comes, red short even if everything comes. Cartons: Mon–Thu green, Fri amber (5,600 hang on SHP-04287), Mon 21–Wed 23 green (SHP-04308).
+- **Supply** (▸ on the part): stock and each delivery placed on the day it arrives. The icon on the left says what it is (stock, truck, ship, plane, failed lot); the icon on the right is the action (`?` = open question, hover for the sources, click to decide; envelope = waiting for a reply; ✓ = decided). Ribbons pour each one into the days it fills; hovering a supply block lights only its ribbons and days.
+- **What to look at** (right column): a bell when the part has a problem, red/amber/grey by severity, with the number of open decisions. Hovering it names the first problem ("First problem: Fri 18 · 5,600 depend on 04287") and lists what to look at, by decide-by. It is not shown when the part is covered.
+- **Shipments & issues** (on demand, under the supply): each delivery's steps on one line (booked → dispatch ? → dock) and the stock issues. For whoever handles shipments; hidden otherwise.
+- **Pegging rule:** certain supply fills the days first, in arrival order; an unconfirmed delivery only fills what nothing certain can. Disputed stock counts as unconfirmed.
+- **Decisions** open the same panel from the right (sources side by side, highlight in the original, approve / edit / reject). Approving a status conflict turns that delivery certain and the days green.
 
-The four earlier directions are kept in [`directions.html`](directions.html) for comparison; the analysis below is about them.
+Earlier pages are kept in [`versions/`](versions/README.md) (v1–v6); a copy goes there before each change. The four directions are also in [`directions.html`](directions.html); the analysis below is about them.
 
 ---
 

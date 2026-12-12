@@ -113,6 +113,32 @@ main{flex:1;min-height:0;position:relative;overflow:auto}
 .laterchip{display:flex;flex-direction:column;gap:3px;cursor:pointer}
 svg.deps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .foot{margin:0 18px 30px;font-size:12px;color:var(--ink2)}
+.rq{position:absolute;top:12px;height:28px;border-radius:5px;display:flex;overflow:hidden;background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule2);z-index:3}
+.rq.done{background:#EEF0F2;color:var(--ink3);font-size:10.5px;align-items:center;justify-content:center;box-shadow:none}
+.rq .pc{height:100%}
+.pc.ok{background:var(--ok-bg)} .pc.amb{background:repeating-linear-gradient(135deg,#F6D58E 0 5px,#FFF4DC 5px 10px)} .pc.red{background:var(--ds)}
+.rq .rt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 11px var(--mono);color:var(--ok);pointer-events:none}
+.rq .rt.a{color:#7A4A00;font-size:12.5px} .rq .rt.r{color:#fff}
+.part .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.part .lab{flex-wrap:wrap}
+.bell{position:relative;display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;cursor:pointer}
+.bell svg{width:17px;height:17px}
+.bell.r{background:var(--ds-bg);color:var(--ds)} .bell.a{background:var(--st-bg);color:var(--st)} .bell.l{background:#F3F4F6;color:var(--st)}
+.bell i{position:absolute;top:-3px;right:-4px;background:var(--ink);color:#fff;font:700 9.5px/15px var(--sans);font-style:normal;min-width:15px;height:15px;border-radius:8px;text-align:center}
+.bell:hover{filter:brightness(.95);transform:scale(1.06)}
+.look{display:flex;gap:7px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:12px} .look:hover{background:var(--accent-soft)} .look b{margin-left:auto;font-size:11px}
+.gapr{min-height:0} .gapr .lab,.gapr .later{border:0;padding:0} .gapr{border-bottom:0}
+.suprow{border-bottom:0}
+.sb{position:absolute;height:28px;border-radius:7px;display:flex;align-items:center;gap:6px;padding:0 6px 0 8px;font-size:11.5px;white-space:nowrap;z-index:3;cursor:default;border:1px solid}
+.sb[onclick]{cursor:pointer}
+.sb .nm{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.sb.stk{background:#ECEEF1;color:var(--ink);border-color:var(--rule2)}
+.sb.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.sb.amb{background:#FFF4DC;color:#7A4A00;border:1.5px dashed #E0A93A}
+.sb .done-ic{color:var(--ok);display:flex}
+.detbtn .lab{padding-top:0;padding-bottom:4px} .detbtn{min-height:0}
+button.link{border:0;background:transparent;padding:0;font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:4px} button.link:hover{color:var(--ink)}
+#deps path{transition:opacity .12s}
 .nb.quiet span{display:none}
 .sline{position:absolute;top:26px;height:3px;border-radius:2px;z-index:3}
 .sline.dash{height:0;border-top:2px dashed;top:27px}
@@ -1036,17 +1062,17 @@ function renderTop(){
   const n=its.filter(it=>!S.decided[it.id]).length;
   $('#needs').innerHTML = `<div class="lbl">Needs a decision <span class="n">${n}</span></div>` + its.map(it=>{ const d=S.decided[it.id];
     return `<button class="nchip ${d?'done':''}" onclick="openItem('${it.id}')"><span class="av ${d?'':'need'}">${AVATAR[it.id]}</span>${esc(it.short)}<span class="by ${!d&&it.by.startsWith(TODAY)?'urgent':''}">${d?(d.action==='approved'?'approved':'rejected'):'by '+esc(it.byLabel)}</span></button>`; }).join('');
-  $('#legend').innerHTML = `<span class="it"><span class="sw" style="background:var(--ok-bg);border:1px solid var(--ok-bd)"></span>confirmed</span>
-    <span class="it"><span class="sw" style="background:var(--es-bg);border:1px solid var(--es-bd)"></span>booked / estimate</span>
-    <span class="it"><span class="qm" style="position:static;margin:0;width:16px;height:16px;font-size:10px;line-height:12px">?</span>not confirmed · hover for why</span>
-    <span class="it"><span class="qm ms" style="position:static;margin:0;width:16px;height:16px;font-size:10px;line-height:12px">?</span>no date</span>
-    <span class="it"><span class="qm wait" style="position:static;margin:0;width:16px;height:16px">${ic('mail')}</span>waiting for a reply</span>
-    <span class="it"><span style="display:inline-block;width:2px;height:12px;background:var(--ink)"></span>needed by</span>
-    <span class="it" style="color:var(--ds)">${ic('flag')}runs out</span><span class="it" style="color:var(--st)">${ic('flag')}below safety</span>
-    <span class="it"><span class="sw" style="background:var(--low)"></span>stock below safety</span><span class="it"><span class="sw" style="background:repeating-linear-gradient(135deg,var(--ds-bg) 0 3px,#fff 3px 5px);box-shadow:inset 0 0 0 1px var(--ds-bd)"></span>short if a ? goes wrong</span><span class="it"><span class="sw" style="background:var(--short)"></span>short</span>
-    <span class="it"><span class="av need" style="width:16px;height:16px;font-size:9.5px">R</span>who decides</span>
-    <span class="it faint">Click a ? or a bar to decide · ▸ shows the shipment's steps</span>`;
-  $('#foot').innerHTML = 'Stock counts only what nobody disputes: a delivery with a ? counts on its later date, or not at all if it has no dock date; stock a source disputes (the failed lot, the crossed-out 80,000) is taken out. Hatched days are short only if a ? goes the wrong way. 21–23 Dec assume W51 rates (the W52 plan is not in the data). 6 more parts are covered through Wed 23.';
+  $('#legend').innerHTML = `<span class="it"><b>Required</b></span>
+    <span class="it"><span class="sw" style="background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok-bd)"></span>covered</span>
+    <span class="it"><span class="sw" style="background:repeating-linear-gradient(135deg,#F6D58E 0 4px,#FFF4DC 4px 8px)"></span>covered only if an unconfirmed delivery comes</span>
+    <span class="it"><span class="sw" style="background:var(--ds)"></span>short</span>
+    <span class="it"><span class="sw" style="background:#EEF0F2"></span>done</span>
+    <span class="it" style="margin-left:10px"><b>Supply</b> (▸)</span>
+    <span class="it">${ic('box')}${ic('truck')}${ic('ship')}${ic('plane')} what it is</span>
+    <span class="it"><span class="qm" style="position:static;margin:0;width:16px;height:16px;font-size:10px;line-height:12px">?</span>open question · hover</span>
+    <span class="it"><span class="bell a" style="width:20px;height:20px">${ic('bell','width:12px;height:12px')}</span>what to look at · hover</span>
+    <span class="it faint">Ribbons show which day each delivery fills</span>`;
+  $('#foot').innerHTML = 'Each day needs the part\'s daily demand. Certain supply (stock nobody disputes, confirmed or booked deliveries) fills the days first, in the order it arrives; a delivery with an open question only fills what nothing certain can, and those days are hatched. Disputed stock (the failed lot, the crossed-out 80,000) counts as unconfirmed. 21–23 Dec assume W51 rates (the W52 plan is not in the data).';
 }
 function render(){
   renderTop(); renderGantt();
@@ -1067,6 +1093,150 @@ document.addEventListener('keydown', e=>{
   if(e.key==='r') decide('rejected');
 });
 window.addEventListener('resize', ()=>requestAnimationFrame(drawDeps));
+/* =====================================================================================
+   TWO BARS PER PART (v7)
+   Required: one block per production day; its colour is the verdict
+     grey = done · green = covered by something certain · amber hatched = covered only
+     if an unconfirmed delivery comes · red = short even if everything comes.
+   Supply (on demand, ▸): stock and each delivery at the day it arrives; the icon on the
+     left says what it is, the icon on the right is the action (? = open question).
+     Ribbons pour each one into the days it fills.
+   Shipments & issues (on demand): each delivery's steps and the stock issues.
+   ===================================================================================== */
+ICON.bell='<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>';
+S.flow={'009':true}; S.det={};
+const NAT={stock:'box', gr585:'alert', wz286:'scan'};
+function isSure(b){ const I=INB[b]; if(!I.item) return true; if(approved(I.item) && I.afterApprove!==undefined) return true; return false; }
+function supplyOf(p){
+  const out=[]; const adjOpen=p.adj.filter(a=>!approved(ADJ[a].item));
+  out.push({id:'stock-'+p.key, src:'stock', nat:'box', l:'In stock', q:p.stock+p.adj.reduce((t,a)=>t+ADJ[a].qty,0), slot:0, sure:true});
+  adjOpen.forEach(a=>out.push({id:a, src:a, nat:NAT[a], l:a==='gr585'?'Failed lot':'80,000 or 8,000?', q:-ADJ[a].qty, slot:0, sure:false, item:ADJ[a].item, adj:true}));
+  p.inb.map(b=>({b,d:inbDate(b,'exp')})).sort((x,y)=>x.d<y.d?-1:1).forEach(({b,d})=>{ const I=INB[b], sl=slotOf(d);
+    out.push({id:b, src:b, nat:MODEI[I.mode]||'ship', l:I.id.replace('SHP-2026-','').replace('PO 4500318980/1','PO …980'), q:I.qty, d, slot:sl, later:sl===null, sure:isSure(b), item:I.item}); });
+  return out;
+}
+function pegAll(p){
+  const sup=supplyOf(p), left=sup.map(s=>s.later?0:s.q), days=[];
+  SLOTS.forEach((sl,i)=>{ let need=p.demand; const pcs=[];
+    /* certain supply is used first; an unconfirmed delivery only fills what nothing certain can */
+    sup.map((s,j)=>j).sort((a,b)=>(sup[a].sure?0:1)-(sup[b].sure?0:1)).forEach(j=>{ const s=sup[j]; if(s.later||s.slot>i||left[j]<=0||need<=0) return; const t=Math.min(left[j],need); left[j]-=t; need-=t; pcs.push({id:s.id,q:t,sure:s.sure}); });
+    days.push({pcs, short:need}); });
+  return {sup, days, left};
+}
+function verdict(p){
+  const {days}=pegAll(p); const red=days.findIndex(d=>d.short>0), amb=days.findIndex(d=>d.pcs.some(c=>!c.sure));
+  const low=firstLow(p,'worst');
+  return {days, red, amb, low};
+}
+const SCOL={sure:'var(--ok)', unsure:'var(--st)', stock:'var(--ink3)'};
+function requiredBar(p){
+  const v=verdict(p); let h='';
+  // done days before today
+  for(let i=0;i<ND;i++){ const d=new Date(dt(AX0).getTime()+i*864e5), iso=d.toISOString().slice(0,10), wd=d.getDay();
+    if(iso<TODAY && wd!==0 && wd!==6) h+=`<div class="rq done" style="left:calc(${i/ND*100}% + 1px);width:calc(${100/ND}% - 2px)">done</div>`; }
+  v.days.forEach((dy,i)=>{ const x=dayIdx(SLOTS[i].d); if(x<0||x>=ND) return;
+    let inner='', tip=`${SLOTS[i].l}: needs ${fmt(p.demand)}`;
+    dy.pcs.forEach(c=>{ const s=supplyOf(p).find(z=>z.id===c.id); const w=c.q/p.demand*100;
+      inner+=`<div class="pc ${c.sure?'ok':'amb'}" id="pc-${p.key}-${i}-${c.id}" data-s="${c.id}" style="width:${w}%"></div>`;
+      tip+=` · ${fmt(c.q)} from ${s.l}${c.sure?'':' (not confirmed)'}`; });
+    if(dy.short>0){ inner+=`<div class="pc red" style="width:${dy.short/p.demand*100}%"></div>`; tip+=` · short ${fmt(dy.short)}`; }
+    const txt = dy.short>0 ? '−'+k(dy.short) : dy.pcs.some(c=>!c.sure) ? '?' : '✓';
+    h+=`<div class="rq" style="left:calc(${x/ND*100}% + 1px);width:calc(${100/ND}% - 2px)" title="${tip}">${inner}<span class="rt ${dy.short>0?'r':dy.pcs.some(c=>!c.sure)?'a':''}">${txt}</span></div>`; });
+  return h;
+}
+function bellHTML(p){
+  const v=verdict(p);
+  if(v.red<0 && v.amb<0 && v.low===null) return `<span class="faint">${ic('check','width:13px;height:13px;vertical-align:-2px')} covered to Wed 23</span>`;
+  const lvl = v.red>=0 ? 'r' : v.amb>=0 ? 'a' : 'l';
+  const n=itemsFor(p.key).filter(i=>!S.decided[i.id]).length;
+  return `<span class="bell ${lvl}" onmouseenter="showProblem('${p.key}',this)" onmouseleave="hidePop()" onclick="showProblem('${p.key}',this)">${ic('bell')}${n?`<i>${n}</i>`:''}</span>`;
+}
+function showProblem(key, el){
+  clearTimeout(showPop._t); const p=P[key], v=verdict(p), pop=$('#pop');
+  let head='', why='';
+  if(v.red>=0){ head=`Short ${SLOTS[v.red].l} · −${fmt(v.days[v.red].short)}`; why='Even if every delivery comes as booked.'; }
+  else if(v.amb>=0){ const dy=v.days[v.amb], un=dy.pcs.filter(c=>!c.sure), s=supplyOf(p);
+    head=`First problem: ${SLOTS[v.amb].l}`; why=`${fmt(un.reduce((t,c)=>t+c.q,0))} of that day depend on ${un.map(c=>s.find(z=>z.id===c.id).l).join(', ')}, which nobody has confirmed. If it doesn't come: −${fmt(un.reduce((t,c)=>t+c.q,0))}.`; }
+  else { head=`Below safety stock from ${SLOTS[v.low].l}`; why=`No day runs short, but stock stays under the ${fmt(p.safety)} the plant wants to keep.`; }
+  const its=itemsFor(key).filter(i=>!S.decided[i.id]).sort((a,b)=>a.by.localeCompare(b.by));
+  pop.innerHTML=`<div class="k">${esc(p.name)}</div><div class="t" style="color:var(${v.red>=0||v.amb>=0?'--ds':'--st'})">${head}</div><div style="margin-bottom:8px">${why}</div>
+    ${its.length?`<div class="k" style="margin-bottom:4px">Look at</div>`+its.map(it=>`<div class="look" onclick="hidePop(1);openItem('${it.id}')"><span class="av need" style="width:17px;height:17px;font-size:9.5px">${AVATAR[it.id]}</span><span>${esc(it.short)}</span><b class="mono" style="color:var(${it.by.startsWith(TODAY)?'--ds':'--ink2'})">${esc(it.byLabel)}</b></div>`).join(''):'<div class="faint">Nothing waiting on a person.</div>'}`;
+  const r=el.getBoundingClientRect(); pop.classList.add('on'); const w=330,h=pop.offsetHeight;
+  pop.style.left=Math.max(10,r.left-w-10)+'px'; pop.style.top=Math.max(10,Math.min(innerHeight-h-10,r.top-20))+'px';
+}
+function supplyRow(p){
+  const {sup}=pegAll(p), tw=($('#gantt .axis .track')?.getBoundingClientRect().width)||690;
+  const todayX=dayIdx(TODAY)/ND*100, stock=sup.filter(s=>s.slot===0&&!s.d), stTot=stock.reduce((t,s)=>t+s.q,0);
+  let h='', x=0; const lanes=[];
+  stock.forEach(s=>{ const w=s.q/stTot*(todayX-0.6); s.x=x; s.w=w; s.lane=0; x+=w; });
+  sup.filter(s=>s.d && !s.later).forEach(s=>{ s.x=Math.max(dayIdx(s.d),0)/ND*100+0.3; const wpx=46+(s.l.length+4)*6.6+(s.item?22:0); s.wpx=wpx;
+    let ln=1; while(lanes[ln]!==undefined && lanes[ln] > s.x/100*tw-4) ln++; lanes[ln]=s.x/100*tw+wpx; s.lane=ln-1; });
+  const nl=Math.max(1,...sup.filter(s=>s.lane!==undefined).map(s=>s.lane+1));
+  sup.forEach(s=>{ if(s.later||s.x===undefined) return;
+    const act = s.item ? (S.decided[s.item] ? (QM[s.src]?.sent && approved(s.item) ? qmHTML(s.src,'position:static;margin:0;flex:none') : `<span class="done-ic">${ic('check','width:12px;height:12px')}</span>`) : qmHTML(s.src,'position:static;margin:0;flex:none')) : '';
+    const click = s.item?`onclick="openItem('${s.item}')"`:'';
+    h+=`<div class="sb ${s.sure?(s.src.startsWith('stock')?'stk':'ok'):'amb'}" id="sb-${s.id}" style="left:${s.x}%;top:${6+s.lane*34}px;${s.w!==undefined?`width:calc(${s.w}% - 3px)`:''}" onmouseenter="hiSrc('${s.id}',1)" onmouseleave="hiSrc('${s.id}',0)" ${click} title="${esc(s.l)} · ${fmt(s.q)}${s.d?' · usable '+dDay(SLOTS[s.slot]?.d||s.d):''}">
+      ${ic(s.nat)}<span class="nm">${esc(s.l)} <b class="mono">${k(s.q)}</b></span>${act}</div>`; });
+  const later=sup.filter(s=>s.later);
+  const det=S.det[p.key];
+  return `<div class="row gapr"><div class="lab"></div><div class="track" style="height:44px">${axisBg()}</div><div class="later"></div></div>
+   <div class="row suprow"><div class="lab"><span style="width:16px"></span><span class="small" style="font-weight:600">Supply</span><span class="small faint">· when it arrives</span></div>
+    <div class="track" style="height:${12+nl*34}px">${axisBg()}${h}</div>
+    <div class="later">${later.map(s=>`<div class="laterchip" style="flex-direction:row;align-items:center;gap:6px" ${s.item?`onclick="openItem('${s.item}')"`:''}>${ic(s.nat)}<span>${esc(s.l)} · ${k(s.q)}</span>${s.item&&!S.decided[s.item]?qmHTML(s.src,'position:static;margin:0;flex:none'):''}</div><div class="faint" style="margin:2px 0 0 21px">${dShort(s.d)}</div>`).join('')}</div></div>
+   <div class="row detbtn"><div class="lab"><span style="width:16px"></span><button class="link" onclick="S.det['${p.key}']=!S.det['${p.key}'];render()">${ic(det?'down':'right','width:12px;height:12px')} Shipments & issues</button></div><div class="track" style="height:26px"></div><div class="later"></div></div>`;
+}
+function detailRows(p){
+  let h='';
+  rowsOf(p).filter(visibleRow).forEach(r=>{
+    const isAdj=r.kind==='adj', B=isAdj?ADJ[r.key]:INB[r.key], it=r.item?IT[r.item]:null;
+    const open=it&&!S.decided[it.id], av=it?AVATAR[it.id]:'', click=it?`onclick="openItem('${it.id}')"`:'';
+    h+=`<div class="row step"><div class="lab" style="padding-left:40px">${ic(isAdj?NAT[r.key]:MODEI[B.mode]||'ship','color:var(--ink2)')}<span class="id" ${click} style="${it?'cursor:pointer':''}">${esc(B.id.replace('SHP-2026-','SHP-'))}</span><span class="q">${isAdj?fmt(B.qty):'+'+fmt(B.qty)}</span><span class="sp"></span>${av?`<span class="av ${open?'need':''}">${open?av:ic('check','width:12px;height:12px')}</span>`:''}</div>
+      <div class="track" style="height:56px">${axisBg()}`;
+    if(isAdj){ const x=xc(B.d), dec=approved(r.item);
+      h+=`<div class="dia ${dec?'ok':'ds'}" style="left:${x}%;top:20px" ${click}></div><div class="dlab" style="left:calc(${x}% + 14px);top:19px" ${click}>${esc(B.label)}${dec?' · decided':''}</div>`;
+    } else if(B.ms) h+=stepsInBar(r.key,it,click);
+    h+=`</div><div class="later">${laterHTML(r.key)}</div></div>`;
+  });
+  return h;
+}
+function renderGantt(){
+  let h=`<svg class="deps" id="deps"></svg>`;
+  h+=`<div class="row axis"><div class="lab">Part</div><div class="track" style="height:38px">${axisBg()}`;
+  for(let i=0;i<ND;i++){ const d=new Date(dt(AX0).getTime()+i*864e5); const wd=d.getDay(); const iso=d.toISOString().slice(0,10);
+    h+=`<span class="${wd===0||wd===6?'we':''} ${iso===TODAY?'today':''}" style="left:${i/ND*100}%;width:${100/ND}%">${DOW[wd].slice(0,2)}<b>${d.getDate()}</b></span>`; }
+  h+=`</div><div class="later">What to look at</div></div>`;
+  [...PARTS].sort((a,b)=>partRisk(a)-partRisk(b)).forEach(p=>{
+    if(S.who!=='all' && !rowsOf(p).filter(visibleRow).length) return;
+    const X=!!S.flow[p.key], pr=project(p,'worst');
+    h+=`<div class="row part"><div class="lab"><button class="chev" onclick="S.flow['${p.key}']=!S.flow['${p.key}'];render()" title="Show supply">${ic(X?'down':'right')}</button><span class="pico">${ic(PICON[p.key])}</span><span class="nm" style="cursor:pointer" onclick="S.flow['${p.key}']=!S.flow['${p.key}'];render()">${esc(p.name)}</span>
+        <div class="meta">${k(p.demand)}/day · safety ${k(p.safety)}</div></div><div class="track" style="height:52px">${axisBg()}${requiredBar(p)}</div><div class="later" style="display:flex;align-items:center">${bellHTML(p)}</div></div>`;
+    if(X){ h+=supplyRow(p); if(S.det[p.key]) h+=detailRows(p); }
+  });
+  h+=`<div class="now" id="nowline"><span>now</span></div>`;
+  $('#gantt').innerHTML=h;
+  requestAnimationFrame(drawDeps);
+}
+function drawDeps(){
+  const g=$('#gantt'); if(!g) return; const G=g.getBoundingClientRect();
+  const tr=g.querySelector('.axis .track').getBoundingClientRect();
+  $('#nowline').style.left=(tr.left-G.left+(dayIdx(TODAY)+0.37)/ND*tr.width)+'px';
+  let svg='';
+  PARTS.forEach(p=>{ if(!S.flow[p.key]) return;
+    const {sup,days}=pegAll(p), cum={};
+    days.forEach((dy,i)=>dy.pcs.forEach(c=>{
+      const pc=document.getElementById(`pc-${p.key}-${i}-${c.id}`), sb=document.getElementById(`sb-${c.id}`); if(!pc||!sb) return;
+      const s=sup.find(z=>z.id===c.id), P=pc.getBoundingClientRect(), B=sb.getBoundingClientRect();
+      const bw = s.w!==undefined ? B.width : Math.min(B.width, 60);
+      const w0=Math.max(1.5, c.q/s.q*bw), x0=B.left-G.left+4+(cum[c.id]||0); cum[c.id]=(cum[c.id]||0)+w0;
+      const y0=B.top-G.top, x1=P.left-G.left, w1=P.width, y1=P.bottom-G.top, m=(y0+y1)/2;
+      svg+=`<path data-s="${c.id}" d="M${x0} ${y0} C${x0} ${m},${x1} ${m},${x1} ${y1} L${x1+w1} ${y1} C${x1+w1} ${m},${x0+w0} ${m},${x0+w0} ${y0} Z" fill="${c.sure?(s.src.startsWith('stock')?'var(--ink3)':'var(--ok)'):'var(--st)'}" opacity="${c.sure?.22:.32}"/>`;
+    }));
+  });
+  $('#deps').innerHTML=svg;
+}
+function hiSrc(id,on){ document.querySelectorAll('#deps path').forEach(e=>e.style.opacity = on ? (e.dataset.s===id?'.6':'.04') : ''); 
+  document.querySelectorAll('.pc[data-s]').forEach(e=>e.style.outline = on && e.dataset.s===id ? '2px solid var(--ink)' : ''); }
+
 render();
 </script>
 </body>

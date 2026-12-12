@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2KO · Direction E: supply dependency plan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Neutral greyscale + ONE accent ("a person must decide here"), same tokens as index.html */
+:root{
+  --bg:#F5F5F4; --panel:#FFFFFF; --ink:#151515; --ink2:#575757; --ink3:#8C8C8C; --rule:#E1E1DE; --rule2:#CDCDC9;
+  --accent:#2450C8; --accent-soft:#E7EDFB;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.45 var(--sans);color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)}
+header{display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.brand{font-weight:700} .brand span{font-weight:400;color:var(--ink2);margin-left:6px}
+.spacer{flex:1}
+.count{font-weight:600} .count .n{background:var(--accent);color:#fff;border-radius:10px;padding:1px 8px;font-family:var(--mono)}
+.note{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;padding:8px 16px;border-bottom:1px solid var(--rule);background:#FBFBFA;font-size:12px}
+.note h3{margin:0 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)}
+.note ul{margin:0;padding-left:16px}
+.bar{display:flex;gap:14px;align-items:center;padding:6px 16px;border-bottom:1px solid var(--rule);background:var(--panel);font-size:12px;color:var(--ink2);flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--rule2);border-radius:5px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:3px 10px;font-size:12px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--rule2)}
+.seg button.on{background:var(--ink);color:#fff}
+.lg{display:inline-flex;align-items:center;gap:5px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 400px}
+.chart{overflow:auto;padding:12px 16px}
+.chart svg{display:block;background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+.chart text{font-family:var(--sans)}
+.hit{cursor:pointer}
+.hit:hover .gate{stroke-width:3}
+aside{border-left:1px solid var(--rule);background:var(--panel);overflow:auto;padding:14px 16px}
+aside .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
+aside h2{font-size:17px;line-height:1.3;margin:4px 0 6px}
+aside .sub{color:var(--ink2);margin:0 0 10px}
+.claim{border:1px solid var(--rule2);border-radius:5px;padding:7px 9px;margin-bottom:6px}
+.claim .lb{font-size:11px;color:var(--ink2)}
+.claim .v{font-family:var(--mono);font-size:15px}
+.claim .s{font-size:11px;color:var(--ink3);font-family:var(--mono);word-break:break-all}
+.chain{border:1px solid var(--rule);border-radius:5px;padding:8px 10px;margin:10px 0;font-size:12.5px}
+.chain .hd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin-bottom:4px}
+.chain ol{margin:0;padding-left:18px}
+.prop{border-left:3px solid var(--accent);background:var(--accent-soft);padding:8px 10px;border-radius:0 5px 5px 0;margin:10px 0}
+.prop .hd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700}
+.prop.done{border-left-color:var(--ink);background:var(--bg)} .prop.done .hd{color:var(--ink)}
+.btns{display:flex;gap:8px;margin-top:8px}
+.btn{border:1px solid var(--rule2);background:var(--panel);border-radius:5px;padding:6px 12px;font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{border-color:transparent;color:var(--ink2);font-weight:500}
+.empty{color:var(--ink2);font-size:12.5px}
+.empty li{margin-bottom:4px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:6px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">2KO<span>Direction E · Supply dependency plan · PLT-HAM</span></div>
+  <div class="muted">Now <span class="mono">Sat 12 Dec 08:55</span> · snapshot W51 <span class="mono">11 Dec 19:00</span></div>
+  <div class="spacer"></div>
+  <div class="count"><span class="n" id="count">5</span> gates to decide</div>
+  <div class="muted" style="font-size:12px">Nothing is sent or written to SAP without you</div>
+</header>
+<section class="note">
+  <div><h3>Direction E · supply dependency plan</h3><b>Procurement as a project plan.</b> Each production need is a milestone (◆ "Fri 18: cartons for 7,320 pumps"). Behind it hangs the chain of tasks that must finish first: supplier dispatch → transit → port → pick-up → dock. Links are finish-to-start. <b>Float</b> is the gap to the need. A disputed or missing date is a task with no firm end. Where a person must act, the link has a <b>gate</b> (blue). Slip one task and everything downstream moves.</div>
+  <div><h3>Pros</h3><ul><li>Shows <i>why</i> a day is at risk: which link in which chain</li><li>Float and the critical path tell you how worried to be, and where</li><li>Cascades are visible: the 14:00 line stop pushes the dock date, which eats Friday's float</li><li>Decisions sit on the exact link they unblock (gates), so the approval has context</li><li>Familiar to anyone who has used MS Project or Jira timelines</li></ul></div>
+  <div><h3>Cons</h3><ul><li>Needs task durations (transit, pick-up) that the data only partly gives; some are assumptions</li><li>Many chains for a real plant; needs grouping and filtering</li><li>Quantity is secondary: a link can be on time and still deliver too little</li><li>Stock-only problems (failed lot, 80k scan) become "gates" without a duration</li></ul></div>
+</section>
+<div class="bar">
+  <span>What if the carton dispatch</span>
+  <div class="seg" id="slip"></div>
+  <span style="margin-left:12px" class="lg"><svg width="26" height="10"><rect x="1" y="1" width="24" height="8" fill="#151515"/></svg>firm</span>
+  <span class="lg"><svg width="26" height="10"><rect x="1" y="1" width="24" height="8" fill="#fff" stroke="#151515" stroke-dasharray="3 2"/></svg>estimate / booked</span>
+  <span class="lg"><svg width="26" height="10"><rect x="1" y="1" width="24" height="8" fill="url(#h)" stroke="#999"/><defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#aaa" stroke-width="2"/></pattern></defs></svg>supplier closed</span>
+  <span class="lg"><svg width="16" height="12"><path d="M8 1 L15 6 L8 11 L1 6Z" fill="#151515"/></svg>need (milestone)</span>
+  <span class="lg"><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#777"/><line x1="1" y1="1" x2="1" y2="9" stroke="#777"/><line x1="29" y1="1" x2="29" y2="9" stroke="#777"/></svg>float</span>
+  <span class="lg"><svg width="30" height="10"><rect x="1" y="1" width="28" height="8" fill="#151515" opacity=".85"/><path d="M4 9 L10 1 M12 9 L18 1 M20 9 L26 1" stroke="#fff"/></svg>late (negative float)</span>
+  <span class="lg" style="color:var(--accent);font-weight:600"><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" transform="rotate(45 7 7)" fill="#fff" stroke="#2450C8" stroke-width="2"/></svg>gate: needs your decision</span>
+  <span class="lg"><b>━</b> critical path</span>
+</div>
+<main>
+  <div class="chart" id="chart"></div>
+  <aside id="side"></aside>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+/* Real W51 data (same sources as index.html). Durations marked "assumed" are not in the data. */
+const S = {slip:'booked', sel:null, decided:{}};
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const ok=id=>S.decided[id]==='approved';
+
+const GATES = {
+ chase:{kind:'Chase · confirm dispatch', who:'Paul Winter (buyer) · Raj', by:'today 09:00', title:'Confirm Karton Nowak dispatches the 20,000 cartons before its line stops at 14:00.',
+   sub:'This is the critical path for Friday 18 Dec. The order is booked but not dispatched, and the supplier\'s notice (Polish) says the corrugated line stops 12 Dec 14:00 – 14 Dec 06:00.',
+   claims:[{lb:'SAP shipment SHP-2026-04287',v:'dock 12 Dec · booked',s:'open_shipments.csv · row 22 · 11 Dec 16:00'},{lb:'Supplier notice (PL)',v:'line stops 12 Dec 14:00',s:'Zawiadomienie_przestoj_techniczny_2026-12.pdf · p.1'},{lb:'Raj\'s tracker v37',v:'no row',s:'tracker misses 11 of 28 shipments'}],
+   action:'Approve the chase mail and copy it; Paul sends it from Gmail. The reply comes back as a new gate; dates change only when a person accepts it.', primary:'Approve & copy mail'},
+ pickup:{kind:'Status conflict → book pick-up', who:'Raj', by:'today', title:'The rotors have been at CTA Hamburg since 10 Dec. Book the pick-up.',
+   sub:'Carrier says discharged and available; Raj\'s tracker still says in transit (no timestamp). Rotor stock is already below safety stock (66,000 vs 73,000).',
+   claims:[{lb:'Carrier via SAP export',v:'at port 10 Dec',s:'open_shipments.csv · row 2 · 11 Dec 15:00'},{lb:'Raj\'s tracker v37',v:'in transit',s:'tracker row 2 · no timestamp'}],
+   action:'Take the carrier status and prepare a pick-up booking for Mon 14 (dock Tue 15). Raj presses the final button on the booking.', primary:'Take carrier status, book pick-up'},
+ block:{kind:'Quality gate', who:'Clara (Nils keys it)', by:'Mon 06:00', title:'Block the failed lot before the HV cell picks it.',
+   sub:'GR 5000413585: 1,400 HV housings, 9 of 125 leak, still unrestricted in SAP. Usable stock is 7,200, not 8,600; that pulls the housings\' need two days earlier.',
+   claims:[{lb:'Inspection report',v:'reject (AQL)',s:'inspection_report_5000413585.pdf · p.1'},{lb:'SAP stock',v:'1,400 free',s:'stock_snapshot.csv · row 20'}],
+   action:'Request a quality block on batch 5000413585. Nils keys it into SAP.', primary:'Request block'},
+ dock:{kind:'Missing date → ask for dock slot', who:'Raj (Katrin Jansen books the dock)', by:'Wed 16', title:'HV housings reach the port 18 Dec. Nobody has a pick-up or dock date.',
+   sub:'Port ETA (carrier) 18 Dec and PO promise (SAP, FOB Yantian) 20 Dec are different milestones. The housings are needed by Mon 21 to stay above safety stock: one working day of float, if pick-up is fast.',
+   claims:[{lb:'Carrier: port ETA',v:'18 Dec',s:'open_shipments.csv · row 7 · 11 Dec 12:00'},{lb:'SAP: PO promised',v:'20 Dec (FOB)',s:'purchase_orders_2025H2-2026.csv · row 485'},{lb:'Dock',v:'?',s:'no source'}],
+   action:'Prepare a request to the carrier for pick-up on Sat 19 and a dock slot Mon 21. Katrin Jansen books the dock.', primary:'Prepare carrier request'},
+ oc980:{kind:'Date conflict', who:'Felix', by:'this week', title:'Hwaseong confirmed PO 4500318980/1 a week later than SAP.',
+   sub:'19,000 MCB-48 boards feed the late-January plan. Every successor in that plan reads SAP\'s 25 Jan.',
+   claims:[{lb:'SAP promised',v:'2027-01-25',s:'purchase_orders_2025H2-2026.csv · row 557'},{lb:'Supplier OC confirmed',v:'2027-02-01',s:'OA26312573_4500318980.pdf · p.1'},{lb:'SHP-2026-04299 (port, other milestone)',v:'port 23 Jan',s:'open_shipments.csv'}],
+   action:'Take the OC date as the current promise. The SAP change goes to Nils; downstream tasks move 7 days.', primary:'Take the OC date'},
+};
+
+/* time axis: 7–26 Dec, then a break, then 20 Jan – 4 Feb */
+const W=1180, LBL=330, R=20;
+const A0=new Date('2026-12-07T00:00'), A1=new Date('2026-12-27T00:00'), B0=new Date('2027-01-20T00:00'), B1=new Date('2027-02-05T00:00');
+const SPLIT = LBL + (W-LBL-R)*0.78, GAP=26;
+function X(s){ const d= s instanceof Date ? s : new Date(s.length>10?s:s+'T12:00');
+  if(d<A0) return LBL+2;
+  if(d<=A1) return LBL+(d-A0)/(A1-A0)*(SPLIT-LBL);
+  if(d<B0) return SPLIT+GAP/2;
+  return SPLIT+GAP+(Math.min(d,B1)-B0)/(B1-B0)*(W-R-SPLIT-GAP); }
+const dayW = (SPLIT-LBL)/20;
+
+function rows(){
+  // carton chain depends on the slip scenario
+  const disp = {booked:'2026-12-12T10:00', stop:'2026-12-14T08:00', week:'2026-12-18T08:00'}[S.slip];
+  const dockC = {booked:'2026-12-12T18:00', stop:'2026-12-15T10:00', week:'2026-12-21T06:00'}[S.slip];
+  const needC = '2026-12-18T06:00';
+  const floatC = (new Date(needC)-new Date(dockC))/864e5;
+  const pickOk = ok('pickup'), blockOk = ok('block'), ocOk = ok('oc980');
+  return [
+   {g:'Fri 18 Dec · cartons for 7,320 pumps', need:needC, needLbl:'Fri 18 06:00', sub:'CMP-ECP-009 · 31,000 in stock covers Mon–Thu, 1,720 left for Friday · short 5,600 without the inbound', crit:true},
+   {l:'Stock covers Mon 14 – Thu 17', sub:'31,000 − 4 × 7,320 = 1,720', bars:[{a:'2026-12-14T06:00',b:'2026-12-18T06:00',k:'stock'}]},
+   {l:'Karton Nowak: produce + dispatch 20,000', sub:'PO 4500318981/1 · dispatch not confirmed', id:'disp', closed:['2026-12-12T14:00','2026-12-14T06:00'],
+     bars:[{a:'2026-12-11T16:00',b:disp,k:S.slip==='booked'?'est':'slip'}], gate:{id:'chase',at:'2026-12-12T09:00'}, crit:true},
+   {l:'Road Poznań → Hamburg dock', sub:'SHP-2026-04287 · ~1 day (assumed) · booked dock 12 Dec', from:'disp', id:'roadC',
+     bars:[{a:disp,b:dockC,k:'est'}], float:{a:dockC,b:needC,days:floatC}, crit:true},
+   {l:'Fallback: SHP-2026-04308, 70,000', sub:'PO 4500318987/1 · booked dock Sun 20 Dec', bars:[{a:'2026-12-19T08:00',b:'2026-12-20T18:00',k:'est'}], float:{a:'2026-12-20T18:00',b:needC,days:(new Date(needC)-new Date('2026-12-20T18:00'))/864e5}},
+
+   {g:'Mon 14 · rotors back above safety stock', need:'2026-12-14T06:00', needLbl:'safety since now', sub:'CMP-ECP-004 · 66,000 vs safety 73,000 · runs out around 24 Dec without the 42,000 (W52 plan not published)'},
+   {l:'Sea Yantian → Hamburg port', sub:'SHP-2026-04234 · 42,000 · PO 4500318944/1', id:'seaR', bars:[{a:'2026-11-04',b:'2026-12-10T12:00',k:'firm'}],
+     dispute:{at:'2026-12-10T12:00', lbl:'tracker: in transit (no timestamp)'}},
+   {l:'Pick-up at CTA + truck to plant', sub:pickOk?'booking prepared for Mon 14 (Raj presses the button)':'not booked · waiting since 10 Dec', from:'seaR', id:'pickR',
+     bars: pickOk?[{a:'2026-12-14T07:00',b:'2026-12-15T10:00',k:'est'}]:[{a:'2026-12-10T12:00',b:null,k:'open'}], gate:{id:'pickup',at:'2026-12-12T12:00'}, idle:pickOk?['2026-12-10T12:00','2026-12-14T07:00']:null},
+
+   {g:'Mon 21 · HV housings above safety stock', need: blockOk?'2026-12-21T06:00':'2026-12-21T06:00', needLbl:'Mon 21 06:00', sub:`CMP-ECP-007 · usable ${blockOk?'7,200':'8,600 in SAP (7,200 usable)'} · 720/day · safety 3,600`},
+   {l:'Quality: block failed lot GR 5000413585', sub:'1,400 pcs · 9/125 leak · still unrestricted', bars:[{a:'2026-12-08',b:'2026-12-08T20:00',k:'firm'}], gate:{id:'block',at:'2026-12-13T12:00'}, lbl2:blockOk?'block requested':'no block, no concession'},
+   {l:'Sea Yantian → Hamburg port', sub:'SHP-2026-04246 · 6,000 · PO 4500318937/2 · port ETA 18 Dec', id:'seaH', bars:[{a:'2026-11-14',b:'2026-12-11T12:00',k:'firm'},{a:'2026-12-11T12:00',b:'2026-12-18T12:00',k:'est'}], ghost:{at:'2026-12-20T12:00',lbl:'PO promise 20 Dec (FOB, not dock)'}},
+   {l:'Pick-up + dock Hamburg', sub:ok('dock')?'carrier asked for Sat 19 pick-up, dock Mon 21':'no date from anyone', from:'seaH', id:'dockH',
+     bars: ok('dock')?[{a:'2026-12-19T08:00',b:'2026-12-21T05:00',k:'est'}]:[{a:'2026-12-18T12:00',b:null,k:'open'}], gate:{id:'dock',at:'2026-12-16T12:00'},
+     float: ok('dock')?{a:'2026-12-21T05:00',b:'2026-12-21T06:00',days:0.04,lbl:'1 h float'}:null},
+
+   {g:'Late Jan · MCB-48 plan (W4–W5)', need:ocOk?'2027-02-01T06:00':'2027-01-25T06:00', needLbl:ocOk?'plan reads 1 Feb':'plan reads 25 Jan', sub:'CMP-ECP-001 · no W51/W52 risk · 19,000 boards on PO 4500318980/1'},
+   {l:'Sea Busan → Hamburg port', sub:'SHP-2026-04299 · ETD 18 Dec · port ETA 23 Jan', id:'seaM', bars:[{a:'2026-12-18',b:'2027-01-23',k:'est'}]},
+   {l:'Supplier promise for PO 4500318980/1', sub:ocOk?'OC 1 Feb taken as the promise':'SAP 25 Jan vs OC 1 Feb (+7 d)', from:'seaM',
+     bars: ocOk?[{a:'2027-01-23',b:'2027-02-01',k:'est'}]:[{a:'2027-01-23',b:'2027-01-25',k:'est'},{a:'2027-01-25',b:'2027-02-01',k:'dispute'}], gate:{id:'oc980',at:'2026-12-17T12:00'}},
+  ];
+}
+
+function render(){
+  $('#slip').innerHTML=[['booked','leaves today as booked'],['stop','waits for the line restart (14 Dec)'],['week','misses the week']].map(([k,l])=>`<button class="${S.slip===k?'on':''}" onclick="S.slip='${k}';render()">${l}</button>`).join('');
+  const R_=rows(); const RH=52, GH=50, TOP=50;
+  let H=TOP; R_.forEach(r=>H+= r.g?GH:RH); H+=14;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>
+    <pattern id="cl" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#BDBDBA" stroke-width="2.4"/></pattern>
+    <pattern id="late" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#151515"/><line x1="0" y1="0" x2="0" y2="7" stroke="#fff" stroke-width="1.4"/></pattern>
+    <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#151515"/></marker>
+    <marker id="arA" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#2450C8"/></marker></defs>`;
+  // axis
+  for(let d=new Date(A0); d<A1; d.setDate(d.getDate()+1)){ const x=X(new Date(d)), wd=d.getDay(), we=wd===0||wd===6;
+    if(we) s+=`<rect x="${x}" y="${TOP-14}" width="${dayW}" height="${H-TOP+6}" fill="#F4F4F2"/>`;
+    s+=`<text x="${x+dayW/2}" y="20" font-size="9.5" text-anchor="middle" fill="${we?'#aaa':'#444'}">${'SMTWTFS'[wd]}</text><text x="${x+dayW/2}" y="32" font-size="10" text-anchor="middle" class="mono" fill="${we?'#aaa':'#222'}">${d.getDate()}</text>`; }
+  s+=`<text x="${LBL+4}" y="8" font-size="9.5" fill="#888">DECEMBER</text>`;
+  s+=`<rect x="${SPLIT}" y="0" width="${GAP}" height="${H}" fill="#fff"/><path d="M${SPLIT+8} 0 L${SPLIT+8} ${H} M${SPLIT+18} 0 L${SPLIT+18} ${H}" stroke="#DDD" stroke-dasharray="4 3"/>`;
+  [['2027-01-20','20 Jan'],['2027-01-25','25'],['2027-02-01','1 Feb']].forEach(([d,l])=>{ s+=`<text x="${X(d+'T00:00')}" y="32" font-size="10" class="mono" fill="#222">${l}</text><line x1="${X(d+'T00:00')}" x2="${X(d+'T00:00')}" y1="${TOP-12}" y2="${H}" stroke="#EEE"/>`; });
+  s+=`<text x="${SPLIT+GAP+2}" y="8" font-size="9.5" fill="#888">JAN – FEB</text>`;
+  const now=X('2026-12-12T08:55'); s+=`<line x1="${now}" x2="${now}" y1="${TOP-14}" y2="${H}" stroke="#151515" stroke-width="1.5"/><text x="${now+3}" y="${TOP-4}" font-size="10" font-weight="700">now</text>`;
+  s+=`<text x="12" y="32" font-size="10.5" fill="#888">NEED  ◆  and the chain of tasks that must finish first</text>`;
+
+  // rows
+  let y=TOP; const pos={}; let gNeedX=null, gTop=0; const links=[];
+  R_.forEach((r,ri)=>{
+    if(r.g){
+      s+=`<rect x="0" y="${y}" width="${W}" height="${GH}" fill="#FAFAF9"/><line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#D5D5D2"/>`;
+      s+=`<text x="12" y="${y+19}" font-size="13" font-weight="700">${esc(r.g)}</text><text x="12" y="${y+35}" font-size="10.5" fill="#666">${esc(r.sub)}</text>`;
+      const nx=X(r.need); gNeedX=nx;
+      s+=`<path d="M${nx} ${y+12} L${nx+9} ${y+25} L${nx} ${y+38} L${nx-9} ${y+25} Z" fill="#151515"/><text x="${nx+12}" y="${y+29}" font-size="10.5" font-weight="700">${esc(r.needLbl)}</text>`;
+      // need line down through the group
+      let gh=0; for(let j=ri+1;j<R_.length&&!R_[j].g;j++) gh+=RH;
+      s+=`<line x1="${nx}" x2="${nx}" y1="${y+38}" y2="${y+GH+gh}" stroke="#151515" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+      y+=GH; return;
+    }
+    const cy=y+RH/2+8;
+    s+=`<line x1="${LBL}" x2="${W}" y1="${y+RH}" y2="${y+RH}" stroke="#F0F0EE"/>`;
+    s+=`<text x="22" y="${y+18}" font-size="12" font-weight="${r.crit?700:500}">${r.crit?'━ ':''}${esc(r.l)}</text><text x="22" y="${y+33}" font-size="10.5" fill="#666">${esc(r.sub)}</text>`;
+    if(r.closed){ const a=X(r.closed[0]), b=X(r.closed[1]); s+=`<rect x="${a}" y="${y+4}" width="${b-a}" height="${RH-8}" fill="url(#cl)"/><text x="${(a+b)/2}" y="${y+RH-3}" font-size="9" text-anchor="middle" fill="#555" font-weight="600">line stopped (notice, PL)</text>`; }
+    if(r.idle){ const a=X(r.idle[0]), b=X(r.idle[1]); s+=`<line x1="${a}" x2="${b}" y1="${cy}" y2="${cy}" stroke="#999" stroke-dasharray="1 3" stroke-width="2"/><text x="${(a+b)/2}" y="${cy-8}" font-size="9" text-anchor="middle" fill="#777">waiting at terminal</text>`; }
+    let end=null, start=null;
+    (r.bars||[]).forEach(b=>{
+      const a=X(b.a); start=start??a;
+      if(b.k==='open'){ const tx=(gNeedX&&gNeedX>a+30?gNeedX:a+120); s+=`<rect x="${a}" y="${cy-7}" width="${tx-a}" height="14" fill="#fff" stroke="#151515" stroke-dasharray="3 3"/><path d="M${tx} ${cy-8} L${tx+8} ${cy} L${tx} ${cy+8} L${tx-8} ${cy} Z" fill="#fff" stroke="#151515" stroke-dasharray="2 2"/><text x="${tx}" y="${cy+3.5}" font-size="9" text-anchor="middle" font-weight="700">?</text><text x="${tx+12}" y="${cy+4}" font-size="10.5">no end date</text>`; end=tx; return; }
+      const e=X(b.b); end=e;
+      const fill = b.k==='firm'||b.k==='stock' ? (b.k==='stock'?'#BDBDBA':'#151515') : '#fff';
+      const dash = b.k==='est'||b.k==='slip' ? 'stroke-dasharray="4 2"' : '';
+      if(b.k==='dispute'){ s+=`<rect x="${a}" y="${cy-7}" width="${e-a}" height="14" fill="#fff" stroke="${ok('oc980')?'#151515':'#2450C8'}" stroke-width="1.6"/><text x="${(a+e)/2}" y="${cy+4}" font-size="10" text-anchor="middle" font-weight="700" fill="#2450C8">+7 d?</text>`; return; }
+      s+=`<rect x="${a}" y="${cy-7}" width="${Math.max(3,e-a)}" height="14" rx="2" fill="${fill}" stroke="#151515" stroke-width="${r.crit?2:1.2}" ${dash}/>`;
+      if(b.k==='slip') s+=`<text x="${e+4}" y="${cy-9}" font-size="9.5" font-weight="700">slipped</text>`;
+    });
+    if(r.lbl2) s+=`<text x="${end+8}" y="${cy+4}" font-size="10.5" fill="#444">${esc(r.lbl2)}</text>`;
+    if(r.dispute){ const x=X(r.dispute.at); s+=`<circle cx="${x+14}" cy="${cy}" r="6" fill="#fff" stroke="#151515" stroke-width="1.5" stroke-dasharray="2 2"/><text x="${x+24}" y="${cy-9}" font-size="10">≠ ${esc(r.dispute.lbl)}</text>`; }
+    if(r.ghost){ const x=X(r.ghost.at); s+=`<circle cx="${x}" cy="${cy}" r="5" fill="#fff" stroke="#999" stroke-width="1.5"/><text x="${x+8}" y="${cy+16}" font-size="9.5" fill="#777">${esc(r.ghost.lbl)}</text>`; }
+    if(r.float){ const a=X(r.float.a), b=X(r.float.b), d=r.float.days;
+      if(d>=0){ s+=`<path d="M${a+3} ${cy+12} L${a+3} ${cy+16} L${b-3} ${cy+16} L${b-3} ${cy+12}" fill="none" stroke="#777"/><text x="${(a+b)/2}" y="${cy+14}" font-size="9.5" text-anchor="middle" fill="#555" style="paint-order:stroke" stroke="#fff" stroke-width="3">${r.float.lbl||('float '+(d>=1?Math.floor(d)+' d':Math.round(d*24)+' h'))}</text>`; }
+      else { s+=`<rect x="${b}" y="${cy-9}" width="${a-b}" height="18" fill="url(#late)" opacity=".9"/><text x="${a+6}" y="${cy+4}" font-size="11" font-weight="700">${Math.ceil(-d)} d late for Friday</text>`; }
+    }
+    if(r.id) pos[r.id]={end, cy, start};
+    if(r.from && pos[r.from]){ const p=pos[r.from]; const sx=start; links.push(`<path d="M${p.end} ${p.cy} L${p.end+6} ${p.cy} L${p.end+6} ${cy} L${sx-1} ${cy}" fill="none" stroke="#151515" stroke-width="1.2" marker-end="url(#ar)"/>`); }
+    // link to the need for the last task of a chain
+    if(r.gate){ const g=GATES[r.gate.id]; const gx=X(r.gate.at); const open=!S.decided[r.gate.id]; const sel=S.sel===r.gate.id;
+      s+=`<g class="hit" onclick="pick('${r.gate.id}')"><title>${esc(g.kind)}: ${esc(g.title)}</title>
+        <rect class="gate" x="${gx-8}" y="${y+11-8}" width="16" height="16" transform="rotate(45 ${gx} ${y+11})" fill="${open?'#fff':'#151515'}" stroke="${open?'#2450C8':'#151515'}" stroke-width="${sel?3.5:2}"/>
+        <text x="${gx}" y="${y+14.5}" font-size="9" text-anchor="middle" font-weight="700" fill="${open?'#2450C8':'#fff'}">${open?'!':'✓'}</text>
+        <text x="${gx+13}" y="${y+15}" font-size="10" font-weight="700" style="paint-order:stroke" stroke="#fff" stroke-width="3" fill="${open?'#2450C8':'#555'}">${open?esc(g.kind)+' · by '+esc(g.by):'decided'}</text></g>`; }
+    y+=RH;
+  });
+  s+=links.join('')+`</svg>`;
+  $('#chart').innerHTML=s;
+  $('#count').textContent=Object.keys(GATES).filter(k=>!S.decided[k]).length;
+  side();
+}
+function side(){
+  const g=GATES[S.sel];
+  if(!g){ $('#side').innerHTML=`<div class="eyebrow">How to read it</div><h2>Work back from the need.</h2>
+    <ul class="empty"><li>Each grey band is a <b>need</b>: a production day and the part it must have (◆).</li><li>Rows below it are the <b>tasks</b> that must finish first, linked finish-to-start (→).</li><li>The bracket to the dashed need line is the <b>float</b>. A black hatched block is <b>negative float</b>: the chain finishes after the need.</li><li><b>━ Critical path</b>: the chain with the least float, today the cartons for Friday.</li><li>Blue diamonds are <b>gates</b>: a person's decision that unblocks the next link. Click one.</li><li>Use <b>"What if the carton dispatch…"</b> above to see one slip cascade into Friday.</li></ul>
+    <p class="empty">Same data and decisions as directions A–D in <span class="mono">index.html</span>; the gate panel here is a short form of the shared approval card (evidence viewer omitted in this sketch).</p>`; return; }
+  const d=S.decided[S.sel];
+  $('#side').innerHTML=`<div class="eyebrow">${esc(g.kind)} · for ${esc(g.who)}</div><h2>${esc(g.title)}</h2><p class="sub">${esc(g.sub)}</p>
+    ${g.claims.map(c=>`<div class="claim"><div class="lb">${esc(c.lb)}</div><div class="v">${esc(c.v)}</div><div class="s">${esc(c.s)}</div></div>`).join('')}
+    <div class="prop ${d?'done':''}"><div class="hd">${d?(d==='approved'?'Approved by you':'Rejected by you'):'Proposed · decide by '+esc(g.by)}</div>${esc(g.action)}</div>
+    ${d?`<button class="btn ghost" onclick="undo()">Undo (prototype only)</button>`:`<div class="btns"><button class="btn primary" onclick="decide('approved')">${esc(g.primary)}</button><button class="btn">Edit</button><button class="btn ghost" onclick="decide('rejected')">Reject</button></div>`}
+    <p class="empty" style="margin-top:12px"><button class="btn ghost" onclick="S.sel=null;render()">← How to read it</button></p>`;
+}
+function pick(id){ S.sel=id; render(); }
+function decide(a){ S.decided[S.sel]=a; toast(a==='approved'?'Approved: the chain is redrawn with the new link':'Rejected: kept with your reason'); render(); }
+function undo(){ delete S.decided[S.sel]; render(); }
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('on'),2200); }
+render();
+</script>
+</body>
+</html>

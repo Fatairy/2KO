@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>2KO · Dependency patterns from project management, redrawn for procurement</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#F5F5F4;--panel:#fff;--ink:#151515;--ink2:#575757;--ink3:#8C8C8C;--rule:#E1E1DE;--rule2:#CDCDC9;--accent:#2450C8;--accent-soft:#E7EDFB;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box} body{margin:0;font:13px/1.5 var(--sans);color:var(--ink);background:var(--bg)}
+header{padding:16px 24px;background:var(--panel);border-bottom:1px solid var(--rule)}
+header h1{margin:0;font-size:19px} header p{margin:4px 0 0;color:var(--ink2);max-width:1000px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(640px,1fr));gap:16px;padding:16px 24px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.card .hd{padding:12px 16px 4px;display:flex;align-items:baseline;gap:10px}
+.card .n{font-family:var(--mono);color:var(--ink3);font-weight:700}
+.card h2{margin:0;font-size:16px}
+.card .from{padding:0 16px;color:var(--ink2);font-size:12px}
+.card .from a{color:var(--accent)}
+.card svg{display:block;margin:8px 16px;background:#FCFCFB;border:1px solid var(--rule);border-radius:6px}
+.card svg text{font-family:var(--sans)}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:4px 16px 14px;font-size:12px}
+.cols h3{margin:0 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)}
+.cols ul{margin:0;padding-left:15px}
+.fit{display:inline-block;font-family:var(--mono);font-size:11px;border:1px solid var(--ink);border-radius:3px;padding:0 5px;margin-left:auto}
+.fit.hi{background:var(--ink);color:#fff}
+.rec{margin:0 24px 24px;background:var(--panel);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px}
+.rec h2{margin:0 0 6px;font-size:16px}
+.rec ol{margin:6px 0 0;padding-left:18px}
+.src{margin:0 24px 30px;font-size:12px;color:var(--ink2)} .src a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dependency patterns from project management, redrawn for procurement</h1>
+  <p>Six patterns that real tools use to show what depends on what. Each is <b>redrawn here with our own W51 case</b>: cartons for Friday 18 Dec (31,000 in stock, 7,320 a day, 20,000 booked on SHP-2026-04287 while Karton Nowak's line stops at 14:00, 70,000 on SHP-2026-04308 for Sun 20 Dec), plus the rotors and HV housings. Greyscale plus one accent (blue = a person must decide). Black hatching = late / violated. Source links go to the tool's own docs or guides; I didn't copy their screenshots.</p>
+</header>
+
+<div class="rec">
+  <h2>What fits best: a <i>pegged timeline</i> (patterns 1 + 2 + 3)</h2>
+  Procurement's version of a dependency is <b>pegging</b>: <i>this supply covers that demand</i>. MRP tools draw it as a tree; Oracle draws the pegs on a Gantt chart. Combine them:
+  <ol>
+    <li><b>Pegging tree (3)</b> as the backbone. Each need (Fri 18: 7,320 cartons) lists the supplies pegged to it, with quantities. That shows <i>how much</i> each shipment covers, which plain project Gantts can't show.</li>
+    <li><b>Linear-style links (1)</b> on a time axis. A peg is a line from the supply's dock date to the need. It turns <b>violated</b> (black, badge "−3 d") when the supply docks after the need. Filter on "violated pegs" = the shortage list.</li>
+    <li><b>Baseline vs current bars (2)</b> for disputed dates. The SAP promise is the baseline bar, the supplier OC or carrier date is the current bar, and the slip between them is the thing to approve.</li>
+  </ol>
+  Keep the <b>fever chart (6)</b> as Maren's one-screen Monday summary, and the <b>program board (4)</b> as an idea for the role swimlanes. <b>PERT boxes (5)</b> are too heavy for daily use.
+</div>
+
+<div class="grid">
+
+<!-- 1 LINEAR -->
+<section class="card">
+  <div class="hd"><span class="n">1</span><h2>Blocking links that turn "violated"</h2><span class="fit hi">fit: high</span></div>
+  <div class="from">From: Linear timeline (project dependencies), also Asana timeline · <a href="https://linear.app/docs/project-dependencies" target="_blank">linear.app/docs/project-dependencies</a></div>
+  <svg width="608" height="210" viewBox="0 0 608 210">
+    <defs><pattern id="lt" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#151515"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="1.2"/></pattern>
+      <marker id="a1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#151515"/></marker>
+      <marker id="a1b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#999"/></marker></defs>
+    <!-- axis 11..21 Dec : x = 150 + (d-11)*42 -->
+    <g font-size="10" fill="#666" text-anchor="middle"><text x="150" y="18">11</text><text x="192" y="18">12</text><text x="234" y="18">13</text><text x="276" y="18">14</text><text x="318" y="18">15</text><text x="360" y="18">16</text><text x="402" y="18">17</text><text x="444" y="18" font-weight="700" fill="#151515">18</text><text x="486" y="18">19</text><text x="528" y="18">20</text><text x="570" y="18">21</text></g>
+    <line x1="444" x2="444" y1="24" y2="200" stroke="#151515" stroke-dasharray="4 3"/>
+    <text x="12" y="48" font-size="11.5" font-weight="700">Fri 18 · 7,320 cartons</text>
+    <path d="M444 34 L453 44 L444 54 L435 44Z" fill="#151515"/>
+    <text x="12" y="92" font-size="11.5">SHP-04287 · 20,000</text><text x="12" y="105" font-size="10" fill="#777">booked dock 12 Dec</text>
+    <rect x="150" y="84" width="42" height="14" rx="3" fill="#fff" stroke="#151515" stroke-dasharray="4 2"/>
+    <path d="M192 91 C 300 91, 330 50, 432 46" fill="none" stroke="#999" stroke-width="1.5" marker-end="url(#a1b)"/>
+    <text x="300" y="80" font-size="10" fill="#777">ok · 6 d float</text>
+    <text x="12" y="146" font-size="11.5">SHP-04308 · 70,000</text><text x="12" y="159" font-size="10" fill="#777">booked dock 20 Dec</text>
+    <rect x="486" y="138" width="42" height="14" rx="3" fill="#fff" stroke="#151515" stroke-dasharray="4 2"/>
+    <path d="M528 145 C 560 145, 560 100, 520 70 S 470 52 455 48" fill="none" stroke="#151515" stroke-width="2.2" marker-end="url(#a1)"/>
+    <rect x="540" y="96" width="54" height="17" rx="8" fill="url(#lt)"/><text x="567" y="108" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" style="paint-order:stroke" stroke="#151515" stroke-width="3">−3 d</text>
+    <text x="150" y="190" font-size="10.5" fill="#555">Filter: <tspan font-weight="700">violated links only</tspan> → the shortage list. Shift-drag a bar → the whole chain moves.</text>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>One kind of link (finish → start). The line is calm when satisfied and turns red with a badge when the blocker ends after the blocked item starts. You can filter on violated links.</div>
+    <div><h3>Steal</h3><ul><li>A peg is a link; "violated" = arrives after the need</li><li>Badge with the size of the violation (−3 d)</li><li>Filter "violated only" = the shortage list</li><li>Drag a supply to test a new date (what-if)</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>No quantities: a link can be on time and still too small</li><li>Curves get messy beyond ~20 links</li><li>Colour-only (red) in Linear; we add hatching + badge</li></ul></div>
+  </div>
+</section>
+
+<!-- 2 BASELINE -->
+<section class="card">
+  <div class="hd"><span class="n">2</span><h2>Baseline vs current bars, with the slip between</h2><span class="fit hi">fit: high</span></div>
+  <div class="from">From: MS Project Tracking Gantt and slippage bars, Oracle P6, Zoho Projects · <a href="https://support.microsoft.com/en-us/project/review-the-progress-of-your-schedule" target="_blank">support.microsoft.com · review the progress of your schedule</a></div>
+  <svg width="608" height="210" viewBox="0 0 608 210">
+    <defs><pattern id="bh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#bbb" stroke-width="2"/></pattern></defs>
+    <g font-size="10" fill="#666"><text x="200" y="18">20 Jan</text><text x="300" y="18">25 Jan</text><text x="440" y="18">1 Feb</text></g>
+    <line x1="300" x2="300" y1="24" y2="130" stroke="#eee"/><line x1="440" x2="440" y1="24" y2="130" stroke="#eee"/>
+    <text x="12" y="50" font-size="11.5" font-weight="700">PO 4500318980/1</text><text x="12" y="63" font-size="10" fill="#777">19,000 MCB-48 · Hwaseong</text>
+    <text x="446" y="46" font-size="9.5" fill="#555">current: OC 1 Feb</text>
+    <rect x="160" y="36" width="280" height="12" rx="2" fill="#fff" stroke="var(--accent)" stroke-width="2"/>
+    <text x="306" y="62" font-size="9.5" fill="#555">baseline: SAP 25 Jan</text>
+    <rect x="160" y="54" width="140" height="8" fill="url(#bh)" stroke="#999"/>
+    <line x1="300" x2="440" y1="70" y2="70" stroke="#151515" stroke-width="2"/><path d="M300 66 L300 74 M440 66 L440 74" stroke="#151515" stroke-width="2"/>
+    <text x="370" y="86" font-size="11" font-weight="700" text-anchor="middle" fill="var(--accent)">slip +7 d · approve?</text>
+    <text x="12" y="118" font-size="11.5" font-weight="700">SHP-04246 · HV housings</text><text x="12" y="131" font-size="10" fill="#777">port vs promise vs dock</text>
+    
+    <g transform="translate(0,0)"><rect x="160" y="104" width="150" height="12" rx="2" fill="#151515"/><text x="316" y="114" font-size="10">carrier: port 18 Dec</text></g>
+    
+    <rect x="160" y="122" width="200" height="8" fill="url(#bh)" stroke="#999"/><text x="366" y="130" font-size="10" fill="#777">baseline: PO promise 20 Dec (FOB)</text>
+    <rect x="310" y="140" width="150" height="12" fill="#fff" stroke="#151515" stroke-dasharray="3 3"/><text x="466" y="150" font-size="10" font-weight="700">dock: ? (no source)</text>
+    <text x="12" y="186" font-size="10.5" fill="#555">Hatched = SAP (plan of record). Bold = newest source. The gap is the decision.</text>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>Each task draws two bars: the saved baseline below, the current schedule above. A slippage line runs from the baseline date to the current one, and a variance table gives the days.</div>
+    <div><h3>Steal</h3><ul><li>SAP = baseline, supplier OC / carrier = current: exactly Felix's case</li><li>The slip line is the thing to approve ("+7 d")</li><li>After approval the current becomes the new baseline; history keeps the old one</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>Only two versions; a third source (tracker) needs a third mark</li><li>Different milestones (port ≠ dock) must not be drawn as one bar</li></ul></div>
+  </div>
+</section>
+
+<!-- 3 PEGGING -->
+<section class="card">
+  <div class="hd"><span class="n">3</span><h2>Pegging tree: which supply covers which demand</h2><span class="fit hi">fit: very high</span></div>
+  <div class="from">From: MRP pegging (Oracle Pegging Analysis, Infor LN Supply Network Workbench, SAP pegged requirements / DS planning board) · <a href="https://docs.oracle.com/en/cloud/saas/supply-chain-and-manufacturing/25a/fausp/pegging-analysis-view.html" target="_blank">Oracle Pegging Analysis</a> · <a href="https://docs.infor.com/ln/2024.x/en-us/lnolh/cpsupplyplanug/cpom000910.html" target="_blank">Infor Supply Network Workbench</a></div>
+  <svg width="608" height="240" viewBox="0 0 608 240">
+    <defs><pattern id="ph" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#151515"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="1.2"/></pattern></defs>
+    <!-- root -->
+    <rect x="14" y="88" width="150" height="62" rx="6" fill="#fff" stroke="#151515" stroke-width="2"/>
+    <text x="24" y="106" font-size="10" fill="#777">DEMAND</text><text x="24" y="122" font-size="12.5" font-weight="700">Fri 18 Dec · 7,320</text><text x="24" y="139" font-size="10.5" fill="#555">cartons for 3 lines</text>
+    <!-- bars of coverage -->
+    <g font-size="10.5">
+      <path d="M164 105 C 200 105, 200 40, 236 40" fill="none" stroke="#151515" stroke-width="1.5"/>
+      <rect x="236" y="22" width="236" height="36" rx="5" fill="#fff" stroke="#151515"/><text x="246" y="37" font-weight="700">Stock left Thu night</text><text x="246" y="51" fill="#555">1,720 of 31,000 · firm</text>
+      <rect x="482" y="33" width="26" height="14" fill="#151515"/><text x="514" y="44" class="mono" font-family="ui-monospace,Menlo">1,720</text>
+
+      <path d="M164 119 C 200 119, 200 100, 236 100" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 3"/>
+      <rect x="236" y="82" width="236" height="36" rx="5" fill="#fff" stroke="var(--accent)" stroke-width="2"/><text x="246" y="97" font-weight="700">SHP-04287 · 20,000</text><text x="246" y="111" fill="#555">booked 12 Dec · <tspan fill="var(--accent)" font-weight="700">at risk: line stops 14:00</tspan></text>
+      <rect x="482" y="93" width="40" height="14" fill="#fff" stroke="var(--accent)" stroke-dasharray="4 2"/><text x="572" y="104" font-family="ui-monospace,Menlo">5,600</text>
+
+      <path d="M164 133 C 200 133, 200 160, 236 160" fill="none" stroke="#151515" stroke-width="1.5" stroke-dasharray="2 3"/>
+      <rect x="236" y="142" width="236" height="36" rx="5" fill="#fff" stroke="#151515" stroke-dasharray="3 2"/><text x="246" y="157" font-weight="700">SHP-04308 · 70,000</text><text x="246" y="171" fill="#555">dock Sun 20 Dec · <tspan font-weight="700">too late for this demand</tspan></text>
+      <text x="482" y="164" fill="#777">0 (pegs to Mon 21)</text>
+
+      <rect x="236" y="194" width="236" height="30" rx="5" fill="url(#ph)"/><text x="246" y="213" font-weight="700" fill="#fff" style="paint-order:stroke" stroke="#151515" stroke-width="3">Unpegged: 5,600 short</text>
+      <text x="482" y="213" fill="#151515" font-weight="700">if 04287 slips</text>
+    </g>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>MRP links each supply order to the demand it serves, shown as a tree (one level or down to the end item), with the quantity or percentage pegged. Oracle also draws the pegs on its scheduling Gantt.</div>
+    <div><h3>Steal</h3><ul><li><b>This is shortage matching.</b> Demand at the root, supplies as branches, with quantities</li><li>"Unpegged" remainder = the shortage, stated as a number</li><li>Flip it: start from a shipment and see every demand it feeds (supply pegging vs demand pegging)</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>A tree has no time axis: add dates (pattern 1) or it hides lateness</li><li>FIFO pegging is a model choice; say how a supply was pegged</li><li>Vendor versions are tables, read-only and dense</li></ul></div>
+  </div>
+</section>
+
+<!-- 4 PROGRAM BOARD -->
+<section class="card">
+  <div class="hd"><span class="n">4</span><h2>Program board with red strings</h2><span class="fit">fit: medium</span></div>
+  <div class="from">From: SAFe PI-planning program board (physical board with yarn; Miro, Lucid, Jira Align, Easy Agile) · <a href="https://www.easyagile.com/blog/program-board" target="_blank">easyagile.com · program board 101</a> · <a href="https://lucid.co/agile/safe/program-board" target="_blank">lucid.co · program board</a></div>
+  <svg width="608" height="230" viewBox="0 0 608 230">
+    <g font-size="10.5" fill="#555"><text x="150" y="18">Mon 14</text><text x="240" y="18">Tue 15</text><text x="330" y="18">Wed 16</text><text x="420" y="18">Thu 17</text><text x="510" y="18" font-weight="700" fill="#151515">Fri 18</text></g>
+    <g stroke="#E1E1DE"><line x1="140" x2="140" y1="24" y2="220"/><line x1="230" x2="230" y1="24" y2="220"/><line x1="320" x2="320" y1="24" y2="220"/><line x1="410" x2="410" y1="24" y2="220"/><line x1="500" x2="500" y1="24" y2="220"/>
+      <line x1="10" x2="598" y1="60" y2="60"/><line x1="10" x2="598" y1="110" y2="110"/><line x1="10" x2="598" y1="160" y2="160"/></g>
+    <g font-size="11" font-weight="700"><text x="14" y="46">Production</text><text x="14" y="90">Raj · logistics</text><text x="14" y="140">Paul · buyer</text><text x="14" y="190">Clara · quality</text></g>
+    <path d="M540 30 L550 42 L540 54 L530 42Z" fill="#151515"/><text x="556" y="46" font-size="10" font-weight="700">cartons</text>
+    <path d="M180 30 L190 42 L180 54 L170 42Z" fill="#151515"/><text x="196" y="46" font-size="10">rotors ≥ safety</text>
+    <rect x="148" y="70" width="76" height="32" fill="#fff" stroke="#151515"/><text x="154" y="84" font-size="9.5" font-weight="700">Book rotor</text><text x="154" y="96" font-size="9.5">pick-up</text>
+    <rect x="148" y="120" width="76" height="32" fill="#fff" stroke="var(--accent)" stroke-width="2"/><text x="154" y="134" font-size="9.5" font-weight="700">Chase carton</text><text x="154" y="146" font-size="9.5">dispatch 09:00</text>
+    <rect x="148" y="170" width="76" height="32" fill="#fff" stroke="#151515"/><text x="154" y="184" font-size="9.5" font-weight="700">Block lot</text><text x="154" y="196" font-size="9.5">GR …585</text>
+    <rect x="238" y="70" width="76" height="32" fill="#fff" stroke="#151515" stroke-dasharray="3 2"/><text x="244" y="84" font-size="9.5" font-weight="700">Rotors dock</text><text x="244" y="96" font-size="9.5">42,000</text>
+    <g fill="none" stroke="#151515" stroke-width="1.8"><path d="M224 86 L238 86"/><path d="M276 70 C 270 40, 200 40, 190 42"/><path d="M224 136 C 380 136, 470 80, 532 44" stroke="var(--accent)" stroke-dasharray="5 3"/></g>
+    <text x="330" y="112" font-size="10" fill="var(--accent)" font-weight="700">string: chase → cartons Fri</text>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>A grid: rows are teams, columns are iterations, milestones are diamonds in the top row. Strings (red yarn, or drawn lines) connect a team's card to the milestone or card that depends on it. The point is to see whether a milestone is at risk and whether the dependencies make sense in time.</div>
+    <div><h3>Steal</h3><ul><li>Rows = people (Raj, Felix, Clara): who must act, and when</li><li>Production needs as milestone diamonds on top</li><li>A string crossing backwards in time = impossible plan, visible at once</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>Built for a 2-day planning event, not daily updates</li><li>Coarse columns (iterations) hide hours (09:00, 14:00)</li><li>Gets string-spaghetti fast</li></ul></div>
+  </div>
+</section>
+
+<!-- 5 PERT -->
+<section class="card">
+  <div class="hd"><span class="n">5</span><h2>Activity-on-node network (PERT / CPM boxes)</h2><span class="fit">fit: low–medium</span></div>
+  <div class="from">From: PERT / critical path method; templates in Miro, Lucid · <a href="https://miro.com/templates/pert-chart-activity-on-node-by-rizwan-khawaja/" target="_blank">Miro AON template</a> · <a href="https://pressbooks.ulib.csuohio.edu/projectmanagement2ndedition/chapter/7-4-creating-an-activity-network-diagram/" target="_blank">CSU textbook ch. 7.4</a></div>
+  <svg width="608" height="200" viewBox="0 0 608 200">
+    <defs><marker id="a5" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#151515"/></marker></defs>
+    <g font-size="9.5">
+      <!-- node template: 120x66, three rows -->
+      <g transform="translate(14,60)"><rect width="128" height="70" fill="#fff" stroke="var(--accent)" stroke-width="2"/><line x1="0" x2="128" y1="20" y2="20" stroke="#ccc"/><line x1="0" x2="128" y1="50" y2="50" stroke="#ccc"/><line x1="43" x2="43" y1="0" y2="20" stroke="#ccc"/><line x1="86" x2="86" y1="0" y2="20" stroke="#ccc"/><line x1="43" x2="43" y1="50" y2="70" stroke="#ccc"/><line x1="86" x2="86" y1="50" y2="70" stroke="#ccc"/>
+        <text x="6" y="14">ES 12</text><text x="49" y="14">d 0.2</text><text x="92" y="14">EF 12</text><text x="6" y="34" font-weight="700" font-size="10.5">Dispatch Poznań</text><text x="6" y="45" fill="#777">not confirmed</text><text x="6" y="64">LS 16</text><text x="49" y="64" font-weight="700">float 4</text><text x="92" y="64">LF 17</text></g>
+      <g transform="translate(176,60)"><rect width="128" height="70" fill="#fff" stroke="#151515" stroke-width="2"/><line x1="0" x2="128" y1="20" y2="20" stroke="#ccc"/><line x1="0" x2="128" y1="50" y2="50" stroke="#ccc"/><line x1="43" x2="43" y1="0" y2="20" stroke="#ccc"/><line x1="86" x2="86" y1="0" y2="20" stroke="#ccc"/><line x1="43" x2="43" y1="50" y2="70" stroke="#ccc"/><line x1="86" x2="86" y1="50" y2="70" stroke="#ccc"/>
+        <text x="6" y="14">ES 12</text><text x="49" y="14">d 1</text><text x="92" y="14">EF 13</text><text x="6" y="34" font-weight="700" font-size="10.5">Road → Hamburg</text><text x="6" y="45" fill="#777">1 d assumed</text><text x="6" y="64">LS 16</text><text x="49" y="64" font-weight="700">float 4</text><text x="92" y="64">LF 17</text></g>
+      <g transform="translate(338,60)"><rect width="128" height="70" fill="#fff" stroke="#151515" stroke-width="2"/><line x1="0" x2="128" y1="20" y2="20" stroke="#ccc"/><line x1="0" x2="128" y1="50" y2="50" stroke="#ccc"/>
+        <text x="6" y="14">ES 13</text><text x="92" y="14">EF 14</text><text x="6" y="34" font-weight="700" font-size="10.5">Goods receipt</text><text x="6" y="45" fill="#777">dock + GR</text><text x="6" y="64">LS 17</text><text x="92" y="64">LF 18</text></g>
+      <g transform="translate(500,74)"><path d="M40 0 L80 21 L40 42 L0 21Z" fill="#151515"/><text x="40" y="25" fill="#fff" font-weight="700" text-anchor="middle">Fri 18</text></g>
+      <path d="M142 95 L176 95" stroke="#151515" stroke-width="1.6" marker-end="url(#a5)"/><path d="M304 95 L338 95" stroke="#151515" stroke-width="1.6" marker-end="url(#a5)"/><path d="M466 95 L500 95" stroke="#151515" stroke-width="1.6" marker-end="url(#a5)"/>
+      <text x="14" y="160" font-size="10.5" fill="#555">Each box: early start · duration · early finish / task / late start · float · late finish (days in Dec).</text>
+      <text x="14" y="176" font-size="10.5" fill="#555">The chain with float 0 is critical. Here: float 4 d if dispatch happens by 14:00.</text>
+    </g>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>Each activity is a box with early/late start and finish and its float; arrows show order. Forward pass, then backward pass; float 0 = critical path. Activity-on-node replaced the older activity-on-arrow PERT chart.</div>
+    <div><h3>Steal</h3><ul><li>"Latest finish" per step = the decide-by date for the gate before it</li><li>Float per step, computed rather than guessed</li><li>Good in the engine, and for a "why is this late?" explainer</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>No time axis, no quantities: too abstract for Raj or Felix daily</li><li>Six numbers per box is a lot to read</li><li>Needs durations we partly don't have</li></ul></div>
+  </div>
+</section>
+
+<!-- 6 FEVER -->
+<section class="card">
+  <div class="hd"><span class="n">6</span><h2>Fever chart: buffer used vs chain done</h2><span class="fit">fit: medium (Maren)</span></div>
+  <div class="from">From: Critical Chain Project Management (buffer management) · <a href="https://en.wikipedia.org/wiki/Critical_chain_project_management" target="_blank">Wikipedia · critical chain</a> · <a href="https://www.hotpmo.com/management-models/the-critical-chain-method/" target="_blank">HotPMO · critical chain method</a></div>
+  <svg width="608" height="230" viewBox="0 0 608 230">
+    <defs><pattern id="z3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#bbb" stroke-width="2.2"/></pattern></defs>
+    <!-- plot area 70..380 x, 20..190 y -->
+    <polygon points="70,190 380,190 380,20 70,130" fill="#fff"/>
+    <polygon points="70,130 380,20 70,20" fill="url(#z3)"/>
+    <polygon points="70,160 380,60 380,20 70,130" fill="#EDEDEA"/>
+    <rect x="70" y="20" width="310" height="170" fill="none" stroke="#999"/>
+    <text x="64" y="194" font-size="9.5" text-anchor="end">0%</text><text x="64" y="24" font-size="9.5" text-anchor="end">100%</text>
+    <text x="20" y="110" font-size="10" transform="rotate(-90 20 110)" text-anchor="middle">float used (buffer)</text>
+    <text x="225" y="212" font-size="10" text-anchor="middle">chain done (dispatch → dock)</text>
+    <g font-size="10">
+      <circle cx="96" cy="48" r="7" fill="var(--accent)"/><text x="106" y="44" font-weight="700" fill="var(--accent)">cartons Fri 18</text><text x="106" y="56" fill="#555">dispatch unconfirmed; 0% done</text>
+      <circle cx="300" cy="70" r="7" fill="#151515"/><text x="210" y="88" font-weight="700">HV housings Mon 21</text><text x="210" y="100" fill="#555">at port 18 Dec, no dock</text>
+      <circle cx="250" cy="120" r="7" fill="#fff" stroke="#151515" stroke-width="2"/><text x="262" y="124">rotors (at port since 10 Dec)</text>
+      <circle cx="140" cy="176" r="7" fill="#fff" stroke="#151515"/><text x="152" y="180" fill="#555">MCB-48 late Jan</text>
+    </g>
+    <g font-size="10.5"><rect x="400" y="30" width="14" height="12" fill="url(#z3)" stroke="#999"/><text x="420" y="40">act now</text>
+      <rect x="400" y="52" width="14" height="12" fill="#EDEDEA" stroke="#999"/><text x="420" y="62">watch</text>
+      <rect x="400" y="74" width="14" height="12" fill="#fff" stroke="#999"/><text x="420" y="84">fine</text>
+      <text x="400" y="120" fill="#555">One dot per need.</text><text x="400" y="134" fill="#555">Up = float eaten,</text><text x="400" y="148" fill="#555">right = chain progressed.</text><text x="400" y="170" fill="#555">Usually drawn green /</text><text x="400" y="184" fill="#555">yellow / red; here hatched.</text></g>
+  </svg>
+  <div class="cols">
+    <div><h3>What it is</h3>CCPM tracks a project by plotting the share of buffer consumed against the share of the critical chain completed, in green / yellow / red zones. High burn with little progress means act now.</div>
+    <div><h3>Steal</h3><ul><li>One dot per production need: Maren's Monday page in a single picture</li><li>Separates "late but progressing" from "nothing has moved"</li><li>Trend: draw last week's position as a ghost dot</li></ul></div>
+    <div><h3>Watch out</h3><ul><li>Abstract: needs a sentence to read the first time</li><li>Needs float and progress per chain, which the engine must compute</li><li>Traffic-light colours are colour-only; we use hatching</li></ul></div>
+  </div>
+</section>
+
+</div>
+
+<div class="src"><b>Sources:</b>
+<a href="https://linear.app/docs/project-dependencies">Linear: project dependencies</a> ·
+<a href="https://linear.app/docs/timeline">Linear: timeline</a> ·
+<a href="https://help.asana.com/s/article/managing-tasks-and-dependencies-with-timeline">Asana: dependencies on timeline</a> ·
+<a href="https://support.microsoft.com/en-us/project/review-the-progress-of-your-schedule">Microsoft Project: review progress (Tracking Gantt)</a> ·
+<a href="https://tensix.com/monitoring-schedule-slippage-in-microsoft-project/">Tensix: slippage in MS Project</a> ·
+<a href="https://docs.oracle.com/cd/F25600_01/English/User_Guides/p6_pro_user/62723.htm">Oracle P6: current vs baseline</a> ·
+<a href="https://docs.oracle.com/en/cloud/saas/supply-chain-and-manufacturing/25a/fausp/pegging-analysis-view.html">Oracle: Pegging Analysis view</a> ·
+<a href="https://docs.oracle.com/en/cloud/saas/readiness/scm/24a/scp24a/24A-sc-planning-wn-f30535.htm">Oracle: supplies and demands in the Gantt chart</a> ·
+<a href="https://docs.infor.com/ln/2024.x/en-us/lnolh/cpsupplyplanug/cpom000910.html">Infor LN: Supply Network Workbench</a> ·
+<a href="https://help.sap.com/saphelp_SCM700_ehp01/helpdata/en/f4/4dc95360267614e10000000a174cb4/content.htm">SAP: pegging relationships in the DS planning board</a> ·
+<a href="https://en.wikipedia.org/wiki/Pegging_report">Wikipedia: pegging report</a> ·
+<a href="https://www.easyagile.com/blog/program-board">Easy Agile: SAFe program board</a> ·
+<a href="https://lucid.co/agile/safe/program-board">Lucid: program board</a> ·
+<a href="https://miro.com/templates/pert-chart-activity-on-node-by-rizwan-khawaja/">Miro: AON PERT template</a> ·
+<a href="https://pressbooks.ulib.csuohio.edu/projectmanagement2ndedition/chapter/7-4-creating-an-activity-network-diagram/">CSU: activity network diagrams</a> ·
+<a href="https://en.wikipedia.org/wiki/Critical_chain_project_management">Wikipedia: critical chain</a> ·
+<a href="https://www.hotpmo.com/management-models/the-critical-chain-method/">HotPMO: critical chain method</a> ·
+<a href="https://www.domo.com/learn/charts/dependency-gantt-chart">Domo: dependency Gantt</a>
+</div>
+</body>
+</html>
