@@ -597,6 +597,7 @@ a.btn:hover {
 }
 
 input[type='text'],
+input[type='search'],
 input[type='date'],
 input[type='time'],
 input[type='number'],
@@ -1714,38 +1715,49 @@ textarea:focus-visible {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  position: relative;
-}
-
-.rail::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 10%;
-  right: 10%;
-  height: 2px;
-  background: var(--rule);
 }
 
 .rail-step {
   position: relative;
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 2px;
   text-align: center;
   font-size: 12px;
   min-width: 0;
+  padding-inline: 4px;
+}
+
+.rail-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--rule-2);
 }
 
 .rail-dot {
   position: relative;
   z-index: 1;
-  width: 14px;
-  height: 14px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
   margin-bottom: 4px;
   border-radius: 50%;
   border: 2px solid var(--rule-2);
   background: var(--panel);
+}
+
+.rail-dot svg {
+  fill: none;
+  stroke: var(--panel);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 .rail-step.is-done .rail-dot {
@@ -1776,13 +1788,21 @@ textarea:focus-visible {
   color: var(--muted);
 }
 
-.rail-step.is-disputed .rail-note {
-  color: var(--warn-ink);
+.rail-state {
+  color: var(--blue-ink);
   font-weight: 600;
+}
+
+.rail-step.is-disputed .rail-state {
+  color: var(--warn-ink);
 }
 
 .rail-step .link-btn {
   font-size: 12px;
+}
+
+.rail-source:empty {
+  display: none;
 }
 
 /* Evidence viewer: the source with the cited text marked */
@@ -2190,13 +2210,366 @@ textarea:focus-visible {
 
 /* Shipments page */
 
-.part-block + .part-block {
+.shipment-workspace {
+  container: shipments / inline-size;
+}
+
+.shipment-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.shipment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shipment-filter {
+  min-height: 36px;
+  padding-inline: 9px;
+  border-color: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.shipment-filter-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shipment-filter[aria-pressed='true'] {
+  border-color: var(--blue-tint);
+  background: var(--blue-tint);
+  color: var(--blue-ink);
+  font-weight: 600;
+}
+
+.shipment-filter[aria-pressed='true']:hover {
+  border-color: var(--blue);
+  background: var(--blue-tint);
+}
+
+.shipment-filter[aria-pressed='true'] .shipment-filter-count {
+  color: inherit;
+}
+
+.shipment-search {
+  position: relative;
+  flex: 0 1 280px;
+}
+
+.shipment-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.shipment-search input {
+  min-height: 36px;
+  padding-left: 32px;
+}
+
+.shipment-search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.shipment-search svg,
+.shipment-detail-head .btn svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shipment-content {
+  display: grid;
+  grid-template-columns: minmax(220px, 24%) minmax(0, 1fr);
+}
+
+.shipment-picker {
+  min-width: 0;
+  border-right: 1px solid var(--rule);
+  border-bottom-left-radius: var(--radius);
+  background: var(--hover);
+}
+
+.shipment-queue-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.shipment-queue-head h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.shipment-queue {
+  max-height: 560px;
+  overflow: auto;
+}
+
+.shipment-facts ul,
+.shipment-claims {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shipment-row {
+  position: relative;
+  display: grid;
+  width: 100%;
+  padding: 10px 16px;
+  gap: 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shipment-row:hover {
+  background: var(--sunken);
+}
+
+.shipment-row:has(:checked) {
+  background: var(--blue-tint);
+  color: var(--blue-ink);
+}
+
+.shipment-row:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+}
+
+.shipment-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.shipment-row-part {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shipment-row:has(:checked) .shipment-row-part {
+  color: var(--blue-ink);
+}
+
+.shipment-select {
+  display: none;
+}
+
+.shipment-detail .source-panel.is-open {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1360px) {
+  .shipment-detail .source-panel.is-open {
+    margin: 12px 12px 12px 0;
+  }
+}
+
+.shipment-detail-body {
+  container: shipment-detail / inline-size;
+  min-width: 0;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+.shipment-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.shipment-detail-head h2 {
+  margin: 0 0 3px;
+  font-size: 1.25rem;
+}
+
+.shipment-detail-head p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.shipment-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 20px;
+  padding: 10px 12px;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+}
+
+.shipment-facts dd {
+  font-size: 13px;
+}
+
+.shipment-progress,
+.shipment-dispute {
   margin-top: 20px;
 }
 
-.part-block-title {
-  margin: 0 0 8px;
-  font-size: 14px;
+.shipment-progress h3,
+.shipment-dispute h3 {
+  margin-bottom: 10px;
+}
+
+.shipment-progress .rail-source button,
+.shipment-claims button {
+  min-height: 24px;
+}
+
+.shipment-dispute {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.shipment-dispute h3 {
+  color: var(--warn-ink);
+}
+
+.shipment-claims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 8px;
+}
+
+.shipment-claims li {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--warn-rule);
+  border-radius: var(--radius-sm);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+}
+
+.shipment-claims .muted {
+  color: inherit;
+}
+
+.shipment-no-results .btn {
+  margin-top: 6px;
+}
+
+@container shipments (max-width: 700px) {
+  .shipment-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shipment-picker {
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+  }
+
+  .shipment-queue-head,
+  .shipment-queue {
+    display: none;
+  }
+
+  .shipment-select {
+    display: grid;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .shipment-select select {
+    min-height: 40px;
+    min-width: 0;
+    font-weight: 500;
+  }
+}
+
+@container shipments (max-width: 560px) {
+  .shipment-search {
+    flex: 1 1 100%;
+  }
+
+  .shipment-detail-body {
+    padding: 16px;
+  }
+}
+
+@container shipment-detail (max-width: 480px) {
+  .shipment-progress .rail {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+
+  .shipment-progress .rail-step {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    justify-items: start;
+    gap: 0 10px;
+    padding: 0 0 10px;
+    text-align: left;
+  }
+
+  .shipment-progress .rail-step:last-child {
+    padding-bottom: 0;
+  }
+
+  .shipment-progress .rail-step::before {
+    left: 9px;
+    bottom: -9px;
+    width: 2px;
+    height: auto;
+  }
+
+  .shipment-progress .rail-dot {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .shipment-progress .rail-label,
+  .shipment-progress .rail-state,
+  .shipment-progress .rail-note {
+    grid-column: 2;
+  }
+
+  .shipment-progress .rail-source {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+@container shipment-detail (max-width: 340px) {
+  .shipment-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Sources page */
@@ -2408,6 +2781,7 @@ textarea:focus-visible {
   }
 
   .side-nav {
+    position: relative;
     order: 3;
     width: 100%;
     overflow-x: auto;

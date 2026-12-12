@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
+import { ShipmentsPage } from './ShipmentsPage';
 import { TokenProvider } from './operatorToken';
-import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, ShipmentsPage, SourcesPage, useDetails, useRole } from './pages';
+import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
 
 type Page = 'home' | 'parts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
 type Route = { page: Page; caseId: string | null };
@@ -104,7 +105,7 @@ function Shell() {
     void loadList();
   }, [loadList]);
 
-  const details = useDetails(list, tick);
+  const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
@@ -142,7 +143,7 @@ function Shell() {
       body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} details={details} />;
       break;
     case 'shipments':
-      body = <ShipmentsPage list={list} details={details} />;
+      body = <ShipmentsPage list={list} listError={listError} details={details} detailsLoaded={detailsLoaded} />;
       break;
     case 'emails':
       body = <EmailsPage list={list} details={details} />;

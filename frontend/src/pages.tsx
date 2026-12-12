@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type CaseDetail, type CaseList, type Evidence } from './api';
-import { Badge, EvidencePage, SourcesProvider, TableScroll, describeLocator } from './components';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, type CaseDetail, type CaseList } from './api';
+import { Badge, EvidencePage, TableScroll, describeLocator } from './components';
 import { claimSourceLabel, claimStatusLabel, draftStateLabel, formatEta, formatNumber, formatStampShort, partName, poLabel, proposalSourceLabel, proposalStateLabel, sendStatusLabel } from './format';
-import { railShipmentIds, ShipmentRails } from './rails';
 import { QueueStrip } from './weekboard';
 
 // The cross-part pages in the sidebar, the fixed home per role, and the role setting.
@@ -48,8 +47,8 @@ export function useRole(): [Role, (r: Role) => void] {
 }
 
 /** Loads every part's detail once per revision (and again on each navigation), for the cross-part pages. */
-export function useDetails(list: CaseList | null, tick: number): Map<string, CaseDetail> {
-  const [details, setDetails] = useState<Map<string, CaseDetail>>(new Map());
+export function useDetails(list: CaseList | null, tick: number) {
+  const [loaded, setLoaded] = useState({ key: '', details: new Map<string, CaseDetail>() });
   const key = list ? `${tick}|${list.snapshotId}|${list.cases.map((c) => `${c.id}:${c.revision}:${c.reviewState}`).join('|')}` : '';
   useEffect(() => {
     if (!list) return;
@@ -58,14 +57,14 @@ export function useDetails(list: CaseList | null, tick: number): Map<string, Cas
       if (!live) return;
       const next = new Map<string, CaseDetail>();
       for (const r of results) if (r.status === 'fulfilled') next.set(r.value.id, r.value);
-      setDetails(next);
+      setLoaded({ key, details: next });
     });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return details;
+  return { details: loaded.details, detailsLoaded: list !== null && loaded.key === key };
 }
 
 export interface Counts {
@@ -353,42 +352,6 @@ export function HomePage({ role, list, details }: { role: Role; list: CaseList |
     <>
       <PageHead title={`Home · ${who.name}`} lead={`${who.job}. Change the role under Settings.`} />
       <div className="home-grid">{cards[role]}</div>
-    </>
-  );
-}
-
-/* ---------------------------------------------------------------- Shipments */
-
-function allEvidence(details: Map<string, CaseDetail>): Map<string, Evidence> {
-  const m = new Map<string, Evidence>();
-  for (const d of details.values()) for (const e of d.evidence) m.set(e.id, e);
-  return m;
-}
-
-export function ShipmentsPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
-  const evidence = useMemo(() => allEvidence(details), [details]);
-  if (!list || details.size === 0) return <Loading list={list} />;
-  const withShipments = list.cases.map((c) => details.get(c.id)).filter((d): d is CaseDetail => !!d && railShipmentIds(d).length > 0);
-  // Disputed shipments first, then parts at risk.
-  withShipments.sort((a, b) => Number(b.conflicts.some((c) => c.status === 'open')) - Number(a.conflicts.some((c) => c.status === 'open')) || Number(b.risk !== 'clear') - Number(a.risk !== 'clear'));
-  return (
-    <>
-      <PageHead title="Shipments" lead="Every delivery on order, step by step, with the step where sources disagree marked." />
-      <SourcesProvider evidence={evidence}>
-        {withShipments.length === 0 && <p className="muted">No delivery is on order this week.</p>}
-        {withShipments.map((d) => (
-          <div key={d.id} className="part-block">
-            <ShipmentRails
-              detail={d}
-              heading={
-                <>
-                  <a href={caseHref(d.id)}>{partName(d)}</a> <span className="part-id">{d.materialId}</span>
-                </>
-              }
-            />
-          </div>
-        ))}
-      </SourcesProvider>
     </>
   );
 }
