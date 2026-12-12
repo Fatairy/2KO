@@ -41,9 +41,11 @@ interface WeekBoardProps {
   reserveWas?: boolean;
   /** With `against`: draw the replaced level of each changed day as a dashed outline (one board, old state as a ghost). */
   ghost?: boolean;
+  /** Days covered only if an unconfirmed delivery comes (from /api/supply): drawn hatched. */
+  unconfirmedDays?: Set<string>;
 }
 
-export function WeekBoard({ forecast, max, label, against, reserveWas, ghost }: WeekBoardProps) {
+export function WeekBoard({ forecast, max, label, against, reserveWas, ghost, unconfirmedDays }: WeekBoardProps) {
   const againstByDate = new Map((against?.days ?? []).map((d) => [d.date, d]));
   return (
     <ol className="board" aria-label={label}>
@@ -53,10 +55,11 @@ export function WeekBoard({ forecast, max, label, against, reserveWas, ghost }: 
         const short = day.unmet > 0;
         const was = againstByDate.get(day.date);
         const changed = against ? dayChanged(was, day) : false;
+        const unconfirmed = !short && (unconfirmedDays?.has(day.date) ?? false);
         const level = Math.max(0, Math.min(1, day.closing / max)) * 0.85;
         const gap = short ? Math.max(0.5, Math.min(0.9, (day.unmet / max) * 4)) : 0;
         return (
-          <li key={day.date} className={`board-day${short ? ' is-short' : ''}${changed ? ' is-changed' : ''}`}>
+          <li key={day.date} className={`board-day${short ? ' is-short' : ''}${changed ? ' is-changed' : ''}${unconfirmed ? ' is-unconfirmed' : ''}`}>
             <p className="board-dayname">
               <span className="board-weekday">{names.short.split(' ')[0]}</span> <span className="board-date">{names.short.split(' ')[1]}</span>
             </p>
@@ -92,6 +95,7 @@ export function WeekBoard({ forecast, max, label, against, reserveWas, ghost }: 
               </p>
             )}
             <p className="board-small">uses {formatNumber(day.demand)}</p>
+            {unconfirmed && <p className="board-small board-unconfirmed">only if an unconfirmed delivery comes</p>}
             {reserveWas && !against && (
               <p className="board-was" aria-hidden="true" style={{ visibility: 'hidden' }}>
                 was 00,000

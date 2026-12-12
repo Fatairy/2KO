@@ -1,0 +1,308 @@
+/* Checkpoint D: supply bar, required bar, Pumps page. Existing tokens only (styles.css :root). */
+
+.hatch-warn {
+  background: repeating-linear-gradient(135deg, var(--warn-tint) 0 5px, var(--warn-rule) 5px 8px);
+}
+
+/* Required bar: one block per production day; the colour is the verdict. */
+.sb-required {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sb-block {
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+}
+.sb-block.is-certain {
+  background: var(--ok-tint);
+  border-color: var(--ok-rule);
+}
+.sb-block.is-unconfirmed {
+  background: repeating-linear-gradient(135deg, var(--warn-tint) 0 5px, var(--warn-rule) 5px 8px);
+  border-color: var(--warn);
+}
+.sb-block.is-short {
+  background: var(--short-tint);
+  border-color: var(--short);
+}
+.sb-required.is-quiet .sb-block.is-certain {
+  background: var(--sunken);
+  border-color: var(--rule);
+}
+
+/* Supply bar */
+.sb-section {
+  margin-bottom: 20px;
+}
+.sb-section > .with-sources {
+  padding: 0 16px 8px;
+}
+.sb {
+  padding: 12px 0 14px;
+  border-top: 1px solid var(--rule);
+}
+.sb:first-child {
+  border-top: 0;
+}
+.sb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.sb-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.sb-head p {
+  margin: 0;
+}
+.sb-grid {
+  display: grid;
+  gap: 4px 3px;
+  align-items: start;
+}
+.sb-dayname {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+.sb-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.sb-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 3px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule-2);
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.3;
+  min-width: 0;
+}
+.sb-item.is-certain {
+  border-color: var(--ok-rule);
+  background: var(--ok-tint);
+}
+.sb-item.is-unconfirmed {
+  border-color: var(--warn);
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, var(--panel) 0 5px, var(--warn-tint) 5px 9px);
+}
+.sb-item.is-failed {
+  border-color: var(--short-rule);
+  background: var(--short-tint);
+  color: var(--short-ink);
+}
+.sb-item svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.sb-qty {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sb-what {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-item .link-btn {
+  font-size: 11px;
+}
+.sb-action {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sb-action.is-question {
+  background: var(--warn);
+  color: var(--panel);
+}
+.sb-action.is-waiting {
+  background: var(--blue-tint);
+  color: var(--blue-ink);
+}
+.sb-action.is-decided {
+  background: var(--ok);
+  color: var(--panel);
+}
+.sb-action-btn {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sb-later {
+  margin: 8px 0 0;
+}
+
+/* Week board: a day covered only if an unconfirmed delivery comes. */
+.board-day.is-unconfirmed {
+  border-color: var(--warn);
+  background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--warn-tint) 6px 11px);
+}
+.board-unconfirmed {
+  color: var(--warn-ink);
+}
+
+/* Pumps page */
+.pp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.pp-card:hover {
+  background: var(--hover);
+}
+.pp-card[aria-pressed='true'] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.pp-card-name {
+  font-weight: 600;
+}
+.pp-card-figure {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pp-card-figure .muted {
+  font-size: 13px;
+  font-weight: 400;
+}
+.pp-card-line {
+  font-size: 12px;
+}
+.pp-card-line.is-warn {
+  color: var(--warn-ink);
+}
+.pp-card-line.is-ok {
+  color: var(--ok-ink);
+}
+.pp-runway {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.pp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.pp-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.pp-big {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pp-info {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--rule-2);
+  border-radius: 50%;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--muted);
+  cursor: help;
+}
+.pp-grid {
+  display: grid;
+  gap: 6px 3px;
+  align-items: center;
+}
+.pp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-right: 12px;
+  min-width: 0;
+}
+.pp-label.is-limiting > span:first-child {
+  font-weight: 600;
+}
+.pp-pump {
+  padding-bottom: 6px;
+}
+.pp-day {
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 6px;
+}
+.pp-part-bar .sb-block {
+  height: 12px;
+}
+.pp-shared {
+  color: var(--blue-ink);
+}
+.pp-part-note {
+  color: var(--warn-ink);
+}
+.pp-fold {
+  margin-top: 10px;
+}
+.pp-note {
+  margin: 10px 0 0;
+}
+.pp-decision.is-open {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 2px var(--warn-rule);
+}
+.pp-effect {
+  padding: 8px 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-tint);
+}
+.pp-decision .choice label .badge {
+  margin: 0 6px;
+}
