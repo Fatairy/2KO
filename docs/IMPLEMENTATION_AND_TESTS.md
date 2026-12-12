@@ -43,11 +43,11 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **89 passed** in about 1.6 s |
-| `… pytest -q tests/test_radar.py` | 30 passed |
+| `.venv/bin/python -m pytest -q` | **92 passed** in about 1.6 s |
+| `… pytest -q tests/test_radar.py` | 32 passed |
 | `… pytest -q tests/test_api.py` | 24 passed |
 | `… pytest -q tests/test_adapters.py` | 15 passed |
-| `… pytest -q tests/test_flows.py` | 13 passed |
+| `… pytest -q tests/test_flows.py` | 14 passed |
 | `… pytest -q tests/test_real_snapshot.py` | 7 passed (reads ./acme-data; skipped when absent) |
 | `npm --prefix frontend run typecheck` | Passed (exit 0) |
 | `npm --prefix frontend run build` | Passed (exit 0); `frontend/dist` built |
@@ -57,7 +57,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (section 5) |
 | Browser runs in Chrome against `127.0.0.1:8000` (replay and live) | Completed (section 8) |
 
-Test count by file: radar 30, API and workflow 24, flows 13, adapters 15, real-snapshot 7. Total 89.
+Test count by file: radar 32, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 92.
 
 ## 3. Observed forecast numbers (authorized local snapshot)
 
@@ -88,7 +88,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | Booking past its ETA is excluded with a reason | Covered | `test_overdue_booking_is_excluded_with_reason` |
 | Wednesday snapshot before 06:00 starts Wednesday; date-only Wednesday starts Thursday | Covered (timed snapshots read an optional `snapshot_time` column) | `test_timed_snapshot_before_the_cutoff…`, `test_date_only_snapshot_on_the_same_day…` |
 | Zero-stock 10-unit Monday receipt covers Monday; Thursday opens at zero | Not covered | Receipt crediting is covered at 6,000 units, not this example |
-| Thursday shipment-only update with Sunday stock labels Monday as elapsed | Not covered | No test |
+| Thursday shipment-only update with Sunday stock labels Monday as elapsed | Covered | `test_a_later_shipment_update_marks_earlier_days_as_elapsed` |
 
 **Baseline 2: allocation and receipts**
 
@@ -105,7 +105,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | Valid receipt-to-installment link lifts the hold; unlinked receipt holds its PO line | Covered (the link comes from an optional normalised fixture; the supplied data has no links) | `test_a_valid_receipt_installment_link_lifts_the_hold`, `test_unlinked_post_cut_receipt…` |
 | Competing allocations cannot credit more than the open balance | Covered (eligible shipments on one line are both withheld) | as above |
 | Quantity conflict on a receipt stays withheld until a corrected refresh | Covered in code; no test | `receipt_conflict` diagnostic in `radar.compute` |
-| Two lots in reversed row order give the same result | Not covered | No test |
+| Two conflicting lots in reversed row order give the same result | Covered | `test_duplicate_stock_lots_give_the_same_result_in_either_row_order` |
 
 **Baseline 3: milestones, conflicts and traceability**
 
@@ -157,7 +157,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | A failed first import leaves an empty queue with the saved reason | Covered | `test_a_failed_first_import_leaves_an_empty_queue_with_the_reason` |
 | Replay is pinned to its first source digest; a changed digest is refused | Covered | `test_replay_is_pinned_to_the_first_source_digest` |
 | A live database cannot open in replay | Covered | `test_a_live_database_cannot_be_opened_in_replay_mode` |
-| Two simulated sends each get their own proposal; a retry returns the original | Covered | `test_two_simulated_sends_each_get_their_own_proposal` |
+| Two simulated sends each get their own proposal; a retry returns the original; an unknown send fails | Covered | `test_two_simulated_sends_each_get_their_own_proposal`, `test_a_seed_with_an_unknown_send_fails` |
 | An overlapping refresh returns 409 | Covered | `test_an_overlapping_refresh_is_refused` |
 
 **Adapters and portal**
@@ -258,7 +258,7 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 - The receipt-installment link source is an optional normalised fixture; the supplied data has no links.
 - Timed stock snapshots: the supplied stock file is date-only, so the timed cutoff applies only when a team supplies a time.
 - Graphical timeline markers (the daily table carries the same information).
-- Housing ETA scenario in the synthetic data; the zero-stock 10-unit receipt example; the Thursday shipment-only update case; the reversed-row-order check for duplicate lots.
+- Housing ETA scenario in the synthetic data. The zero-stock 10-unit receipt example is not built: the plan's Monday-receipt wording conflicts with its own end-of-day receipt rule, so the team should settle which applies.
 - Origin matching is exact: `http://127.0.0.1:5173` and `:8000` work; `localhost` origins are refused with 403, by design.
 
 **Behaviour the team should know:**

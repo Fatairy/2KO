@@ -349,3 +349,41 @@ def test_a_valid_receipt_installment_link_lifts_the_hold(data_dir):
     carton = compute(data_dir)["cases"][CARTON_ID]
     monday = days_by_date(carton["working"])["2026-12-14"]
     assert (monday["opening"], monday["inbound"]) == (51000, 20000)  # 6,000 receipt + 14,000 installment
+
+
+def test_a_later_shipment_update_marks_earlier_days_as_elapsed(data_dir):
+    """Sunday stock with a Thursday shipment update: Monday's projected shortage is elapsed, not active."""
+    write_stock(data_dir, "2026-12-13", 31000)
+    shipments = data_dir / "acme/erp/open_shipments.csv"
+
+    def thursday_update(header, body):
+        col = header.index("updated_at")
+        for row in body:
+            if row[0] == "SHP-S-234":
+                row[col] = "2026-12-17T10:00:00+01:00"
+        return body
+
+    rewrite_csv(shipments, thursday_update)
+    carton = compute(data_dir, plan_end="2026-12-18")["cases"][CARTON_ID]
+    days = days_by_date(carton["working"])
+    assert days["2026-12-14"]["phase"] == "prior_projection"
+    assert days["2026-12-18"]["phase"] == "active"
+
+
+def test_duplicate_stock_lots_give_the_same_result_in_either_row_order(data_dir):
+    """Two conflicting quantities for one lot: unavailable, whichever row comes first."""
+    results = []
+    for index, label in enumerate(("forward", "reversed")):
+        target = data_dir.parent / f"order-{label}"
+        synth.build(target, duplicate_stock="conflict")
+        stock = target / "acme/erp/stock_snapshot.csv"
+        rows = list(csv.reader(stock.open(encoding="utf-8")))
+        header, body = rows[0], rows[1:]
+        if label == "reversed":
+            body = list(reversed(body))
+        with stock.open("w", newline="", encoding="utf-8") as handle:
+            csv.writer(handle).writerows([header, *body])
+        carton = compute(target)["cases"][CARTON_ID]
+        results.append((carton["risk"], carton["unavailableReason"]))
+    assert results[0] == results[1]
+    assert results[0][0] == "unavailable"

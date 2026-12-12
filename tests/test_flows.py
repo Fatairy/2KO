@@ -253,3 +253,10 @@ def test_a_planner_correction_previews_and_accepts_a_pending_reply(tmp_path, dat
     stored = [p for p in final["proposals"] if p["id"] == proposal["id"]][0]
     assert stored["state"] == "accepted" and stored["manualCorrection"]["senderAttested"] is True
     assert final["working"]["days"][-1]["closing"] == 400
+
+
+def test_a_seed_with_an_unknown_send_fails(tmp_path, data_dir):
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, db="unknown-send.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    r = client.post(f"/api/cases/{CARTON_ID}/replay-reply", json={"sendId": "snd-not-approved", "scenario": "split"}, headers=AUTH)
+    assert r.status_code == 404 and r.json()["code"] == "send_not_found"
