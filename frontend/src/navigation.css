@@ -35,11 +35,12 @@ html { scroll-padding-top: 90px; }
 }
 .brand {
   justify-self: start;
-  font-size: 17px;
+  gap: 9px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -.025em;
+  letter-spacing: -.03em;
 }
-.brand-mark { width: 30px; height: 30px; color: #3689ef; }
+.brand-mark { width: 26px; height: 26px; flex-shrink: 0; --brand-waterline: #5cb4ff; }
 .app-nav ul { list-style: none; margin: 0; padding: 0; }
 .app-nav > ul { display: flex; gap: 3px; }
 .app-nav li, .app-nav a { position: relative; }
@@ -115,7 +116,7 @@ html { scroll-padding-top: 90px; }
 }
 @media (min-width: 861px) and (max-width: 1060px) {
   .app-nav > ul > li > a > svg, .nav-profile svg { display: none; }
-  .brand { font-size: 15px; }
+  .brand { font-size: 16px; }
   .nav-profile { padding-inline: 4px; }
 }
 
@@ -131,6 +132,7 @@ html { scroll-padding-top: 90px; }
     box-shadow: none;
     color: var(--ink);
   }
+  .brand-mark { --brand-waterline: #3689ef; }
   .app-bar :is(.brand, .nav-profile):focus-visible { outline-color: var(--blue); }
   .nav-profile { min-height: 44px; color: var(--ink-2); }
   .app-nav {

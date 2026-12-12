@@ -1,4 +1,4 @@
-# Shortage Radar · Harbour Blue
+# Keel · Harbour Blue
 
 Procurement and logistics staff use this workspace to spot shortages, compare evidence and approve one decision at a time. Keep the part, day and quantity more prominent than decoration.
 
