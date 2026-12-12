@@ -3,3 +3,20 @@ acme-data/
 acme-data.zip
 .env
 mcp.json
+# Python bytecode caches
+__pycache__/
+
+# Node dependencies
+node_modules/
+
+# Local replay database and runtime state. It holds Acme-derived data.
+.local/
+
+# Frontend build output. Regenerate with npm --prefix frontend run build.
+frontend/dist/
+
+# Kiro workspace MCP config. It holds OAuth secrets.
+.kiro/settings/mcp.json
+
+# macOS
+.DS_Store
