@@ -119,10 +119,10 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 | `documents` + `claims` tables; load extractor claims into SQLite | ✅ | cp-a | claude/cp-a-claims-evidence-5ba8ee | 49706b4, not merged. 398 docs, 4,250 page_box + 1,643 table_row evidence, 16,810 claims; `python -m backend.claims load` |
 | Evidence endpoint: page/scan box + email sentence | ✅ | cp-a | claude/cp-a-claims-evidence-5ba8ee | `backend/evidence.py`: evidence, file (409/403), rows, messages, claims; tests/test_claims.py green |
 | Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | cp-c-conflicts (C) | `cp-c-conflicts` | |
-| Pump throughput per day + shared-part allocation + usable stock | 🔧 | cp-d-pumps (D) | `claude/cp-d-pumps-timeline-8fce31` | `backend/pumps.py`, `/api/pumps`, Pumps page, SupplyBar |
+| Pump throughput per day + shared-part allocation + usable stock | ✅ | cp-d-pumps (D) | `claude/cp-d-pumps-timeline-8fce31` | 1ee5c0f: `backend/pumps.py`, `/api/pumps`, `/api/supply`; tests/test_pumps.py green; no allocation write-back (preview only) |
 | Rule check: rev C confirmation (ECN-118); Pune release + failed lot | ⬜ | | | |
 | Replay 11 → 12 Dec + "since last sync" feed | ⬜ | | | |
-| Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ | | | Base: Karim E's UI |
+| Frontend: Pumps page, timeline widgets in Shipments, evidence viewer, decision card, palette | ⬜ |  |  | Base: Karim E's UI; cp-d built Pumps page + SupplyBar (1ee5c0f, mounted on main's Shipments page: `ui/shipments-view` not merged, Karim E to re-mount) |
 | Frontend: evidence viewer (pdf / image / sheet / message adapters) | 🔧 | cp-b | claude/cp-b-evidence-viewer-c783bb | checkpoint B; contract in design v1.6 |
 | Merge branches, full tests + build, demo script, pitch video | ⬜ | | | |
 
