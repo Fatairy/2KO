@@ -2,8 +2,6 @@
 
 The look, the rules and the parts of the frontend (stream 4). The clickable prototype is [`prototype/index.html`](prototype/index.html): open it and click through it before you build a screen.
 
-**Current UX design for shortage matching:** the timeline in [`ux/index.html`](ux/index.html) (v8, agreed 12 Dec; see [`ux/README.md`](ux/README.md)). The visual style is still open.
-
 ## What the screen has to say in five seconds
 
 > Here are the few things that need **you**. For each one you see **what the sources say**, **where they say it** (highlighted in the original), and **what we propose**. You press the button. Nothing is sent or changed without you.
