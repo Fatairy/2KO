@@ -312,6 +312,39 @@ export type ReviewRequest =
   | { expectedRevision: number; reason: string; targetType: 'proposal'; decision: 'reject'; targetId: string }
   | { expectedRevision: number; reason: string; targetType: 'conflict'; decision: 'select_status'; targetId: string; selectedClaimId: string };
 
+export interface SupplierContact {
+  id: string;
+  name: string;
+  company: string;
+  role: string;
+  category: string;
+  location: string;
+  email: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  threadId: string | null;
+  direction: 'sent' | 'received';
+  subject: string;
+  body: string;
+  at: string | null;
+}
+
+export interface ContactSendRequest {
+  requestId: string;
+  subject: string;
+  body: string;
+  replyToMessageId: string | null;
+}
+
+interface ContactSendResult {
+  status: 'sent' | 'failed' | 'delivery_unknown' | 'sending';
+  messageId: string | null;
+  threadId: string | null;
+  detail: string | null;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -366,6 +399,11 @@ export const api = {
   listCases: () => request<CaseList>('GET', '/cases'),
   getCase: (caseId: string) => request<CaseDetail>('GET', `/cases/${enc(caseId)}`),
   spend: () => request<SpendSummary>('GET', '/spend'),
+  contacts: () => request<{ contacts: SupplierContact[]; mailEnabled: boolean }>('GET', '/contacts'),
+  contactMessages: (id: string) =>
+    request<{ messages: ContactMessage[]; warning: string | null }>('GET', `/contacts/${enc(id)}/messages`),
+  sendContactMessage: (id: string, message: ContactSendRequest) =>
+    request<ContactSendResult>('POST', `/contacts/${enc(id)}/send`, message),
 
   refresh: (source: RefreshSource) =>
     request<RefreshResponse>('POST', '/data/refresh', { source }),

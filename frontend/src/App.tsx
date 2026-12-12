@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CaseList } from './api';
-import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
+import { errorText } from './format';
 import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
+import { ContactsPage } from './ContactsPage';
 import { TimelinePage } from './timeline/TimelinePage';
 import { PageHead } from './PageHead';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, SourcesPage, useDetails, useRole } from './pages';
+import { useTheme, type Theme } from './theme';
 
-const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
+const PAGES = ['home', 'overview', 'timeline', 'pumps', 'conflicts', 'parts', 'shipments', 'contacts', 'emails', 'replies', 'sources', 'history', 'settings'] as const;
 type Page = typeof PAGES[number];
 type Route = { page: Page; caseId: string | null; actions?: boolean; conflictId?: string };
 
@@ -42,6 +44,7 @@ const TITLES: Record<Page, string> = {
   conflicts: 'Conflicts',
   parts: 'Parts',
   shipments: 'Shipments',
+  contacts: 'Contacts',
   emails: 'Emails',
   replies: 'Replies',
   sources: 'Sources',
@@ -50,7 +53,7 @@ const TITLES: Record<Page, string> = {
 };
 
 const PRIMARY: Page[] = ['home', 'pumps', 'parts', 'shipments', 'replies'];
-const RECORDS: Page[] = ['emails', 'conflicts', 'sources', 'history'];
+const RECORDS: Page[] = ['contacts', 'emails', 'conflicts', 'sources', 'history'];
 
 function NavIcon({ page }: { page: Page }) {
   const common = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -68,6 +71,8 @@ function NavIcon({ page }: { page: Page }) {
       return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'shipments':
       return <svg {...common}><path d="M1.5 4.5h8v6h-8zM9.5 7h3l2 2v1.5h-5" /><circle cx="4.5" cy="11.5" r="1.3" /><circle cx="12" cy="11.5" r="1.3" /></svg>;
+    case 'contacts':
+      return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><circle cx="6" cy="6.5" r="1.3" /><path d="M3.8 10.6a2.3 2.3 0 0 1 4.4 0M9.4 6.5H12M9.4 9H12" /></svg>;
     case 'emails':
       return <svg {...common}><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="m2.5 4.5 5.5 4 5.5-4" /></svg>;
     case 'replies':
@@ -77,8 +82,25 @@ function NavIcon({ page }: { page: Page }) {
     case 'history':
       return <svg {...common}><circle cx="8" cy="8" r="5.8" /><path d="M8 4.8V8l2.2 1.4" /></svg>;
     default:
-      return <svg {...common}><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" /></svg>;
+      return <svg {...common}><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /><circle cx="5.5" cy="4.5" r="1.3" fill="currentColor" /><circle cx="10.5" cy="8" r="1.3" fill="currentColor" /><circle cx="6.5" cy="11.5" r="1.3" fill="currentColor" /></svg>;
   }
+}
+
+function ThemeIcon({ theme }: { theme: Theme }) {
+  const common = { width: 17, height: 17, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  if (theme === 'dark') {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="2.6" />
+        <path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M13 10.2A5.5 5.5 0 0 1 5.8 3a5.5 5.5 0 1 0 7.2 7.2Z" />
+    </svg>
+  );
 }
 
 function Shell() {
@@ -89,7 +111,11 @@ function Shell() {
   const [list, setList] = useState<CaseList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [liveVersion, setLiveVersion] = useState(0);
+  const [updatePending, setUpdatePending] = useState(false);
+  const listRequest = useRef(0);
   const [role, setRole] = useRole();
+  const [theme, toggleTheme, setTheme] = useTheme();
 
   // The fixed dock stays reachable even at the bottom of a long list.
   // Keep in-page focus restoration for transitions between a part and its actions.
@@ -124,10 +150,14 @@ function Shell() {
   }, []);
 
   const loadList = useCallback(async () => {
+    const request = ++listRequest.current;
     try {
-      setList(await api.listCases());
+      const next = await api.listCases();
+      if (request !== listRequest.current) return;
+      setList(next);
       setListError(null);
     } catch (err) {
+      if (request !== listRequest.current) return;
       setListError(errorText(err));
     }
     setTick((n) => n + 1);
@@ -137,9 +167,61 @@ function Shell() {
     void loadList();
   }, [loadList]);
 
+  // The scheduled job is the only automatic writer. Tabs just watch the live snapshot.
+  useEffect(() => {
+    if (list?.mode !== 'live') return;
+    let disposed = false;
+    let checking = false;
+    const check = async () => {
+      if (checking || document.hidden) return;
+      const request = listRequest.current;
+      checking = true;
+      try {
+        const next = await api.listCases();
+        if (disposed || request !== listRequest.current || next.mode !== 'live') return;
+        const changed = next.snapshotId !== list.snapshotId;
+        // Preserve unsaved reviews, drafts, allocation previews and open evidence.
+        const reviewing = route.actions || document.querySelector(
+          '.tlm-drawer.on, .source-panel.is-open, [role="dialog"]:not([hidden]), .tlm-pp .notice, ' +
+          'main input:focus, main [aria-busy="true"]'
+        ) || Array.from(document.querySelectorAll<HTMLTextAreaElement>('main textarea')).some(
+          field => field.value && field.getClientRects().length > 0
+        );
+        setUpdatePending(changed && Boolean(reviewing));
+        if (changed && reviewing) return;
+        if (changed) setLiveVersion(v => v + 1);
+        if (changed || next.lastRefresh?.attemptedAt !== list.lastRefresh?.attemptedAt) {
+          setList(next);
+          setListError(null);
+        }
+      } catch {
+        // A temporary disconnect should leave the current forecast available.
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(check, 20_000);
+    document.addEventListener('visibilitychange', check);
+    if (updatePending) void check();
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [list, route, updatePending]);
+
+  // Emails and Replies: the backend watches Gmail every minute; reload what they show at the same pace.
+  useEffect(() => {
+    if (route.page !== 'emails' && route.page !== 'replies') return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadList();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [route.page, loadList]);
+
   const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
-  const { conflicts: claimConflicts } = useClaimConflicts();
+  const { conflicts: claimConflicts } = useClaimConflicts(liveVersion);
   const morePages = RECORDS;
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
@@ -149,8 +231,6 @@ function Shell() {
     conflicts: { n: (claimConflicts ?? []).filter(c => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
   };
   const mode = list?.mode ?? null;
-  const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
-  const week = list?.cases[0] ? weekOfCaseId(list.cases[0].id) : null;
   const navLink = (page: Page) => {
     const active = route.page === page;
     const b = badge[page];
@@ -193,6 +273,9 @@ function Shell() {
     case 'shipments':
       body = <ShipmentsPage list={list} listError={listError} details={details} detailsLoaded={detailsLoaded} />;
       break;
+    case 'contacts':
+      body = <ContactsPage />;
+      break;
     case 'emails':
       body = <EmailsPage list={list} details={details} />;
       break;
@@ -206,7 +289,7 @@ function Shell() {
       body = <HistoryPage list={list} details={details} />;
       break;
     case 'settings':
-      body = <SettingsPage role={role} setRole={setRole} />;
+      body = <SettingsPage role={role} setRole={setRole} theme={theme} setTheme={setTheme} />;
       break;
     default:
       body = <HomePage role={role} list={list} details={details} />;
@@ -231,11 +314,16 @@ function Shell() {
         }
       }}>
         <a className="brand" href="#/home" onClick={() => setMenuOpen(false)}>
-          <svg className="brand-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-            <rect x="1" y="1" width="20" height="20" rx="5" fill="currentColor" />
-            <path d="M6 14.5h2.4l1.6-5 2 7 1.6-4h2.4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <svg className="brand-mark" width="26" height="26" viewBox="0 0 32 32" fill="none" shapeRendering="geometricPrecision" aria-hidden="true">
+            <g fill="currentColor">
+              <rect x="6" y="4.5" width="5" height="8.5" rx="1.2" />
+              <rect x="6" y="19" width="5" height="8.5" rx="1.2" />
+              <polygon points="12.5,13 20.5,4.5 26.5,4.5 18.5,13" />
+              <polygon points="12.5,19 18.5,19 26.5,27.5 20.5,27.5" />
+            </g>
+            <rect x="5" y="14.75" width="22" height="2.5" rx="1.25" fill="var(--brand-waterline, #5cb4ff)" />
           </svg>
-          Shortage Radar
+          Keel
         </a>
         <nav className="app-nav" aria-label="Pages">
           <ul>
@@ -253,25 +341,28 @@ function Shell() {
             </li>
           </ul>
         </nav>
-        <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
-          title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
-          <NavIcon page="settings" />
-          <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
-          <span className="profile-name">{ROLES[role].name}</span>
-        </a>
-      </header>
-      <div className="plant-context">
-        <span>{plant}</span>
-        {week && <span>Week {week}</span>}
-        <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
-        <div className="nav-mode">
-          {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
-          {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
-          {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
-          <span className="mode-note">Nothing is sent or changed without your approval.</span>
+        <div className="nav-actions">
+          <button
+            type="button"
+            className="nav-theme"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'dark'}
+          >
+            <ThemeIcon theme={theme} />
+          </button>
+          <a className="nav-profile" href="#/settings" aria-label={`Settings, viewing as ${ROLES[role].name}`}
+            title={`Settings · Viewing as ${ROLES[role].name}`} aria-current={route.page === 'settings' ? 'page' : undefined}>
+            <span className="profile-initials">{ROLES[role].name.split(' ').map(word => word[0]).join('')}</span>
+            <span className="profile-name">{ROLES[role].name}</span>
+          </a>
         </div>
-      </div>
-      <main id="main" className="page" tabIndex={-1}>{body}</main>
+      </header>
+      {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
+      {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
+      {updatePending && <p className="notice" role="status">New forecast available. Finish your review to see the update.</p>}
+      <main key={liveVersion} id="main" className="page" tabIndex={-1}>{body}</main>
     </div>
   );
 }

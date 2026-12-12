@@ -1,4 +1,4 @@
-# Shortage Radar · Harbour Blue
+# Keel · Harbour Blue
 
 Procurement and logistics staff use this workspace to spot shortages, compare evidence and approve one decision at a time. Keep the part, day and quantity more prominent than decoration.
 
@@ -13,7 +13,7 @@ Procurement and logistics staff use this workspace to spot shortages, compare ev
 
 Keep five production days visible together. In Parts, plot daily closing stock above zero and unmet demand below it. Use a solid line for the selected scenario and a dashed comparison on the same scale. Selecting a day reveals its arithmetic and sources. Keep all six workflow controls on one row, shortening the labels as the available space shrinks. Keep evidence links separate from status selection. Use labels and stacked values for narrow email, reply and history records, keeping sorting and row actions accessible.
 
-Use a floating navy navigation bar aligned with the content, up to 1592px wide. At 860px and below, move the same links to a fixed bottom dock and reserve space for it below the page. Keep Sources and History in More, Settings on the profile, and operating mode next to the plant information.
+Use a floating navy navigation bar aligned with the content, up to 1592px wide. At 860px and below, move the same links to a fixed bottom dock and reserve space for it below the page. Keep Sources and History in More and Settings on the profile. In live mode, place the page directly below navigation. Label demo and read-only modes explicitly.
 
 Check the full navigation at 320, 390, 900 and 1440px, including populated replay queues, the source viewer, dark mode and keyboard focus. The original vector artwork lives in `frontend/src/harbour.svg` and `frontend/src/PageHead.tsx`.
 

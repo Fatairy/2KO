@@ -253,6 +253,9 @@
 }
 .role-option.is-selected .role-initials { color: #fff; background: #143e66; }
 .role-name { font-size: 15px; }
+.theme-choice { margin-top: 20px; min-width: 0; }
+.theme-choice legend { font-size: 17px; margin-bottom: 12px; letter-spacing: -.02em; }
+.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .role-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; margin-top: 18px; }
 .role-footer p { margin: 0; }
 

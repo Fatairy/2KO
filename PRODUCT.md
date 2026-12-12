@@ -30,7 +30,7 @@ Every number is a claim with proof. Agents read SAP exports, the logistics track
 - Approve & send is the single gate before any email leaves; nothing changes the forecast without a separate review.
 - Acme data stays local and is for the hackathon only; demo data in shared files is synthetic.
 - Terminology from Acme's world: order confirmation, promised, confirmed, dock, pick-up, block, concession, PO line, shipment.
-- Undecided: startup name and brand for the pitch ("Shortage Radar" is the working product name; team name 2KO); business model details (per plant per month, priced against the cost of a line stop, is the working hypothesis).
+- Brand: **Keel** ("Keep every part above zero", documented in `BRAND.md` and `design/brand/`); "Shortage Radar" is the core forecasting module; team name 2KO. Undecided: business model details (per plant per month, priced against the cost of a line stop, is the working hypothesis).
 
 ## Brand Commitments
 - Visual direction (chosen 12 Dec 2026 by Karim E): the category standard, a clean operations app (left sidebar, white panels, one blue primary, red only for short), executed at full craft. Quality bar: Stripe Dashboard.

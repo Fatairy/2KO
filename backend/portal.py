@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -17,6 +18,7 @@ from urllib.parse import quote, urlsplit
 from . import import_acme
 
 DEFAULT_BASE_URL = "https://start-hack-portal-cxh3crbdaef2f8gt.westeurope-01.azurewebsites.net"
+ARCHIVE_ROOT = Path(__file__).resolve().parents[1] / "Karim" / "data"
 
 
 class PortalError(RuntimeError):
@@ -101,6 +103,48 @@ class PortalClient:
         dest.write_bytes(resp.content)
 
 
+def _matches(path: Path, digest: str) -> bool:
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def _preserve_replaced_files(stage: Path, cache: Path, listing: list[dict[str, Any]]) -> None:
+    """Archive before writing, including a partial previous attempt. Never reuse a snapshot."""
+    expected = {entry["path"]: entry["sha256"] for entry in listing}
+    copies: dict[Path, Path] = {}
+    for path in stage.rglob("*"):
+        if path.is_file():
+            rel = path.relative_to(stage)
+            if not _matches(path, expected.get(rel.as_posix(), "")):
+                copies[rel] = path
+    for name, digest in expected.items():
+        path = cache / name
+        if path.is_file() and not _matches(path, digest):
+            rel = Path(name)
+            if rel in copies:
+                if copies[rel].read_bytes() == path.read_bytes():
+                    continue
+                rel = Path("portal-cache") / name
+            copies[rel] = path
+    if not copies:
+        return
+    day = date.today().isoformat()
+    suffix = 1
+    while True:
+        snapshot = ARCHIVE_ROOT / "snapshots" / (day if suffix == 1 else f"{day}-{suffix}")
+        try:
+            snapshot.mkdir(parents=True)
+            break
+        except FileExistsError:
+            suffix += 1
+    manifest = ARCHIVE_ROOT / "files.json"
+    if manifest.is_file():
+        copies[Path("files.json")] = manifest
+    for rel, old in copies.items():
+        dest = snapshot / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(old, dest)
+
+
 def fetch_snapshot(settings, transport: Any = None) -> dict[str, Any]:
     """Stage a complete snapshot from the portal and load it through the local importer."""
     import os
@@ -121,12 +165,19 @@ def fetch_snapshot(settings, transport: Any = None) -> dict[str, Any]:
             if missing:
                 raise import_acme.SourceError("missing_source", f"portal listing lacks {len(missing)} required file(s)")
             stage = Path(settings.db_path).parent / "portal-stage"
-            if stage.exists():
-                shutil.rmtree(stage)
+            _preserve_replaced_files(stage, cache, listing)
+            for old in stage.rglob("*"):
+                if old.is_file() and old.relative_to(stage).as_posix() not in wanted:
+                    old.unlink()
             for entry in listing:
                 target = stage / entry["path"]
                 cached = cache / entry["path"]
-                if cached.exists() and hashlib.sha256(cached.read_bytes()).hexdigest() == entry["sha256"]:
+                if _matches(target, entry["sha256"]):
+                    if not _matches(cached, entry["sha256"]):
+                        cached.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(target, cached)
+                    continue
+                if _matches(cached, entry["sha256"]):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(cached.read_bytes())
                     continue
@@ -141,6 +192,8 @@ def fetch_snapshot(settings, transport: Any = None) -> dict[str, Any]:
                 plan_end=settings.plan_end,
                 workweek=settings.workweek,
             )
+        except OSError as exc:
+            raise PortalError("portal_storage_error", "cannot preserve or stage portal files") from exc
         except PortalError as exc:
             last_error = exc
             if exc.code != "checksum_mismatch":

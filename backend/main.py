@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from . import chaser, import_acme, pumps, conflicts as conflicts_mod
+from . import chaser, contacts, import_acme, pumps, conflicts as conflicts_mod
 from .evidence import EvidenceError, build_router as evidence_router, error_response
 from .db import ConfigMismatch, connect, pin_configuration, write_txn
 from .service import ApiError, Service, Settings, check_alloc_fields
@@ -196,6 +196,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with write_txn(conn):
             # A single backend process resolves reservations abandoned by a previous run.
             conn.execute("UPDATE sends SET status = 'delivery_unknown' WHERE status = 'sending'")
+            conn.execute("UPDATE contact_sends SET status = 'delivery_unknown', failure_reason = ? WHERE status = 'sending'",
+                         (contacts.UNKNOWN,))
         conn.close()
 
     def open_service() -> Iterator[Service | None]:
@@ -392,6 +394,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from . import supplier_loop
 
     supplier_loop.register(app, settings, guard, open_service, need)
+    contacts.register(app, settings, guard, open_service, need)
+
+    from . import mail_watch
+
+    mail_watch.start(settings)  # live mode: new supplier emails and replies every minute (MAIL_WATCH=0 to stop)
 
     if FRONTEND_DIST.exists():
         app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")

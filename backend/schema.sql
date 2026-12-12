@@ -146,6 +146,26 @@ CREATE TABLE IF NOT EXISTS sends (
     failure_reason      TEXT
 );
 
+-- Human-initiated supplier correspondence is independent of case drafts and forecasting.
+CREATE TABLE IF NOT EXISTS contact_sends (
+    request_id          TEXT PRIMARY KEY,
+    supplier_id         TEXT NOT NULL,
+    sender_mailbox      TEXT NOT NULL,
+    recipient           TEXT NOT NULL,
+    subject             TEXT NOT NULL,
+    body                TEXT NOT NULL,
+    reply_to            TEXT,
+    actor               TEXT NOT NULL,
+    approved_at         TEXT NOT NULL,
+    sent_at             TEXT,
+    status              TEXT NOT NULL CHECK (status IN ('sending', 'sent', 'failed', 'delivery_unknown')),
+    provider_message_id TEXT,
+    thread_id           TEXT,
+    failure_reason      TEXT
+);
+
+CREATE INDEX IF NOT EXISTS contact_sends_history ON contact_sends(supplier_id, sender_mailbox, status, sent_at);
+
 CREATE TABLE IF NOT EXISTS proposals (
     id                  TEXT PRIMARY KEY,
     case_id             TEXT NOT NULL REFERENCES cases(id),

@@ -52,6 +52,12 @@ Modes:
 
 A database is pinned to its mode and planning settings on first use. Opening it in another mode is refused.
 
+### Scheduled portal refresh
+
+With the live API running on `127.0.0.1:8000`, `.venv/bin/python scripts/refresh_live.py` requests one portal refresh. Schedule this command once per installation at five-minute intervals. It skips non-live servers and overlapping imports. The local OpenCode automation is named **2KO live portal refresh**; pause it there to stop scheduled imports. The server and scheduler must be running, but the browser can be closed.
+
+Visible live tabs check for new snapshots every 20 seconds and when reopened. A failed sync keeps the last working forecast. Supplier sends and reply decisions still require approval.
+
 ### Live Gmail (send and reply reading)
 
 The backend reaches Gmail through the Google Workspace MCP server (`workspace-mcp==2.10.1`), which runs as a second local process on port 8765 and holds the OAuth grant. It requests only `gmail.send` and `gmail.readonly`, and listens on 127.0.0.1 only. It has no client authentication, so any local process can use it.

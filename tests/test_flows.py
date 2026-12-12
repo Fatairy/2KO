@@ -198,6 +198,46 @@ def test_a_file_that_changes_between_listing_and_download_is_retried_once(tmp_pa
     assert listing_calls["n"] == 2
 
 
+def test_recurring_refresh_archives_only_replaced_versions(tmp_path, data_dir, monkeypatch):
+    from backend import portal
+
+    monkeypatch.setenv("ACME_API_KEY", "team-token")
+    monkeypatch.setenv("ACME_PORTAL_BASE_URL", "https://portal.example")
+    archive = tmp_path / "archive"
+    monkeypatch.setattr(portal, "ARCHIVE_ROOT", archive)
+    archive.mkdir()
+    (archive / "files.json").write_text('{"previous":true}')
+    target = "acme/erp/stock_snapshot.csv"
+    stock = data_dir / target
+    downloads = []
+
+    def handler(request):
+        if request.url.path == "/api/v1/files":
+            return httpx.Response(200, json={"files": _listing_for(data_dir)})
+        rel = request.url.path.removeprefix("/api/v1/files/")
+        downloads.append(rel)
+        return httpx.Response(200, content=(data_dir / rel).read_bytes())
+
+    svc = Service(connect(tmp_path / "portal.sqlite"), _portal_settings(tmp_path, data_dir))
+    transport = httpx.MockTransport(handler)
+    def refresh():
+        return svc._refresh_portal(transport=transport)["lastRefresh"]["result"]
+
+    assert refresh() == "updated"
+    downloads.clear()
+    assert refresh() == "unchanged"
+    assert not downloads and not (archive / "snapshots").exists()
+    versions = []
+    for old, new in [("31000", "30000"), ("30000", "29000")]:
+        versions.append(stock.read_bytes())
+        stock.write_text(stock.read_text().replace(old, new))
+        assert refresh() == "updated"
+    assert downloads == [target, target]
+    snapshots = sorted((archive / "snapshots").iterdir())
+    assert [(s / target).read_bytes() for s in snapshots] == versions
+    assert all((s / "files.json").read_text() == '{"previous":true}' for s in snapshots)
+
+
 def test_a_portal_outage_keeps_the_prior_snapshot_and_local_reload_still_works(tmp_path, data_dir, monkeypatch):
     monkeypatch.setenv("ACME_API_KEY", "team-token")
     monkeypatch.setenv("ACME_PORTAL_BASE_URL", "https://portal.example")

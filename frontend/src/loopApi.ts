@@ -164,7 +164,35 @@ async function call<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: un
 
 const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
 
+/** GET /api/loop/mail: every supplier-loop email and reply, newest first (Emails and Replies pages). */
+export interface LoopMailSend {
+  id: string;
+  caseId: string;
+  title: string;
+  supplier: string | null;
+  recipient: string;
+  subject: string;
+  status: 'sent' | 'simulated' | 'delivery_unknown';
+  approvedBy: string;
+  sentAt: string;
+}
+
+export interface LoopMailReply {
+  id: string;
+  caseId: string;
+  title: string;
+  supplier: string | null;
+  sender: string;
+  subject: string | null;
+  receivedAt: string;
+  summary: string | null;
+  body: string;
+  origin: string;
+  pendingUpdateId: string | null;
+}
+
 export const loopApi = {
+  mail: () => call<{ sends: LoopMailSend[]; replies: LoopMailReply[] }>('GET', '/mail'),
   list: () => call<{ cases: LoopCaseSummary[]; mode: string }>('GET', '/cases'),
   get: (id: string) => call<LoopCase>('GET', c(id)),
   options: (id: string) => call<LoopCase>('POST', `${c(id)}/options`),

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+os.environ.setdefault("MAIL_WATCH", "0")  # tests never start the background Gmail watch
+os.environ.setdefault("LOOP_BACKGROUND", "0")  # nor the supplier loop's background reader
 sys.path.insert(0, str(ROOT))
 
 from tests import synthetic_acme as synth  # noqa: E402

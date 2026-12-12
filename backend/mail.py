@@ -23,9 +23,9 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from email.utils import parseaddr, parsedate_to_datetime
+from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,6 +76,17 @@ class ReplyMessage:
     body: str  # quoted history stripped, capped at EXCERPT_LIMIT characters; "" when no text body
     recipient: str = ""  # bare address from the To header, when present
     to: str = ""  # the To header as Gmail shows it (for the SQLite copy of the message)
+
+
+@dataclass(frozen=True)
+class ContactMessage:
+    message_id: str
+    thread_id: str | None
+    rfc_message_id: str | None
+    direction: Literal["sent", "received"]
+    at: str | None
+    subject: str
+    body: str
 
 
 ToolCaller = Callable[[str, dict[str, Any]], tuple[bool, str]]
@@ -167,7 +178,7 @@ def parse_message(text: str) -> dict[str, str]:
     headers: dict[str, str] = {}
     for line in head.splitlines():
         key, sep, value = line.partition(":")
-        if sep and key.strip() in ("Message ID", "Subject", "From", "Date", "To"):
+        if sep and key.strip() in ("Message ID", "Message-ID", "Subject", "From", "Date", "To", "Cc"):
             headers.setdefault(key.strip(), value.strip())
     body = rest.split("\n--- ATTACHMENTS ---", 1)[0] if marker else ""
     if body.strip() == "[No text/plain body found]":
@@ -191,14 +202,17 @@ def strip_quoted(body: str) -> str:
     return "\n".join(kept).strip()[:EXCERPT_LIMIT]
 
 
-def _local_iso(date_header: str) -> str | None:
+def _mail_date(date_header: str) -> datetime | None:
     try:
         parsed = parsedate_to_datetime(date_header)
     except (TypeError, ValueError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(LOCAL_TZ).strftime("%Y-%m-%dT%H:%M:%S")
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _local_iso(date_header: str) -> str | None:
+    parsed = _mail_date(date_header)
+    return parsed.astimezone(LOCAL_TZ).strftime("%Y-%m-%dT%H:%M:%S") if parsed else None
 
 
 def _epoch(iso: str) -> int:
@@ -246,7 +260,43 @@ class GmailAdapter:
             raise RuntimeError(f"{name} failed: {text[:300]}")
         return text
 
-    def send(self, *, to: str, subject: str, body: str, thread_id: str | None = None) -> SendResult:
+    def search_contact(self, contact_email: str, *, limit: int = 20) -> list[dict[str, str]]:
+        address = _query_value(contact_email)
+        query = f"{{from:{address} to:{address} cc:{address}}}"
+        return parse_search(self._read("search_gmail_messages", {"query": query, "page_size": limit}))[:limit]
+
+    def read_contact_message(self, message_id: str, thread_id: str | None, contact_email: str) -> ContactMessage | None:
+        text = self._read("get_gmail_message_content", {
+            "message_id": message_id, "format": "full", "body_format": "text", "include_headers": True,
+        })
+        msg = parse_message(text)
+        sender = parseaddr(msg.get("From", ""))[1].lower()
+        # Workspace MCP uses a placeholder when a header is missing. Parse each header independently.
+        recipients = {
+            address.lower()
+            for header in ("To", "Cc")
+            for _, address in getaddresses([msg.get(header, "")])
+            if address
+        }
+        mailbox = (self.mailbox or "").lower()
+        contact = contact_email.lower()
+        if sender == mailbox and contact in recipients:
+            direction: Literal["sent", "received"] = "sent"
+        elif sender == contact and mailbox in recipients:
+            direction = "received"
+        else:
+            return None
+        rfc_message_id = msg.get("Message-ID", "")
+        at = _mail_date(msg.get("Date", ""))
+        return ContactMessage(
+            message_id=message_id, thread_id=thread_id or None,
+            rfc_message_id=rfc_message_id if re.fullmatch(r"<[^<>\s]+@[^<>\s]+>", rfc_message_id) else None,
+            direction=direction, at=at.astimezone(LOCAL_TZ).isoformat(timespec="seconds") if at else None,
+            subject=msg.get("Subject", ""), body=msg.get("body", "")[:20_000],
+        )
+
+    def send(self, *, to: str, subject: str, body: str, thread_id: str | None = None,
+             in_reply_to: str | None = None, include_signature: bool = True) -> SendResult:
         """One send_gmail_message call. With thread_id the message is a reply in that thread (a reminder)."""
         # Everything before the tool request is a refusal: nothing has reached Gmail yet.
         if any(ch in value for value in (to, subject) for ch in "\r\n"):
@@ -255,8 +305,14 @@ class GmailAdapter:
         if not address or "@" not in address or "," in to:
             raise MailNotConfigured("the message could not be built: the recipient is not one address")
         try:
-            is_error, text = self._call("send_gmail_message", {"to": to, "subject": subject, "body": body, "body_format": "plain",
-                                                       **({"thread_id": thread_id} if thread_id else {})})
+            arguments: dict[str, Any] = {"to": to, "subject": subject, "body": body, "body_format": "plain"}
+            if thread_id:
+                arguments["thread_id"] = thread_id
+            if in_reply_to:
+                arguments["in_reply_to"] = in_reply_to
+            if not include_signature:
+                arguments["include_signature"] = False
+            is_error, text = self._call("send_gmail_message", arguments)
         except McpUnavailable as exc:
             raise MailNotConfigured(str(exc)) from exc
         except MailNotConfigured:

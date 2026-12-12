@@ -1,0 +1,127 @@
+.contacts-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.8fr) minmax(0, 2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.contacts-layout > .panel { min-width: 0; }
+.contacts-panel-pad { padding: 16px 20px; }
+.contacts-panel-pad h2 { font-size: 19px; line-height: 1.25; }
+.contacts-directory-head,
+.contacts-state,
+.contacts-inbox-content,
+.contacts-compose {
+  display: grid;
+  gap: 12px;
+}
+
+.contacts-search,
+.contacts-compose .field-block {
+  display: grid;
+  gap: 5px;
+}
+
+.contacts-search > span,
+.contacts-compose .field-block > span {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.contacts-directory-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.contacts-directory-list > li + li { border-top: 1px solid var(--rule); }
+.contacts-contact {
+  display: grid;
+  width: 100%;
+  padding: 12px 20px;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.contacts-contact:hover { background: var(--hover); }
+.contacts-contact:focus-visible { outline-offset: -4px; }
+.contacts-contact[aria-pressed='true'] {
+  border-inline-start-color: var(--blue);
+  background: var(--mist);
+}
+
+.contacts-contact-name { font-weight: 700; }
+.contacts-company { overflow-wrap: anywhere; }
+.contacts-inbox-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.contacts-inbox-head p { margin: 4px 0 0; }
+.contacts-address { overflow-wrap: anywhere; }
+.contacts-mail-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.contacts-mail-tools .contacts-search { flex: 1 1 16rem; }
+.contacts-compose {
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--mist);
+}
+
+.contacts-compose h3 { margin: 0; font-size: 16px; }
+.contacts-compose p,
+.contacts-inbox-content > p { margin: 0; }
+.contacts-compose textarea { resize: vertical; }
+.contacts-compose-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.contacts-threads { display: grid; gap: 8px; }
+.contacts-thread {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.contacts-thread > summary {
+  padding: 11px 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.contacts-thread > summary > span { margin-inline-start: 8px; }
+.contacts-thread[open] > summary { border-bottom: 1px solid var(--rule); }
+.contacts-thread-content { display: grid; justify-items: start; gap: 8px; padding: 12px; }
+.contacts-message {
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mist);
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.contacts-message header { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.contacts-message h4 { margin: 6px 0 0; }
+.contacts-message p { margin: 6px 0 0; white-space: pre-wrap; }
+.contacts-received { color: var(--sea); }
+
+@media (max-width: 720px) {
+  .contacts-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .contacts-directory-list { max-height: 15rem; overflow-y: auto; }
+  .contacts-panel-pad { padding: 12px 14px; }
+  .contacts-contact { padding-inline: 14px; }
+}
