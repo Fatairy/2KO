@@ -1,1 +1,4 @@
 design/prototype/local-pages/
+
+# local MCP config with OAuth secrets
+.mcp.json
