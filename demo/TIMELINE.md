@@ -48,3 +48,10 @@ Text status: ✅ we have it (old promo, `~/Downloads/promo/vo/lines.txt`) · ✏
 - The cut:
   - trim the clips to the lengths above;
   - add a slow zoom on the screen clips so they match the old footage, which is cropped closer.
+
+## Changes, 12 Dec (evening)
+
+- After the hook, the verse voice says "I'll leave you with my colleague." The rest is narrated in **ash**, the old promo's voice. The hook is cut at 16.9 s, so PROCUREMENT is still on screen for the hand-over.
+- Pillar 3 is cut after its first two sources (stock row, shipment row). The PO/OC case was already in pillar 2, and the end felt like too much traceability.
+- Added back the old promo's "What to do next" loop (old 1:37–2:17, lines 10–12): the drafted chase, Approve & send, the reply read automatically, before/after forecast, the final approval.
+- No background music; soft effects after the hook. Length 3:34.

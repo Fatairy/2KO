@@ -18,14 +18,22 @@ PARTS = OUT / "v4-parts"
 OLD = Path.home() / "Downloads" / "promo" / "keel-promo-draft.mp4"
 HOOK = ROOT / "design" / "hook" / "out" / "hook-verse-stickers.mp4"
 CLIP = {n: OUT / f"{n}.mp4" for n in ("pillar1", "p1b", "p2", "p3")}
-VOICE, MODEL = "verse", "gpt-4o-mini-tts"
-INSTRUCTIONS = ("Calm, crisp, confident product-launch tone; clear and unhurried, no hype. "
-                "Say 'Keel' like a ship's keel and 'SAP' as S-A-P.")
+MODEL = "gpt-4o-mini-tts"
+# The hook's voice (verse) hands over to the old promo's narrator (ash, its own instructions).
+VOICES = {
+    "verse": "Deadpan, warm, slightly amused, like the end of a TV ad. Short and natural.",
+    "ash": ("Speak with a calm, crisp, authoritative European B2B product-launch tone—clear, unhurried, "
+            "natural phrasing without hype or exclamation. Pronounce 'Keel' cleanly like a ship's keel, "
+            "and 'SAP' as S-A-P."),
+}
+NARRATOR = "ash"
+HOOK_CUT = 16.9   # the hook's voice ends at 16.55; PROCUREMENT starts fading at 17.0
 LEAD, TAIL = 0.35, 0.55  # silence before and after each line
 MAX_SPEED = 1.35  # the most a screen clip is sped up to fit its line
 
-# (picture pieces [(source, in, out)], voice line). A piece shorter than its line holds its last frame.
+# (picture pieces [(source, in, out)], voice line[, voice]). A piece shorter than its line holds its last frame.
 SEGMENTS = [
+    ([("hook", HOOK_CUT - 0.05, HOOK_CUT)], "I'll leave you with my colleague.", "verse"),
     ([("old", 0.0, 6.27)], "Every morning starts the same way: detective work."),
     ([("old", 6.27, 13.87)], "Buyers spend two hours cross-checking SAP, their inbox, and PDF order confirmations."),
     ([("old", 13.87, 21.48)], "Logistics planners spend ninety minutes copying carrier ETAs into spreadsheet version thirty-eight."),
@@ -37,7 +45,11 @@ SEGMENTS = [
     ([("p1b", 16.5, 19.0), ("p1b", 25.0, 33.4)], "One click, and Keel drafts the mail to the supplier. Nothing leaves until you press Approve and send."),
     ([("p2", 0.0, 23.5)], "Sources disagree? Keel doesn't pick one in secret. It shows both claims side by side, each with its source: the SAP row, the box in the supplier's PDF. Not sure? Ask the supplier, and the mail icon tracks the reply."),
     ([("p2", 23.5, 40.8)], "Even mistakes on paper: SAP booked eighty thousand, the delivery note says eight. You decide, and Keel records who, when and why."),
-    ([("p3", 0.0, 22.2)], "Hundreds of documents, and every number is traceable: click it, and you see the row, the line or the box it came from. No claim without proof. Nothing hidden."),
+    ([("p3", 0.0, 11.6)], "Hundreds of documents, and every number is traceable: click it, and you see the row or the line it came from. No claim without proof."),
+    # What to do next: the old promo's approval loop (draft, approve, reply, before/after, decision)
+    ([("old", 97.0, 112.4)], "And every person we interviewed drew the same line: software can prepare the work, but a person presses the button. Keel drafts the supplier chase with the exact order, quantity, and dock date—and waits at one clear approval gate."),
+    ([("old", 112.4, 129.0)], "Nothing leaves until the buyer clicks Approve and send. When the supplier replies by email, Keel reads it automatically, parses the new delivery beside the original message, and previews the before-and-after forecast on one chart."),
+    ([("old", 129.0, 136.6)], "One final approval lifts the week back above zero and saves who decided, when, and why."),
     ([("old", 156.0, 165.4)], "Every number backed by proof. Every move approved by you. Keel: keep every part above zero."),
 ]
 
@@ -60,12 +72,13 @@ def load_env():
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def voice(text: str) -> Path:
-    path = VO / f"{hashlib.sha1(f'{VOICE}|{INSTRUCTIONS}|{text}'.encode()).hexdigest()[:12]}.wav"
+def voice(text: str, who: str = NARRATOR) -> Path:
+    instructions = VOICES[who]
+    path = VO / f"{hashlib.sha1(f'{who}|{instructions}|{text}'.encode()).hexdigest()[:12]}.wav"
     if not path.exists():
         from openai import OpenAI
         load_env()
-        resp = OpenAI().audio.speech.create(model=MODEL, voice=VOICE, input=text, instructions=INSTRUCTIONS,
+        resp = OpenAI().audio.speech.create(model=MODEL, voice=who, input=text, instructions=instructions,
                                             response_format="wav")
         path.write_bytes(resp.content)
         print("voiced:", text[:50])
@@ -73,11 +86,11 @@ def voice(text: str) -> Path:
 
 
 def src(name):
-    return OLD if name == "old" else CLIP[name]
+    return {"old": OLD, "hook": HOOK}.get(name) or CLIP[name]
 
 
-def segment(i, pieces, text) -> Path:
-    vo = voice(text)
+def segment(i, pieces, text, who=NARRATOR) -> Path:
+    vo = voice(text, who)
     said = max(LEAD + duration(vo) + TAIL, 2.0)
     pics = sum(b - a for _, a, b in pieces)
     speed = min(max(pics / said, 1.0), MAX_SPEED)   # a long clip plays a bit faster to meet its line...
@@ -103,11 +116,11 @@ def main():
     VO.mkdir(parents=True, exist_ok=True)
     PARTS.mkdir(parents=True, exist_ok=True)
     hook = PARTS / "s00-hook.mp4"
-    run("ffmpeg", "-y", "-loglevel", "error", "-i", str(HOOK), "-vf", "fps=30,scale=1920:1080,setsar=1,format=yuv420p",
+    run("ffmpeg", "-y", "-loglevel", "error", "-t", str(HOOK_CUT), "-i", str(HOOK), "-vf", "fps=30,scale=1920:1080,setsar=1,format=yuv420p",
         "-af", "aformat=sample_rates=48000:channel_layouts=stereo", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
         "-c:a", "aac", "-b:a", "192k", str(hook))
     made = [(hook, {"pieces": [["hook", 0, duration(hook)]], "speed": 1.0})]
-    made += [segment(i + 1, p, t) for i, (p, t) in enumerate(SEGMENTS)]
+    made += [segment(i + 1, *seg) for i, seg in enumerate(SEGMENTS)]
     parts = [m[0] for m in made]
     lst = PARTS / "list.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))

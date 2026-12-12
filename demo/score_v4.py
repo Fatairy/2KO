@@ -19,7 +19,7 @@ from score import vo_envelope, warm_ambient_bed  # noqa: E402
 SR = 48000
 HOOK = {"cards": [0.5, 3.2, 5.77, 8.25], "drop": 11.86, "land1": 12.31, "land2": 12.81}  # design/hook/hook.html
 MUSIC_GAIN = 0.0    # Karim, 12 Dec: no background music
-MUSIC_FROM = 17.5   # where the pad would start (after the hook)
+MUSIC_FROM = 16.9   # end of the hook (HOOK_CUT in build_v4.py)
 QUIET = 0.45        # sound effects after the hook, kept soft; the hook's PRN drop stays as is
 SFX_GAIN = 0.6
 
@@ -33,7 +33,7 @@ def sfx_events(parts):
     for p in parts[1:]:
         start, speed, at = p["start"], p["speed"], 0.0
         name = p["part"]
-        if name == "s01.mp4":
+        if p["pieces"][0][0] == "old" and p["pieces"][0][1] == 0.0:   # into the promo
             ev.append((start, "whoosh", 0.5))
         for src, a, b in p["pieces"]:
             if src == "old":
@@ -41,7 +41,7 @@ def sfx_events(parts):
             elif at == 0:
                 ev.append((start, "whoosh", 0.45))   # into a screen clip
             at += (b - a) / speed
-    keel = next(p for p in parts if p["part"] == "s06.mp4")["start"]   # "Meet Keel" card
+    keel = next(p for p in parts if p["pieces"][0][1] == 44.25)["start"]   # "Meet Keel" card
     end = parts[-1]["start"]
     ev += [(keel + 0.2, "chime", 0.8), (end + 0.2, "sub", 0.6), (end + 0.25, "chime", 0.9)]
     return ev
