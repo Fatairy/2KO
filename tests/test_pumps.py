@@ -92,6 +92,17 @@ def test_truck_slot_makes_a_port_container_certain():
     assert result["decisions"] == []
 
 
+def test_supplier_confirmed_arrival_is_certain():
+    # A person accepted the supplier's reply in the loop: the container is certain on the confirmed day.
+    result = pumps.compute(_mini_inputs(2_900), confirmed={"SHP-1": {"date": "2026-12-15", "evidenceIds": ["ev:reply"]}})
+    a = pumps.detail_view(result, "FG-A")
+    assert all(d["state"] == "certain" for d in a["days"])
+    [d] = a["parts"][0]["deliveries"]
+    assert (d["day"], d["certain"], d["how"]) == ("2026-12-15", True, "supplier confirmed 2026-12-15")
+    assert "ev:reply" in d["evidenceIds"]
+    assert result["decisions"] == []
+
+
 def test_failed_lot_is_not_usable():
     holds = [{"grNumber": "3", "text": "Lot does not meet AQL.", "locator": "acme/receiving/P/inspection_report_3.pdf"}]
     result = pumps.compute(_mini_inputs(2_900), holds=holds)

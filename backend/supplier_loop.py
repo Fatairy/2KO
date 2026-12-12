@@ -691,7 +691,9 @@ class Loop:
     def mail_states(self) -> dict[str, Any]:
         """Mail state keyed by PO line and by shipment, for the timeline (session D)."""
         out: dict[str, dict[str, Any]] = {"poLines": {}, "shipments": {}}
-        for cid in case_ids(self.erp):
+        # Listed cases, plus any case the timeline opened itself (an unconfirmed shipment chased from its pin).
+        active = [r[0] for r in self.conn.execute("SELECT DISTINCT case_id FROM loop_drafts ORDER BY case_id")]
+        for cid in dict.fromkeys(case_ids(self.erp) + active):
             st = self.mail_state(cid)
             if st is None:
                 continue

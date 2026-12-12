@@ -118,8 +118,12 @@ def compute(
     allocation: dict[str, list[str]] | None = None,
     captured_at: str = "",
     horizon_workdays: int = HORIZON_WORKDAYS,
+    confirmed: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Per-pump runway for the plan horizon.
+
+    confirmed: {shipmentId: {"date": "YYYY-MM-DD", "evidenceIds": [...]}}, an arrival date a person accepted from the
+    supplier's reply (supplier loop). Such a delivery counts as certain on that date.
 
     allocation: {materialId: [productId, ...]} serves a shared part to pumps in that order (a preview of an
     allocation decision). Returns {"asOf", "days", "pumps": {id: {...}}, "parts": {id: {...}},
@@ -231,6 +235,9 @@ def compute(
         if ship["dest_site"] != plant or ship["eta"] is None or ship["status"].lower() in DONE:
             continue
         arrival, certain, how = _arrival(ship, plant)
+        conf = (confirmed or {}).get(ship["shipment_id"])
+        if conf and conf.get("date"):
+            arrival, certain, how = date.fromisoformat(conf["date"][:10]), True, f"supplier confirmed {conf['date'][:10]}"
         if arrival is None:
             continue
         candidates.append((arrival, ship, certain, how))
@@ -272,7 +279,7 @@ def compute(
                 "how": how,
                 "poLines": lines,
                 "supplierId": ship["supplier_id"],
-                "evidenceIds": [ship_ev, *po_ev],
+                "evidenceIds": [ship_ev, *po_ev, *((confirmed or {}).get(ship["shipment_id"]) or {}).get("evidenceIds", [])],
             })
 
     # Peg supply to the plan per part: certain first, then unconfirmed --------------------------

@@ -3,14 +3,15 @@ import { api, type CaseList } from './api';
 import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
 import { LineBoard } from './QueuePage';
 import { PumpsPage } from './PumpsPage';
+import { TimelinePage } from './timeline/TimelinePage';
 import { TokenProvider } from './operatorToken';
 import { ClaimConflictsPage, isOpen, useClaimConflicts } from './claimConflicts';
 import { countsOf, EmailsPage, HistoryPage, HomePage, RepliesPage, ROLES, SettingsPage, ShipmentsPage, SourcesPage, useDetails, useRole } from './pages';
 
-type Page = 'home' | 'parts' | 'pumps' | 'conflicts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
+type Page = 'home' | 'timeline' | 'parts' | 'pumps' | 'conflicts' | 'shipments' | 'emails' | 'replies' | 'sources' | 'history' | 'settings';
 type Route = { page: Page; caseId: string | null; conflictId?: string | null };
 
-const PAGES: Page[] = ['home', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
+const PAGES: Page[] = ['home', 'timeline', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies', 'sources', 'history', 'settings'];
 
 /** Hash routing keeps the open page across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
@@ -44,6 +45,7 @@ export function App() {
 
 const TITLES: Record<Page, string> = {
   home: 'Home',
+  timeline: 'Timeline',
   parts: 'Parts',
   pumps: 'Pumps',
   conflicts: 'Conflicts',
@@ -57,7 +59,7 @@ const TITLES: Record<Page, string> = {
 
 const NAV: { label: string; items: Page[] }[] = [
   { label: '', items: ['home'] },
-  { label: 'Work', items: ['parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies'] },
+  { label: 'Work', items: ['timeline', 'parts', 'pumps', 'conflicts', 'shipments', 'emails', 'replies'] },
   { label: 'Records', items: ['sources', 'history'] },
 ];
 
@@ -66,6 +68,8 @@ function NavIcon({ page }: { page: Page }) {
   switch (page) {
     case 'home':
       return <svg {...common}><path d="M2.5 7.2 8 2.8l5.5 4.4V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5Z" /></svg>;
+    case 'timeline':
+      return <svg {...common}><path d="M2 4h5M2 8h9M2 12h6" /><circle cx="12.5" cy="4" r="1.4" /><path d="M14 12.5h-3" /></svg>;
     case 'parts':
       return <svg {...common}><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M5 11V8M8 11V5.5M11 11V9" /></svg>;
     case 'pumps':
@@ -155,7 +159,12 @@ function Shell() {
   };
 
   let body;
-  switch (route.page) {
+  // Raj's home is the shortage timeline (Karim: "this is the main feature").
+  const page: Page = route.page === 'home' && role === 'raj' ? 'timeline' : route.page;
+  switch (page) {
+    case 'timeline':
+      body = <TimelinePage />;
+      break;
     case 'parts':
       body = <LineBoard list={list} listError={listError} mode={mode} onListChanged={loadList} caseId={route.caseId} details={details} />;
       break;
@@ -228,7 +237,7 @@ function Shell() {
       </aside>
       <div className="workspace">
         <header className="topbar">
-          <p className="topbar-title">{TITLES[route.page]}</p>
+          <p className="topbar-title">{TITLES[page]}</p>
           <p className="topbar-meta">
             <span>{plant}</span>
             {week && <span>Week {week}</span>}

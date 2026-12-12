@@ -9,8 +9,10 @@ Modes
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import secrets
+import sqlite3
 import sys
 import threading
 from collections.abc import Iterator
@@ -463,7 +465,19 @@ def _pump_result(settings: Settings, svc: Service | None, allocate: str | None) 
     holds_key = f"holds|{settings.data_dir}|{settings.plant}"
     if holds_key not in _pump_inputs_cache:
         _pump_inputs_cache[holds_key] = pumps.read_holds(settings.data_dir, settings.plant)
-    return pumps.compute(inputs, holds=_pump_inputs_cache[holds_key], allocation=allocation, captured_at=inputs.get("plan_start", ""))
+    return pumps.compute(inputs, holds=_pump_inputs_cache[holds_key], allocation=allocation, captured_at=inputs.get("plan_start", ""),
+                         confirmed=_confirmed_arrivals(svc))
+
+
+def _confirmed_arrivals(svc: Service | None) -> dict[str, dict[str, Any]]:
+    """Arrival dates a person accepted from a supplier's reply (supplier loop state), by shipment."""
+    if svc is None:
+        return {}
+    try:
+        rows = svc.conn.execute("SELECT subject_id, value, evidence_ids_json FROM loop_state WHERE subject_type = 'shipment' AND field = 'eta'").fetchall()
+    except sqlite3.OperationalError:  # no supplier-loop tables in this database
+        return {}
+    return {r[0]: {"date": str(r[1]), "evidenceIds": json.loads(r[2] or "[]")} for r in rows}
 
 
 _app: FastAPI | None = None
