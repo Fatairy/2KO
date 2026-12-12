@@ -60,6 +60,7 @@ Folder: `frontend/`.
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
+| Design: look, UX rules, components + clickable prototype | ✅ | Karim L (design session) | `experiment` | `design/DESIGN.md` + `design/prototype/index.html` (real W51 cases; render pages locally first). Build the screens below from it |
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |
