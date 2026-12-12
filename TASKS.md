@@ -89,6 +89,7 @@ Folder: `frontend/`.
 | V12 pump and part widgets | ✅ | parts-ui | `ui/harbour-update` | dae10d2 overview Home, Pumps runway and Parts timeline. Build, 36 API tests, 5 widths, source and workflow checks passed. |
 | Merge V12 Harbour update | ✅ | parts-ui | `main` | Merged a1f550e; frontend build and clean suite (271 passed, 22 skipped). |
 | Main workspace | ✅ | parts-ui | `main` | App checkout on main, status-board isolated via 0d93507. Build and live API verified. |
+| Portal refresh unauthorized | 🔧 | parts-ui | `main` | Verify portal configuration and refresh failure with redacted diagnostics. |
 | Dim glass background | ✅ | parts-ui | `ui/parts-view` | Muted slate backdrop, checked light desktop and dark mobile. Build passed. |
 | Integrate Harbour UI | ✅ | parts-ui | `integrate/harbour-ui` | Merged 0579b9e. Build, replay UI and clean suite (266 passed, 22 skipped) verified. Four local snapshot Pumps failures reproduced on pre-merge main. |
 | Clara: rule-check findings | ⬜ | | | |
