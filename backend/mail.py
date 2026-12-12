@@ -74,6 +74,7 @@ class ReplyMessage:
     received_at: str  # Europe/Berlin local time, ISO seconds, no offset (same as pasted replies)
     subject: str
     body: str  # quoted history stripped, capped at EXCERPT_LIMIT characters; "" when no text body
+    to: str = ""  # the To header as Gmail shows it (for the SQLite copy of the message)
 
 
 ToolCaller = Callable[[str, dict[str, Any]], tuple[bool, str]]
@@ -244,7 +245,8 @@ class GmailAdapter:
             raise RuntimeError(f"{name} failed: {text[:300]}")
         return text
 
-    def send(self, *, to: str, subject: str, body: str) -> SendResult:
+    def send(self, *, to: str, subject: str, body: str, thread_id: str | None = None) -> SendResult:
+        """One send_gmail_message call. With thread_id the message is a reply in that thread (a reminder)."""
         # Everything before the tool request is a refusal: nothing has reached Gmail yet.
         if any(ch in value for value in (to, subject) for ch in "\r\n"):
             raise MailNotConfigured("the message could not be built: a header contains a line break")
@@ -252,7 +254,8 @@ class GmailAdapter:
         if not address or "@" not in address or "," in to:
             raise MailNotConfigured("the message could not be built: the recipient is not one address")
         try:
-            is_error, text = self._call("send_gmail_message", {"to": to, "subject": subject, "body": body, "body_format": "plain"})
+            is_error, text = self._call("send_gmail_message", {"to": to, "subject": subject, "body": body, "body_format": "plain",
+                                                       **({"thread_id": thread_id} if thread_id else {})})
         except McpUnavailable as exc:
             raise MailNotConfigured(str(exc)) from exc
         except MailNotConfigured:
@@ -267,7 +270,7 @@ class GmailAdapter:
         if not found:
             raise DispatchUnknown("the Gmail MCP server returned no message id; outcome unknown")
         message_id = found.group(1)
-        return SendResult(message_id=message_id, thread_id=self._thread_of(message_id, to, subject))
+        return SendResult(message_id=message_id, thread_id=thread_id or self._thread_of(message_id, to, subject))
 
     def _thread_of(self, message_id: str, to: str, subject: str) -> str:
         """Best effort: the send tool returns no thread id. A failure here never changes the send."""
@@ -309,7 +312,7 @@ class GmailAdapter:
                 continue  # unreadable headers: not attributable, leave it in the mailbox
             replies.append(ReplyMessage(
                 message_id=row["id"], thread_id=row.get("thread_id", ""), sender=address, received_at=received,
-                subject=msg.get("Subject", ""), body=strip_quoted(msg.get("body", ""))))
+                subject=msg.get("Subject", ""), body=strip_quoted(msg.get("body", "")), to=msg.get("To", "")))
         return replies
 
 

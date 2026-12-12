@@ -365,3 +365,27 @@ def test_sync_is_live_only(tmp_path, data_dir):
     client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
     r = client.post(f"/api/cases/{CARTON_ID}/replies/sync", json={"sendId": "snd-x"}, headers=AUTH)
     assert r.status_code == 409 and r.json()["code"] == "live_only"
+
+
+# ---------------------------------------------------------------- supplier loop additions (checkpoint E)
+
+def test_a_reminder_is_sent_in_the_thread_and_skips_the_lookup():
+    caller = FakeCaller(send_gmail_message=(False, "Email sent! Message ID: m-2"))
+    result = adapter(caller).send(to="s@example.invalid", subject="Re: PO", body="b", thread_id="t-9")
+    assert (result.message_id, result.thread_id) == ("m-2", "t-9")
+    assert caller.calls[0][1]["thread_id"] == "t-9" and caller.count("search_gmail_messages") == 0
+
+
+def test_a_first_send_carries_no_thread_id():
+    caller = FakeCaller(send_gmail_message=(False, "Email sent! Message ID: m-1"),
+                        search_gmail_messages=(False, search_text(("m-1", "t-1", "PO", "agent", "Sat, 12 Dec 2026 10:00:00 +0000"))))
+    adapter(caller).send(to="s@example.invalid", subject="PO", body="b")
+    assert "thread_id" not in caller.calls[0][1]
+
+
+def test_list_replies_keeps_the_to_header():
+    caller = FakeCaller(
+        search_gmail_messages=(False, search_text(("r-1", "t-1", "Re: PO", "s@example.invalid", "Sat, 12 Dec 2026 10:50:31 +0000"))),
+        get_gmail_message_content=(False, message_text("r-1", "Re: PO", "Kim <s@example.invalid>", "Sat, 12 Dec 2026 10:50:31 +0000", "Confirmed.")))
+    reply = adapter(caller).list_replies(chase_reference="PO", sender="s@example.invalid", since="2026-12-12T11:00:00")[0]
+    assert reply.to == "agent@example.invalid" and reply.body == "Confirmed."
