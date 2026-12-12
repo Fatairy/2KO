@@ -36,9 +36,9 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **66 passed** in about 1.2 s |
-| `.venv/bin/python -m pytest -q tests/test_radar.py` | 21 passed |
-| `.venv/bin/python -m pytest -q tests/test_api.py` | 23 passed |
+| `.venv/bin/python -m pytest -q` | **69 passed** in about 1.2 s |
+| `.venv/bin/python -m pytest -q tests/test_radar.py` | 23 passed |
+| `.venv/bin/python -m pytest -q tests/test_api.py` | 24 passed |
 | `.venv/bin/python -m pytest -q tests/test_adapters.py` | 15 passed |
 | `.venv/bin/python -m pytest -q tests/test_real_snapshot.py` | 7 passed (uses ./acme-data; skipped when absent) |
 | `.venv/bin/python tests/replay_walkthrough.py` | All checks passed on the real snapshot (Section 3) |
@@ -50,7 +50,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (Section 5) |
 | Browser run in Chrome against `127.0.0.1:8000` in replay mode | Completed; restart verified; GIF exported (Section 8) |
 
-Test counts by area: radar 21, API and workflow 23, adapters 15, real-snapshot 7.
+Test counts by area: radar 23, API and workflow 24, adapters 15, real-snapshot 7.
 
 Test files: `tests/test_radar.py`, `tests/test_api.py`, `tests/test_adapters.py`, `tests/test_real_snapshot.py`, `tests/conftest.py`, `tests/synthetic_acme.py`, `tests/build_contracts.py`, `tests/replay_walkthrough.py`, `tests/live_smoke.py`.
 
@@ -86,7 +86,9 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | 2. Identical duplicate stock lot counts once; conflicting quantities make the stock basis unavailable | Covered | `test_identical_duplicate_stock_lot_counts_once`, `test_conflicting_duplicate_stock_lot_is_unavailable` |
 | 2. Missing stock row gives `unavailable` with null shortage metrics | Covered | `test_missing_current_stock_row_is_unavailable` |
 | 2. Blank BOM validity is unknown and makes the case unavailable | Covered (plan §3 rule; not in the §6 list) | `test_blank_bom_validity_is_unknown_and_unavailable` |
-| 2. Receipt-to-installment link, competing allocations, stale closed PO, receipt-cut counting | Partial or not covered | The budget rule exists in `radar.compute`; no test |
+| 2. Two eligible shipments on one PO line are both withheld (balance 20,000) | Covered | `test_two_eligible_shipments_on_one_po_line_are_both_withheld` |
+| 2. A shipment naming a closed PO cannot transfer its quantity | Covered | `test_a_shipment_naming_a_closed_po_cannot_credit_supply` |
+| 2. Receipt-to-installment link and post-cut receipt crediting | Not built | The link branch and receipt crediting are not implemented |
 | 3. ProRotor status conflict queued with both claims; selecting a status changes no supply | Covered | `test_status_conflict_is_attached_…`, `test_selecting_a_status_claim_…`; walkthrough step 4 |
 | 3. Housing port ETA with PO promise yields no dock credit | Partial | Port-only rule covered (`test_port_arrival_gives_no_dock_credit`); housing scenario not in the synthetic data |
 | 3. Earlier tracker observation time turns the conflict into history | Not built | Observation time is always unknown for the tracker |
@@ -95,6 +97,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | 4. Stale case revision refuses review | Covered | `test_a_stale_case_revision_refuses_review` |
 | 4. Changed quantity without a correction fails preview | Covered | `test_preview_rejects_a_quantity_that_differs_without_a_correction` |
 | 4. Paste reply stays `needs_review` without a model; model output must pass the quote check | Covered (API and extraction gate); fabricated-quote path tested only through the gate code | `test_paste_intake_needs_review_and_is_idempotent` |
+| 4. A reply can attach only to a confirmed (sent) send | Covered | `test_a_reply_can_attach_only_to_a_confirmed_send` |
 | 4. Reject and status selection write an event with the same projection revision | Covered | `test_rejecting_a_proposal_leaves_the_projection_revision_alone` |
 | 5. Unsent edit keeps the chase prefix; approval sends once; edit after reservation gives 409 | Covered | `test_draft_carries_the_chase_prefix_and_revisions`, `test_approval_sends_once…` |
 | 5. Reject is terminal; no dispatch | Covered | `test_rejected_draft_is_terminal_and_never_sends` |
@@ -173,7 +176,7 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 - **Milestone rows** show the shipment's source status, and allocation milestones have unknown observation times. The plan expects the observation time where the source provides one.
 - **Approving a draft after a reviewed split returns 409 `allocation_changed`.** This is correct: the draft was made against the earlier allocation. A fresh draft is needed.
 - **Not built:** the tracker observation-time rule (history vs open conflict), the receipt-to-installment link branch, and the housing ETA scenario in the synthetic data.
-- **Test gaps:** the Wednesday and Thursday cutoff scenarios and the zero-stock receipt example are not tested; neither are the stale closed PO case or competing 12,000 allocations.
+- **Test gaps:** the Wednesday and Thursday cutoff scenarios and the zero-stock receipt example are not tested. The Wednesday case needs timed stock snapshots, which the data model does not hold (stock is date-only), and receipt crediting is not built.
 - **Live gates pending:** Gmail send, reconcile, reading; the organizer's real-field decision and the real-data agent step.
 - **Out of scope for the 24-hour MVP:** PDF and OCR, role views, automatic portal sync, SAP write-back.
 

@@ -327,3 +327,17 @@ def test_state_survives_a_restart(tmp_path, data_dir):
     assert after["proposals"][0]["id"] == proposal["id"]
     assert after["working"] == before["working"]
     assert after["lastRefresh"]["result"] == "updated"
+
+
+def test_a_reply_can_attach_only_to_a_confirmed_send(tmp_path, data_dir, monkeypatch):
+    monkeypatch.delenv("GMAIL_TOKEN_FILE", raising=False)
+    monkeypatch.delenv("GMAIL_ACCOUNT_ID", raising=False)
+    client = TestClient(create_app(make_settings(tmp_path, data_dir, mode="live", db="confirm.sqlite")))
+    client.post("/api/data/refresh", json={"source": "local"}, headers=AUTH)
+    draft = new_draft(client)
+    failed = client.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
+    assert failed["send"]["status"] == "failed"
+    body = {"sendId": failed["send"]["id"], "sender": "supplier@example.invalid", "receivedAt": "2026-12-12T09:00:00",
+            "body": "We can deliver on Monday.", "pastedMessageReference": None}
+    r = client.post(f"/api/cases/{CARTON_ID}/replies", json=body, headers=AUTH)
+    assert r.status_code == 409 and r.json()["code"] == "send_not_confirmed"

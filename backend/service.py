@@ -743,6 +743,8 @@ class Service:
             send_row = self._send_row(send_id)
             if send_row["case_id"] != case_id:
                 raise ApiError(422, "send_not_in_case", "the send belongs to another case")
+            if send_row["status"] != "sent":
+                raise ApiError(409, "send_not_confirmed", "a reply can attach only to a confirmed send")
             alloc = self._allocation_in_case(case_id, send_row["allocation_id"])
         fingerprint = _sha("paste", case_id, sender.strip().lower(), received_at[:16], _norm_text(body))
         existing = self.conn.execute("SELECT id FROM proposals WHERE case_id = ? AND fingerprint = ?", (case_id, fingerprint)).fetchone()

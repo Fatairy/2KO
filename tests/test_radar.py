@@ -224,3 +224,37 @@ def test_evidence_ids_are_deterministic_and_resolve(data_dir):
     assert set(out["evidence"]) == set(again["evidence"])
     carton = out["cases"][CARTON_ID]
     assert all(eid in out["evidence"] for eid in carton["evidenceIds"])
+
+
+def test_two_eligible_shipments_on_one_po_line_are_both_withheld(data_dir):
+    """Two shipments cannot credit one PO line twice: the line's balance is 20,000."""
+    path = data_dir / "acme/erp/open_shipments.csv"
+    rows = list(csv.reader(path.open(encoding="utf-8")))
+    header, body = rows[0], rows[1:]
+    copy = next(r for r in body if r[0] == "SHP-S-287")
+    second = list(copy)
+    second[0] = "SHP-S-288"
+    second[header.index("eta")] = "2026-12-13"
+    body.append(second)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([header, *body])
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    lines = [a for a in carton["allocations"] if a["poLineId"] == f"{synth.PO_CARTON}/1"]
+    assert len(lines) == 2
+    assert all(a["status"] == "excluded" and "several shipments" in a["reason"] for a in lines)
+    assert carton["working"]["firstShortDay"] == "2026-12-18"  # no supply credited; Friday is 5,600 short
+
+
+def test_a_shipment_naming_a_closed_po_cannot_credit_supply(data_dir):
+    def close_carton_po(header, body):
+        col = header.index("status")
+        for row in body:
+            if row[0] == synth.PO_CARTON:
+                row[col] = "closed"
+        return body
+
+    rewrite_csv(data_dir / "acme/erp/purchase_orders_2025H2-2026.csv", close_carton_po)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert not [a for a in carton["allocations"] if a["poLineId"] == f"{synth.PO_CARTON}/1"]
+    assert carton["risk"] == "shortage"
+    assert carton["working"]["firstShortDay"] == "2026-12-18"
