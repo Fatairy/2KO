@@ -28,8 +28,8 @@ Folder: `experiments/extraction/`, then the code moves to `backend/core/extracti
 | Price monitoring: cost per document / page / model, running total vs. budget | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | `experiments/extraction/costlog.py` → `tracked(client.responses.create, file=, task=, ...)`; shared log ~/.2ko/openai_costs.jsonl; prices in `openai_prices.json` (verified 12 Dec). Experiments spent $1.49. |
 | Experiment: models and configuration, scored on the answer key | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | 4 models × quote/ids/pdf/ocrtext × detail × prompt, on 19→297 OCs, 60 scans, 2 image-only contracts. Answer key: 3 later-date OC lines (3/3, 0 false). |
 | Pick a winner; write the decision with its numbers | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | **gpt-5.6-luna, effort none, value+quote → local locator v2 (script-first OCR) + quote–value check.** 99.9% on all 297 OCs, 100% on 60 scans and contracts, 100% boxes. All documents ≈ $0.19. Output validates as contracts/core Claims. |
-| Extractor: OCs → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
-| Extractor: contracts + scans → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
+| Extractor: OCs → claims with quote | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` (`python -I backend/core/extraction/cli.py --all`). 297 OCs → 1,569 po_line claims (quantity, unit_price, confirmed date), all values right; check finds exactly the 3 later-date lines. Bundle: `Karim/data/derived/claims_extraction.json` (local). |
+| Extractor: contracts + scans → claims with quote | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | 60 scans (68/68 quantities, WZ 8,000 verified + 80,000 superseded, same ids/boxes as the fixtures) + 6 contracts (validity, Incoterm, payment, Annex A prices). 2 unverified are real catches. Full run $0.14, then cached. Locator is interim for stream 2. |
 
 ## 2. Tracing index
 
@@ -61,8 +61,8 @@ Folder: `frontend/`.
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
 | Design: look, UX rules, components + clickable prototype | ✅ | Karim L (design session) | `experiment` | `design/DESIGN.md` + `design/prototype/index.html` (real W51 cases; render pages locally first). Build the screens below from it |
-| Design: colour palette + visual language for change / conflict / stale / decide / decided | 🔧 | design-palette | `claude/design-palette-395d6a` | 3–4 options side by side in `design/palettes/index.html`, tokens in `PALETTES.md` |
-| Design: timeline UX for shortage matching (3–4 directions, research, recommendation) | 🔧 | design-ux | `claude/design-ux-57e310` | `design/ux/index.html` (switch between directions), `RESEARCH.md`, `OPTIONS.md` |
+| Design: colour palette + visual language for change / conflict / stale / decide / decided | ✅ | design-palette | `claude/design-palette-395d6a` | 4 options in `design/palettes/index.html` (CVD sim, live WCAG); tokens + recommendation (A · Slate & Cobalt) in `design/palettes/PALETTES.md`. Not merged |
+| Design: timeline UX for shortage matching (3–4 directions, research, recommendation) | ✅ | design-ux | `claude/design-ux-57e310` | `design/ux/index.html` (A grid · B projection · C swimlanes · D inbox), `RESEARCH.md`, `OPTIONS.md`. Recommends D (inbox) with B's projection in each card and C's lane for shipments. Not merged |
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |

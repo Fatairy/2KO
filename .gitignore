@@ -3,6 +3,10 @@ acme-data/
 acme-data.zip
 .env
 mcp.json
+design/prototype/local-pages/
+# local MCP config with OAuth secrets
+.mcp.json
+
 # Python bytecode caches
 __pycache__/
 

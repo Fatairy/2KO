@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2KO · Evidence desk (design prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F3F0E8; --panel:#FBFAF6; --sunk:#ECE8DD;
+  --ink:#1B1D1F; --ink2:#5E5A52; --ink3:#8A857A; --rule:#D9D4C7; --rule2:#E6E1D5;
+  --signal:#D9480F; --signal-bg:#FBE9DF;
+  --red:#B42318; --red-bg:#F8E4E1;
+  --amber:#A15C07; --amber-bg:#F6ECD9;
+  --green:#2D6A4F; --green-bg:#E2EEE6;
+  --blue:#274472;
+  --cond:"IBM Plex Sans Condensed",system-ui,sans-serif;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:var(--mono)}
+.lbl{font:600 11px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+
+/* header */
+header{display:flex;align-items:center;gap:20px;padding:0 20px;height:52px;border-bottom:1px solid var(--rule);background:var(--panel);flex:none}
+.brand{font:700 18px/1 var(--cond);letter-spacing:.02em;display:flex;align-items:baseline;gap:10px}
+.brand small{font:500 13px var(--cond);color:var(--ink2);letter-spacing:.06em;text-transform:uppercase}
+.snap{font:12px var(--mono);color:var(--ink2);border-left:1px solid var(--rule);padding-left:20px}
+.roles{display:flex;border:1px solid var(--rule);border-radius:2px;margin-left:auto;overflow:hidden}
+.roles button{border:0;background:transparent;padding:7px 14px;font:600 13px var(--cond);letter-spacing:.03em;border-right:1px solid var(--rule)}
+.roles button:last-child{border-right:0}
+.roles button small{display:block;font:500 10px var(--cond);color:var(--ink3);letter-spacing:.06em;text-transform:uppercase}
+.roles button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.roles button[aria-pressed=true] small{color:#B9B4A8}
+.count{display:flex;align-items:center;gap:8px;font:600 13px var(--cond)}
+.count b{background:var(--signal);color:#fff;font:600 13px var(--mono);padding:3px 8px;border-radius:2px;min-width:26px;text-align:center}
+.safe{font:500 12px var(--cond);letter-spacing:.04em;color:var(--green);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.safe:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+
+/* layout */
+main{flex:1;display:grid;grid-template-columns:300px minmax(520px,1fr) minmax(420px,42%);min-height:0}
+main>section{min-height:0;overflow:auto}
+#queue{border-right:1px solid var(--rule);background:var(--panel)}
+#center{padding:20px 24px 40px}
+#viewer{border-left:1px solid var(--rule);background:var(--sunk);display:flex;flex-direction:column}
+
+/* queue */
+.qhead{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.qitem{display:grid;grid-template-columns:4px 1fr auto;gap:0 12px;width:100%;text-align:left;border:0;border-top:1px solid var(--rule2);background:transparent;padding:11px 14px 11px 0}
+.qitem .bar{grid-row:1/4;border-radius:0 2px 2px 0}
+.qitem.red .bar{background:var(--red)} .qitem.amber .bar{background:var(--amber)} .qitem.orange .bar{background:var(--signal)} .qitem.done .bar{background:var(--green)} .qitem.hist .bar{background:var(--rule)}
+.qitem .k{font:600 10.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.qitem .s{font:500 13px var(--mono);margin-top:2px}
+.qitem .t{font-size:13px;color:var(--ink2);grid-column:2/4;margin-top:2px}
+.qitem .d{font:600 12px var(--mono);align-self:start;color:var(--ink)}
+.qitem.red .d{color:var(--red)} .qitem.amber .d{color:var(--amber)}
+.qitem:hover{background:#F6F4EE}
+.qitem[aria-current=true]{background:#fff;box-shadow:inset 0 0 0 1px var(--ink)}
+.qitem.done .s,.qitem.done .t{color:var(--ink3)}
+.qsec{padding:18px 16px 6px}
+.qempty{padding:10px 16px;color:var(--ink3);font-size:13px}
+
+/* card */
+.eyebrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tag{font:600 10.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;padding:3px 6px;border-radius:2px;border:1px solid currentColor}
+.tag.red{color:var(--red)} .tag.amber{color:var(--amber)} .tag.orange{color:var(--signal)} .tag.green{color:var(--green)} .tag.grey{color:var(--ink2)}
+h1{font:600 26px/1.15 var(--cond);letter-spacing:-.005em;margin:10px 0 6px;max-width:30ch}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:64ch}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:2px}
+.cardsec{padding:16px 18px;border-top:1px solid var(--rule2)}
+.cardsec:first-child{border-top:0}
+.claims{display:grid;grid-template-columns:1fr 64px 1fr;align-items:stretch}
+.claims.three{grid-template-columns:1fr 64px 1fr 1fr}
+.claim{border:1px solid var(--rule);border-radius:2px;padding:12px 14px;text-align:left;background:#fff;position:relative;display:flex;flex-direction:column;gap:6px}
+.claim:hover{border-color:var(--ink3)}
+.claim[aria-pressed=true]{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal)}
+.claim[aria-pressed=true]:after{content:"shown on the right →";position:absolute;top:-8px;right:10px;font:600 9.5px/1 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--signal);padding:3px 5px;border-radius:2px}
+.claim .v{font:600 22px/1.1 var(--mono);letter-spacing:-.01em}
+.claim .v.strike{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px;color:var(--ink3)}
+.claim .w{font-size:12.5px;color:var(--ink2)}
+.chip{display:flex;flex-wrap:wrap;gap:4px 8px;font:12px var(--mono);color:var(--blue);align-items:center}
+.chip .m{font:600 10px var(--cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);background:var(--sunk);padding:2px 5px;border-radius:2px}
+.fresh{font:12px var(--mono);color:var(--ink2)} .fresh.stale{color:var(--amber)}
+.ver{font:600 10.5px var(--cond);letter-spacing:.07em;text-transform:uppercase}
+.ver.ok{color:var(--green)} .ver.no{color:var(--amber)} .ver.sup{color:var(--red)}
+.delta{display:flex;align-items:center;justify-content:center}
+.delta span{font:700 13px var(--mono);color:var(--red);border:2px solid var(--red);padding:5px 6px;border-radius:2px;transform:rotate(-4deg);background:var(--panel);white-space:nowrap}
+.delta.amber span{color:var(--amber);border-color:var(--amber)}
+.prop{display:grid;grid-template-columns:110px 1fr;gap:8px 16px}
+.prop dt{padding-top:2px} .prop dd{margin:0}
+.impact{display:flex;flex-direction:column;gap:4px}
+.impact div:before{content:"→ ";color:var(--ink3)}
+textarea{width:100%;font:13px/1.4 var(--sans);border:1px solid var(--rule);border-radius:2px;padding:8px 10px;background:#fff;resize:vertical;min-height:40px;color:var(--ink)}
+textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--ink);background:var(--panel);padding:9px 14px;border-radius:2px;font:600 14px var(--cond);letter-spacing:.02em;display:inline-flex;gap:8px;align-items:center}
+.btn kbd{font:500 10.5px var(--mono);border:1px solid currentColor;border-radius:2px;padding:0 4px;opacity:.6}
+.btn.primary{background:var(--signal);border-color:var(--signal);color:#fff}
+.btn.primary:hover{background:#B83C0B}
+.btn.ghost{border-color:var(--rule)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.actions .note{font-size:12.5px;color:var(--ink2);margin-left:auto}
+.hist{list-style:none;margin:0;padding:0;font-size:13px}
+.hist li{display:grid;grid-template-columns:118px 1fr;gap:12px;padding:6px 0;border-top:1px dashed var(--rule)}
+.hist li:first-child{border-top:0}
+.hist .when{font:12px var(--mono);color:var(--ink2)}
+.decided{display:flex;gap:12px;align-items:center;padding:12px 14px;background:var(--green-bg);border-radius:2px;color:var(--green);font:600 14px var(--cond)}
+.decided.rej{background:var(--sunk);color:var(--ink2)}
+.decided span{font:400 13px var(--sans);color:var(--ink)}
+
+/* mail draft */
+.mail{border:1px solid var(--rule);border-radius:2px;background:#fff}
+.mail .row{display:grid;grid-template-columns:64px 1fr;padding:7px 12px;border-bottom:1px solid var(--rule2);font-size:13px}
+.mail .row .lbl{padding-top:2px}
+.mail .body{padding:12px;white-space:pre-wrap;font-size:13.5px}
+.mail .body[contenteditable=true]{outline:2px solid var(--blue);outline-offset:-2px}
+.ref{font:600 12px var(--mono);background:var(--sunk);padding:1px 5px;border-radius:2px}
+
+/* timeline */
+.tl{background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:16px 18px 14px;margin-bottom:16px}
+.tlhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.tlhead b{font:600 15px var(--mono)} .tlhead span{font-size:12.5px;color:var(--ink2)}
+.rail{display:grid;grid-template-columns:repeat(6,1fr);position:relative}
+.rail:before{content:"";position:absolute;left:8%;right:8%;top:9px;height:2px;background:var(--rule)}
+.step{position:relative;text-align:center;padding:0 4px;border:0;background:transparent}
+.step .dot{width:20px;height:20px;border-radius:50%;margin:0 auto 8px;border:2px solid var(--rule);background:var(--panel);position:relative;z-index:1}
+.step.done .dot{background:var(--ink);border-color:var(--ink)}
+.step.red .dot{background:var(--red);border-color:var(--red);box-shadow:0 0 0 4px var(--red-bg)}
+.step.amber .dot{background:var(--panel);border-color:var(--amber);border-style:dashed;border-width:3px}
+.step .n{font:600 11px var(--cond);letter-spacing:.07em;text-transform:uppercase;color:var(--ink2)}
+.step .dt{font:500 12.5px var(--mono);margin-top:3px}
+.step .x{font-size:11.5px;color:var(--ink2);margin-top:2px;line-height:1.3}
+.step.red .x{color:var(--red)} .step.amber .x{color:var(--amber)}
+.step .srcs{display:flex;gap:3px;justify-content:center;margin-top:5px}
+.step .srcs i{width:7px;height:7px;border-radius:50%;background:var(--ink3)}
+.step.red .srcs i:last-child{background:var(--red)}
+
+/* viewer */
+.vhead{padding:12px 16px;border-bottom:1px solid var(--rule);background:var(--panel);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.vhead .f{font:12.5px var(--mono);color:var(--blue);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtools{display:flex;gap:4px;flex:none}
+.vtools button{border:1px solid var(--rule);background:var(--panel);border-radius:2px;padding:4px 8px;font:600 11px var(--cond);letter-spacing:.06em;text-transform:uppercase}
+.vtools button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.stage{flex:1;overflow:auto;padding:18px;position:relative}
+.page{position:relative;background:#fff;box-shadow:0 1px 0 var(--rule),0 8px 24px rgba(40,30,10,.10);margin:0 auto;transform-origin:0 0}
+.page img{display:block;width:100%}
+.hl{position:absolute;border:2px solid var(--signal);background:rgba(217,72,15,.16);border-radius:1px;transition:all .25s}
+.hl.alt{border-color:var(--ink3);background:rgba(0,0,0,.05);border-style:dashed}
+.hltag{position:absolute;transform:translateY(calc(-100% - 6px));background:var(--signal);color:#fff;font:600 11px var(--mono);padding:3px 6px;border-radius:2px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.hl.alt .hltag{background:var(--ink2)}
+.missing{border:1px dashed var(--ink3);border-radius:2px;padding:28px;text-align:center;color:var(--ink2);background:var(--panel);font-size:13px}
+.missing b{display:block;font:600 15px var(--cond);color:var(--ink);margin-bottom:6px}
+.vfoot{border-top:1px solid var(--rule);background:var(--panel);padding:12px 16px;display:grid;grid-template-columns:92px 1fr;gap:5px 12px;font-size:12.5px}
+.vfoot dd{margin:0;font-family:var(--mono);word-break:break-all}
+.vfoot .ex{font-family:var(--mono);background:var(--signal-bg);padding:1px 4px}
+table.rowview{border-collapse:collapse;font:12px var(--mono);background:#fff;width:100%;box-shadow:0 8px 24px rgba(40,30,10,.08)}
+.rowview th,.rowview td{border:1px solid var(--rule2);padding:6px 8px;text-align:left;white-space:nowrap}
+.rowview th{background:var(--sunk);font:600 11px var(--cond);letter-spacing:.04em}
+.rowview td.rn,.rowview th.rn{color:var(--ink3);text-align:right;background:var(--sunk)}
+.rowview tr.dim td{color:#C9C4B8}
+.rowview tr.hit td{background:var(--signal-bg)}
+.rowview tr.hit td.cell{outline:2px solid var(--signal);outline-offset:-2px;font-weight:600}
+.tablewrap{overflow:auto}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:2px;font:500 13px var(--sans);opacity:0;transition:all .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.help{position:fixed;inset:0;background:rgba(27,29,31,.35);display:none;align-items:center;justify-content:center;z-index:8}
+.help.on{display:flex}
+.help div{background:var(--panel);padding:20px 24px;border-radius:2px;min-width:320px}
+.help table{font-size:13px;border-collapse:collapse}
+.help td{padding:4px 12px 4px 0}
+.proto{font:500 11px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:14px 16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">2KO <small>Evidence desk</small></div>
+  <div class="snap">Snapshot W51 · PLT-HAM · 12 Dec 2026 09:00</div>
+  <nav class="roles" id="roles" aria-label="View for">
+    <button data-role="felix">Felix<small>Conflicts</small></button>
+    <button data-role="raj">Raj<small>Shipments</small></button>
+    <button data-role="clara">Clara<small>Rule check</small></button>
+    <button data-role="all">All<small>Everything</small></button>
+  </nav>
+  <div class="count"><b id="count">0</b> to decide</div>
+  <div class="safe">Nothing is sent without you</div>
+</header>
+<main>
+  <section id="queue" aria-label="Queue"></section>
+  <section id="center" aria-live="polite"></section>
+  <section id="viewer" aria-label="Source"></section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="help" id="help"><div>
+  <div class="lbl" style="margin-bottom:10px">Keyboard</div>
+  <table>
+    <tr><td class="mono">J / K</td><td>next / previous item</td></tr>
+    <tr><td class="mono">1 2 3</td><td>show the source of claim 1, 2, 3</td></tr>
+    <tr><td class="mono">A</td><td>approve the proposed action</td></tr>
+    <tr><td class="mono">E</td><td>edit (reason, or the mail text)</td></tr>
+    <tr><td class="mono">R</td><td>reject</td></tr>
+    <tr><td class="mono">?</td><td>this help</td></tr>
+  </table>
+</div></div>
+
+<script>
+/* ---------- Evidence: real locators from contracts/core/fixtures and render_pages.py ---------- */
+const PAGES = 'local-pages/';
+const EV = {
+  shp_erp:   {kind:'row', file:'acme/erp/open_shipments.csv', row:2, col:'status', hash:'754a8a558a01',
+              header:['shipment_id','mode','supplier_id','etd','eta','status','updated_at','note'],
+              cells:['SHP-2026-04234','sea','SUP-0029','2026-11-04','2026-12-10','arrived_port','2026-12-11T15:00','discharged at CTA Hamburg, available for pick-up'],
+              excerpt:'status=arrived_port; updated_at=2026-12-11T15:00', observed:'2026-12-11 15:00', method:'SAP export row'},
+  shp_trk:   {kind:'row', file:'acme/logistics/open_shipments_tracker_v37_FINAL_final2.xlsx', sheet:'Tracker', row:2, col:'Status', hash:'0fed12b60352',
+              header:['Shipment','Supplier','ETA','Status','Comment'],
+              cells:['SHP-2026-04234','Guangzhou ProRotor','2026-12-10','in transit','RP: call terminal'],
+              excerpt:'Status=in transit', observed:null, method:'tracker row'},
+  po980_sap: {kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:557, col:'promised_date', hash:'7d9df32266bc',
+              header:['po_number','po_line','supplier_id','material_id','quantity','promised_date','status','buyer'],
+              cells:['4500318980','1','SUP-0010','CMP-ECP-001','—','2027-01-25','open','Felix Brunner'],
+              excerpt:'promised_date=2027-01-25', observed:null, method:'SAP export row'},
+  po980_oc:  {kind:'page', img:'oc-4500318980.png', file:'suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf', page:1,
+              bbox:[0.7988,0.1613,0.8718,0.1714], tag:'2027-02-01 · PDF text', hash:'361f58237bab', excerpt:'2027-02-01', method:'PDF text layer'},
+  po726_sap: {kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:154, col:'promised_date', hash:'7d9df32266bc',
+              header:['po_number','po_line','supplier_id','material_id','promised_date','status'],
+              cells:['4500318726','1','SUP-0011','CMP-ECP-001','2026-01-05','delivered'], excerpt:'promised_date=2026-01-05', method:'SAP export row'},
+  po726_oc:  {kind:'page', img:'oc-4500318726.png', file:'suppliers/SUP-0011_Boise_Semi/order_confirmations/OA25451443_4500318726.pdf', page:1,
+              bbox:[0.7988,0.2028,0.8718,0.2167], tag:'2026-01-19 · PDF text', hash:'12c62d59e798', excerpt:'2026-01-19', method:'PDF text layer'},
+  po822_sap: {kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:300, col:'promised_date', hash:'7d9df32266bc',
+              header:['po_number','po_line','supplier_id','material_id','promised_date','status'],
+              cells:['4500318822','1','SUP-0028','CMP-ECP-009','2026-05-11','delivered'], excerpt:'promised_date=2026-05-11', method:'SAP export row'},
+  po822_oc:  {kind:'page', img:'oc-4500318822.png', file:'suppliers/SUP-0028_Karton_Nowak/order_confirmations/OA26467474_4500318822.pdf', page:1,
+              bbox:[0.7988,0.1725,0.8718,0.1864], tag:'2026-05-18 · PDF text', hash:'c952aeb497f2', excerpt:'2026-05-18', method:'PDF text layer'},
+  wz_hand:   {kind:'page', img:'20261209_WZ-261208-286.jpg', file:'acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg', page:1,
+              bbox:[0.6118,0.2876,0.7229,0.3113], tag:'8 000 · OCR 1.00 · handwritten', hash:'263fd8c037ca', excerpt:'8 000', method:'Apple Vision OCR',
+              alt:{bbox:[0.6016,0.2587,0.6674,0.2747], tag:'80:000 · crossed out'}},
+  wz_print:  {kind:'page', img:'20261209_WZ-261208-286.jpg', file:'acme/receiving/PLT-HAM/20261209_WZ-261208-286.jpg', page:1,
+              bbox:[0.6016,0.2587,0.6674,0.2747], tag:'80:000 · OCR 1.00 · printed', hash:'263fd8c037ca', excerpt:'80:000', method:'Apple Vision OCR',
+              alt:{bbox:[0.6118,0.2876,0.7229,0.3113], tag:'8 000 · handwritten'}},
+  stock_lbl: {kind:'row', file:'acme/erp/stock_snapshot.csv', row:28, col:'quantity',
+              header:['snapshot_date','site','material_id','batch','quantity','uom','days_of_cover'],
+              cells:['2026-12-11','PLT-HAM','CMP-ECP-011','5000413588','80000','PC','147.2'], excerpt:'quantity=80000', observed:'2026-12-11', method:'SAP export row'},
+  carton_po: {kind:'row', file:'acme/erp/open_shipments.csv', row:22, col:'eta',
+              header:['shipment_id','mode','reference','supplier_id','po_numbers','etd','eta','status','updated_at'],
+              cells:['SHP-2026-04287','road','PO 7K21M','SUP-0028','4500318981','2026-12-11','2026-12-12','booked','2026-12-11T16:00'],
+              excerpt:'eta=2026-12-12; status=booked', observed:'2026-12-11 16:00', method:'SAP export row'},
+  notice:    {kind:'page', img:'notice-karton.png', file:'suppliers/SUP-0028_Karton_Nowak/notices/Zawiadomienie_przestoj_techniczny_2026-12.pdf', page:1,
+              bbox:[0.343,0.2503,0.3787,0.2604], tag:'12.12. 14:00 · corrugated line stops', excerpt:'12.12.2026 14:00 – 14.12.2026 06:00', method:'PDF text layer (Polish)',
+              alt:{bbox:[0.5983,0.3402,0.6361,0.3509], tag:'express orders until 09:00'}},
+  revc_oc:   {kind:'page', img:'oc-dongguan-revc.png', file:'suppliers/SUP-0019_Dongguan_Precision_Housings/order_confirmations/OA26184988_4500318984.pdf', page:1,
+              bbox:[0.7083,0.2445,0.7486,0.2552], tag:'rev. C · PDF text', excerpt:'Moulded to drawing rev. C as received from Acme Engineering on 2026-08-07.', method:'PDF text layer'},
+  revb_md:   {kind:'row', file:'acme/master/components.csv', row:4, col:'drawing_rev',
+              header:['component_id','description','category','abc_class','critical','drawing_rev'],
+              cells:['CMP-ECP-003','Impeller (PPS GF40)','Motor Parts','B','Y','B'], excerpt:'drawing_rev=B', method:'master data row'},
+  pp07:      {kind:'page', img:'pp07.png', file:'acme/context/approval_policy_PP-07.pdf', page:1,
+              bbox:[0.4566,0.5436,0.7573,0.5549], tag:'PP-07 §5 · 90 days', excerpt:'Conditional releases are limited to 90 days from the date of release.', method:'PDF text layer',
+              alt:{bbox:[0.6566,0.559,0.7807,0.5703], tag:'awaiting approval'}},
+  pune_prof: {kind:'row', file:'suppliers/SUP-0018_Pune_Diecast_Works/profile.csv', row:2, col:'qualification_status',
+              header:['supplier_id','name','supplier_since','status','qualification_status','notes'],
+              cells:['SUP-0018','Pune Diecast Works','2026-08-01','active','conditional','Conditional release, see PP-07.'], excerpt:'qualification_status=conditional; supplier_since=2026-08-01', method:'supplier master row'},
+  insp:      {kind:'page', img:'inspection-5000413585.png', file:'acme/receiving/PLT-HAM/inspection_report_5000413585.pdf', page:1,
+              bbox:[0.1053,0.2799,0.2694,0.2912], tag:'Lot does not meet AQL', excerpt:'Lot does not meet AQL. Booked to stock as \'unrestricted\' by receiving…', method:'PDF text layer',
+              alt:{bbox:[0.1053,0.2158,0.163,0.227], tag:'9 of 125 leak'}},
+  stock_pune:{kind:'row', file:'acme/erp/stock_snapshot.csv', row:20, col:'quantity',
+              header:['snapshot_date','site','material_id','batch','quantity','uom','safety_stock','days_of_cover'],
+              cells:['2026-12-11','PLT-HAM','CMP-ECP-007','5000413585','1400','PC','3600','11.9'], excerpt:'batch 5000413585, quantity=1400 (free stock)', observed:'2026-12-11', method:'SAP export row'},
+  hws_lta:   {kind:'none', file:'suppliers/SUP-0010_Hwaseong_Electronics/contracts/ (LTA §12)', excerpt:'renewal to be signed by 15 Dec 2026', method:'model reading, quote not located yet'},
+  shp46_erp: {kind:'row', file:'acme/erp/open_shipments.csv', row:7, col:'eta',
+              header:['shipment_id','mode','supplier_id','po_numbers','etd','eta','status','updated_at'],
+              cells:['SHP-2026-04246','sea','SUP-0019','4500318937','2026-11-14','2026-12-18','in_transit','2026-12-11T12:00'], excerpt:'eta=2026-12-18 (port)', observed:'2026-12-11 12:00', method:'SAP export row'},
+  shp46_po:  {kind:'row', file:'acme/erp/purchase_orders_2025H2-2026.csv', row:485, col:'promised_date',
+              header:['po_number','po_line','supplier_id','material_id','quantity','promised_date','status','buyer'],
+              cells:['4500318937','2','SUP-0019','CMP-ECP-007','6000','2026-12-20','open','Mei Lin'], excerpt:'promised_date=2026-12-20', method:'SAP export row'},
+};
+
+/* ---------- Items: one approval card each ---------- */
+const ITEMS = [
+ {id:'cnf-04234', roles:['felix','raj','all'], sev:'red', kind:'Status conflict', subject:'SHP-2026-04234', qtext:'Tracker says in transit; carrier says at port', qdelta:'≠',
+  forWho:'Raj · Felix', headline:'The rotors are already in Hamburg. Raj\'s tracker still says "in transit".',
+  sub:'ProRotor rotors (CMP-ECP-004, below safety stock) were discharged at CTA Hamburg on 10 Dec. The tracker row has no timestamp, so it is the older of the two.',
+  claims:[
+    {label:'ERP shipment export', value:'arrived_port', ev:'shp_erp', fresh:'11 Dec 15:00', ver:'ok', w:'carrier-fed; "discharged at CTA Hamburg, available for pick-up"'},
+    {label:'Raj\'s tracker v37', value:'in transit', ev:'shp_trk', fresh:'no timestamp', stale:true, ver:'no', w:'typed by hand; comment "RP: call terminal"'},
+  ], delta:'status', shipment:'04234',
+  action:'Take the carrier status; update the tracker; prepare the pick-up booking for Raj',
+  impact:['Raj\'s timeline: step "port" turns green, "pick-up" becomes the open step','W51 Radar: 66,000 rotors vs 73,000 safety stock: the inbound now counts as at port, not at sea','No SAP change'],
+  primary:'Take the carrier status', reason:'Carrier export is timestamped 11 Dec 15:00; the tracker row has no timestamp. Raj by email: "the carrier is right".',
+  history:[{when:'11 Dec 15:00',text:'ERP export: arrived_port (carrier feed)'},{when:'11 Dec 23:40',text:'Conflict opened: same shipment, two statuses'}]},
+
+ {id:'cnf-980', roles:['felix','all'], sev:'red', kind:'Date conflict', subject:'PO 4500318980/1', qtext:'Hwaseong confirmed a week later than SAP', qdelta:'+7 d',
+  forWho:'Felix', headline:'Hwaseong confirmed this order a week later than SAP shows.',
+  sub:'Motor control boards MCB-48 (CMP-ECP-001), open order. SAP still carries the requested date as the promise; the order confirmation OA26312573 says 1 Feb.',
+  claims:[
+    {label:'SAP promised', value:'2027-01-25', ev:'po980_sap', fresh:'export 11 Dec', ver:'ok', w:'purchase order line, status open'},
+    {label:'Supplier OC confirmed', value:'2027-02-01', ev:'po980_oc', fresh:'OC OA26312573', ver:'ok', w:'"Confirmed" column, read from the PDF text, located on page 1'},
+  ], delta:'+7 d',
+  action:'Take the OC date as the current promise; prepare the SAP change for Nils\'s review',
+  impact:['Raj\'s timeline for this order moves by 7 days','Outside the W51 horizon: no shortage this week','SAP is not written: the change goes to Nils as a ticket'],
+  primary:'Take the OC date', alt:'Keep SAP date', reason:'Supplier OC OA26312573 confirms 2027-02-01; SAP still shows the requested date.',
+  history:[{when:'11 Dec 23:40',text:'Conflict opened from OC OA26312573 vs SAP row 557'}]},
+
+ {id:'cnf-wz', roles:['felix','raj','all'], sev:'red', kind:'Quantity conflict', subject:'WZ-261208-286', qtext:'SAP booked 80,000 labels; the note says 8,000', qdelta:'×10',
+  forWho:'Raj · receiving', headline:'SAP booked 80,000 warning labels. The delivery note was corrected by hand to 8,000.',
+  sub:'HV warning label set (CMP-ECP-011), Karton Nowak, PO 4500318976/1. The printed 80,000 is crossed out on the scan; the handwritten 8,000 matches the order.',
+  claims:[
+    {label:'SAP stock (batch 5000413588)', value:'80,000', ev:'stock_lbl', fresh:'snapshot 11 Dec', ver:'no', w:'booked as "over delivery accepted"'},
+    {label:'Note: handwritten', value:'8,000', ev:'wz_hand', fresh:'scan 9 Dec', ver:'ok', w:'OCR confidence 1.00; model reading: handwritten correction, matches the PO'},
+    {label:'Note: printed', value:'80,000', strike:true, ev:'wz_print', fresh:'scan 9 Dec', ver:'sup', w:'crossed out on the paper'},
+  ], delta:'×10',
+  action:'Treat 8,000 as received; prepare a stock correction of −72,000 for Nils',
+  impact:['Days of cover for CMP-ECP-011 drop from 147 to about 15','SAP is not written: the correction goes to Nils'],
+  primary:'Take 8,000', reason:'Printed 80,000 is crossed out on the delivery note; handwritten 8,000 matches PO 4500318976/1.',
+  history:[{when:'9 Dec 14:12',text:'Delivery note scanned at PLT-HAM'},{when:'11 Dec 23:40',text:'Conflict opened: scan vs stock snapshot'}]},
+
+ {id:'chase-04287', roles:['raj','all'], sev:'orange', kind:'Chase draft', subject:'SHP-2026-04287', qtext:'Cartons booked for today; Karton Nowak stops at 14:00', qdelta:'Fri −5,600',
+  forWho:'Raj · Paul Winter', type:'chase', shipment:'04287',
+  headline:'Cartons are booked to arrive today, but the supplier\'s line stops at 14:00. Confirm the dispatch.',
+  sub:'20,000 cartons (CMP-ECP-009, 4.2 days of cover). If they arrive after this week, Friday 18 Dec is the first short day: 5,600 pumps without a carton.',
+  claims:[
+    {label:'ERP: booked delivery', value:'12 Dec', ev:'carton_po', fresh:'11 Dec 16:00', ver:'ok', w:'road, reference PO 7K21M, status booked (not dispatched)'},
+    {label:'Supplier notice (Polish)', value:'stops 14:00', ev:'notice', fresh:'notice 30 Nov', ver:'ok', w:'translated: corrugated line down 12 Dec 14:00 – 14 Dec 06:00; shipping from stock still possible'},
+  ], delta:'risk', deltaAmber:true,
+  draft:{to:'Agnieszka Nowak · Karton Nowak', ref:'[Chase C-123]', subject:'Dock ETA confirmation for PO 4500318981',
+    body:'Hi Agnieszka,\n\ncan you confirm how many of the 20,000 cartons on PO 4500318981, line 1, are allocated or dispatched on shipment PO 7K21M, and the expected date and time at the Hamburg plant dock?\n\nIf the full quantity will arrive after the start of Friday\'s production on 18 December, what partial quantity could reach the plant sooner?\n\nThank you,\nPaul Winter, Acme Procurement'},
+  action:'Approve the mail and copy it; Paul sends it from Gmail, then marks it sent',
+  impact:['Booked on time: Friday closes at 14,400 cartons','Slips to 21 Dec: Friday short by 5,600','The reply comes back here as a new card before anything changes'],
+  primary:'Approve & copy', reason:'Booked delivery not yet dispatched; supplier line stops 12 Dec 14:00.',
+  history:[{when:'11 Dec 16:00',text:'Shipment booked, ETA 12 Dec'},{when:'12 Dec 08:55',text:'Radar: Friday short by 5,600 if late; draft prepared'}]},
+
+ {id:'tl-04246', roles:['raj','all'], sev:'amber', kind:'Missing date', subject:'SHP-2026-04246', qtext:'Port ETA 18 Dec, no dock ETA', qdelta:'no dock',
+  forWho:'Raj', shipment:'04246', headline:'HV housings reach the port on 18 Dec. Nobody has given a dock date yet.',
+  sub:'Dongguan, PO 4500318937/2 (6,000 pcs CMP-ECP-007). The PO promise (20 Dec) and the port ETA (18 Dec) are different milestones; neither is the dock.',
+  claims:[
+    {label:'Carrier: port ETA', value:'2026-12-18', ev:'shp46_erp', fresh:'11 Dec 12:00', ver:'ok', w:'milestone: arrival at Hamburg port'},
+    {label:'SAP: PO promised', value:'2026-12-20', ev:'shp46_po', fresh:'export 11 Dec', ver:'ok', w:'milestone: promised by supplier (Incoterm FOB, so this is not the dock)'},
+  ], delta:'≠ milestone', deltaAmber:true,
+  action:'Ask the carrier for a dock slot; Katrin Jansen books the dock',
+  impact:['Timeline step "dock" gets a date once the carrier answers'],
+  primary:'Prepare carrier request', reason:'Port ETA and PO promise are different milestones; dock date unknown.',
+  history:[{when:'11 Dec 12:00',text:'Carrier position update'}]},
+
+ {id:'rule-rev', roles:['clara','all'], sev:'red', kind:'Rule · drawing revision', subject:'CMP-ECP-003 impeller', qtext:'Dongguan moulds rev C; rev B is released', qdelta:'C ≠ B',
+  forWho:'Clara', type:'rule', headline:'Dongguan confirms impellers to drawing rev C. Master data has rev B released.',
+  sub:'Order 4500318984/1, 44,500 pcs. ProRotor still moulds rev B, so two suppliers make two revisions of the same part.',
+  claims:[
+    {label:'Rule: released revision', value:'rev B', ev:'revb_md', fresh:'master data', ver:'ok', w:'components.csv, drawing_rev'},
+    {label:'Fact: supplier OC', value:'rev C', ev:'revc_oc', fresh:'OC OA26184988', ver:'ok', w:'"Moulded to drawing rev. C as received from Acme Engineering on 2026-08-07" (Chinese + English)'},
+  ], delta:'C ≠ B',
+  action:'Ask Engineering which revision is released; hold the goods receipt for 4500318984/1 until answered',
+  impact:['Finding stays open until a person closes it','Closed finding becomes audit evidence (audit ~16 Mar 2027)'],
+  primary:'Ask Engineering', alt:'Close with note', reason:'OC states rev C; released revision in master data is B.',
+  history:[{when:'12 Dec 07:10',text:'Rule read from master data; fact read from OC OA26184988'}]},
+
+ {id:'rule-pune', roles:['clara','all'], sev:'red', kind:'Rule · conditional release', subject:'SUP-0018 Pune', qtext:'90-day release ended 30 Oct; 3 POs on hold', qdelta:'+43 d',
+  forWho:'Clara · Maren', type:'rule', headline:'Pune\'s conditional release ran out on 30 Oct. Three new orders are on hold.',
+  sub:'PP-07 §5 limits a conditional release to 90 days. Extending it needs the Castings Category Lead, and that seat is vacant.',
+  claims:[
+    {label:'Rule: PP-07 §5', value:'90 days', ev:'pp07', fresh:'policy PP-07', ver:'ok', w:'"Conditional releases are limited to 90 days from the date of release."'},
+    {label:'Fact: supplier master', value:'since 1 Aug', ev:'pune_prof', fresh:'master data', ver:'ok', w:'qualification_status = conditional → expired 30 Oct 2026; POs 4500318977, 986, 996 awaiting approval'},
+  ], delta:'+43 d',
+  action:'Escalate to Maren: the extension needs a Category Lead signature that does not exist',
+  impact:['3 POs (4,250 HV housings) stay on hold until decided'],
+  primary:'Escalate to Maren', alt:'Close with note', reason:'Release dated 2026-08-01 + 90 days = 2026-10-30; Category Lead vacant.',
+  history:[{when:'12 Dec 07:10',text:'Rule read from PP-07 page 1; fact from supplier profile'}]},
+
+ {id:'rule-lot', roles:['clara','all'], sev:'red', kind:'Rule · failed lot', subject:'GR 5000413585', qtext:'Failed inspection, still in free stock', qdelta:'1,400 pcs',
+  forWho:'Clara', type:'rule', headline:'A lot that failed inspection is still in free stock, with no concession.',
+  sub:'1,400 HV housings from Pune: 9 of 125 leak at the cooling jacket. The report says use only under a concession with a 100 % pressure test.',
+  claims:[
+    {label:'Rule: inspection report', value:'reject', ev:'insp', fresh:'report 8 Dec', ver:'ok', w:'"Lot does not meet AQL… Use only under a concession signed by Supplier Quality and the Category Lead"'},
+    {label:'Fact: SAP stock', value:'1,400 free', ev:'stock_pune', fresh:'snapshot 11 Dec', ver:'ok', w:'batch 5000413585, unrestricted'},
+  ], delta:'≠',
+  action:'Request a quality block on batch 5000413585 (Nils keys it into SAP)',
+  impact:['1,400 housings leave free stock; days of cover for CMP-ECP-007 drop from 11.9','SAP is not written by the tool'],
+  primary:'Request block', alt:'Close with note', reason:'Inspection report: AQL reject, 9/125 leak; no concession on file.',
+  history:[{when:'8 Dec',text:'Inspection report filed by Schulz P.'},{when:'12 Dec 07:10',text:'Finding opened'}]},
+
+ {id:'rule-lta', roles:['clara','all'], sev:'amber', kind:'Rule · contract end', subject:'SUP-0010 Hwaseong', qtext:'LTA ends 31 Dec; renewal due 15 Dec', qdelta:'3 days',
+  forWho:'Clara · Maren', type:'rule', unverified:true, headline:'Hwaseong\'s long-term agreement ends on 31 Dec. The renewal must be signed by 15 Dec.',
+  sub:'Main MCB supplier (70 %, A-class, critical). This finding comes from a model reading of the contract; its quote is not located in the PDF yet, so it cannot be approved.',
+  claims:[
+    {label:'Rule: LTA §12 (model)', value:'sign by 15 Dec', ev:'hws_lta', fresh:'contract', ver:'no', w:'quote not located yet'},
+  ],
+  action:'Remind Maren of the signature date',
+  impact:['Without renewal: list prices, NET30, no capacity reservation from 1 Jan'],
+  primary:'Remind Maren', reason:'',
+  history:[{when:'12 Dec 07:10',text:'Model read the contract; locating the quote failed'}]},
+
+ {id:'cnf-726', roles:['felix','all'], sev:'hist', kind:'Date conflict · history', subject:'PO 4500318726/1', qtext:'Boise confirmed 2 weeks later; delivered', qdelta:'+14 d',
+  forWho:'Felix', headline:'Boise confirmed 14 days later than SAP. The order is already delivered.',
+  sub:'No action for the line. Worth recording for Boise\'s delivery score.',
+  claims:[
+    {label:'SAP promised', value:'2026-01-05', ev:'po726_sap', fresh:'export 11 Dec', ver:'ok', w:'status delivered'},
+    {label:'Supplier OC confirmed', value:'2026-01-19', ev:'po726_oc', fresh:'OC OA25451443', ver:'ok', w:'read from the PDF text'},
+  ], delta:'+14 d', action:'Record the OC date for supplier scoring; no SAP change',
+  impact:['Boise on-time score uses the confirmed date'], primary:'Record OC date', reason:'Delivered order; record for scoring only.', history:[]},
+
+ {id:'cnf-822', roles:['felix','all'], sev:'hist', kind:'Date conflict · history', subject:'PO 4500318822/1', qtext:'Karton Nowak confirmed 1 week later; delivered', qdelta:'+7 d',
+  forWho:'Felix', headline:'Karton Nowak confirmed a week later than SAP. The order is already delivered.',
+  sub:'No action for the line. Worth recording for Karton Nowak\'s delivery score.',
+  claims:[
+    {label:'SAP promised', value:'2026-05-11', ev:'po822_sap', fresh:'export 11 Dec', ver:'ok', w:'status delivered'},
+    {label:'Supplier OC confirmed', value:'2026-05-18', ev:'po822_oc', fresh:'OC OA26467474', ver:'ok', w:'read from the PDF text'},
+  ], delta:'+7 d', action:'Record the OC date for supplier scoring; no SAP change',
+  impact:['Karton Nowak on-time score uses the confirmed date'], primary:'Record OC date', reason:'Delivered order; record for scoring only.', history:[]},
+];
+
+/* Raj's timelines: booked → departed → port → picked up → dock → received */
+const TL = {
+  '04234': {title:'SHP-2026-04234', meta:'Guangzhou ProRotor → PLT-HAM · sea via Singapore · rotors CMP-ECP-004',
+    steps:[{n:'Booked',s:'done',dt:'Oct',x:'',src:1},{n:'Departed',s:'done',dt:'04 Nov',x:'Yantian',src:1},
+           {n:'Port',s:'red',dt:'10 Dec',x:'carrier: at port · tracker: in transit',src:2,ev:['shp_erp','shp_trk']},
+           {n:'Picked up',s:'amber',dt:'—',x:'waiting at CTA since 10 Dec',src:0},{n:'Dock',s:'',dt:'—',x:'',src:0},{n:'Received',s:'',dt:'—',x:'',src:0}]},
+  '04287': {title:'SHP-2026-04287', meta:'Karton Nowak, Poznań → PLT-HAM · road · cartons CMP-ECP-009',
+    steps:[{n:'Booked',s:'done',dt:'11 Dec',x:'ref PO 7K21M',src:1,ev:['carton_po']},{n:'Departed',s:'amber',dt:'—',x:'not confirmed; line stops 14:00',src:1,ev:['notice']},
+           {n:'Port',s:'',dt:'n/a',x:'road',src:0},{n:'Picked up',s:'',dt:'n/a',x:'',src:0},{n:'Dock',s:'amber',dt:'12 Dec',x:'booked, unconfirmed',src:1,ev:['carton_po']},{n:'Received',s:'',dt:'—',x:'',src:0}]},
+  '04246': {title:'SHP-2026-04246', meta:'Dongguan → PLT-HAM · sea via Singapore · HV housings CMP-ECP-007',
+    steps:[{n:'Booked',s:'done',dt:'Nov',x:'',src:1},{n:'Departed',s:'done',dt:'14 Nov',x:'Yantian',src:1},
+           {n:'Port',s:'',dt:'18 Dec',x:'carrier ETA',src:1,ev:['shp46_erp']},{n:'Picked up',s:'',dt:'—',x:'',src:0},
+           {n:'Dock',s:'amber',dt:'?',x:'no dock date from anyone',src:0,ev:['shp46_po']},{n:'Received',s:'',dt:'—',x:'',src:0}]},
+};
+
+/* ---------- State ---------- */
+const S = {role:'felix', sel:null, shown:0, zoom:false, decided:{}, editing:false};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function visible(){
+  const its = ITEMS.filter(i => i.roles.includes(S.role));
+  const rank = i => S.decided[i.id] ? 9 : ({red:0,orange:1,amber:2,hist:5}[i.sev]);
+  return its.sort((a,b) => rank(a)-rank(b));
+}
+function openItems(){ return ITEMS.filter(i => !S.decided[i.id] && i.sev!=='hist'); }
+
+function renderQueue(){
+  const its = visible(), open = its.filter(i=>!S.decided[i.id] && i.sev!=='hist'),
+        hist = its.filter(i=>!S.decided[i.id] && i.sev==='hist'), done = its.filter(i=>S.decided[i.id]);
+  const row = i => {
+    const d = S.decided[i.id], cls = d ? 'done' : i.sev;
+    return `<button class="qitem ${cls}" data-id="${i.id}" aria-current="${S.sel===i.id}">
+      <span class="bar"></span><span><div class="k">${esc(i.kind)}</div><div class="s">${esc(i.subject)}</div></span>
+      <span class="d">${d ? (d.type==='reject'?'rejected':'✓') : esc(i.qdelta)}</span>
+      <span class="t">${esc(d ? d.label : i.qtext)}</span></button>`;
+  };
+  $('#queue').innerHTML =
+    `<div class="qhead"><span class="lbl">To decide</span><span class="mono" style="font-size:12px;color:var(--ink2)">${open.length}</span></div>
+     ${open.map(row).join('') || '<div class="qempty">Nothing waits for you. ✓</div>'}
+     ${hist.length ? `<div class="qsec lbl">History · no action needed</div>${hist.map(row).join('')}` : ''}
+     ${done.length ? `<div class="qsec lbl">Done today</div>${done.map(row).join('')}` : ''}
+     <div class="proto">Design prototype · real cases from the W51 snapshot · decisions are not saved</div>`;
+  $('#count').textContent = openItems().filter(i=>i.roles.includes(S.role)).length;
+  document.querySelectorAll('.qitem').forEach(b => b.onclick = () => select(b.dataset.id));
+}
+
+function claimHTML(c, idx, it){
+  const ev = EV[c.ev];
+  const where = ev.kind==='page' ? `p.${ev.page}` : ev.kind==='row' ? `row ${ev.row}${ev.sheet?' @'+ev.sheet:''}` : 'not located';
+  const verTxt = {ok:'✓ source located', no:'○ not verified', sup:'✕ superseded'}[c.ver];
+  const verCls = {ok:'ok', no:'no', sup:'sup'}[c.ver];
+  return `<button class="claim" data-claim="${idx}" aria-pressed="${S.shown===idx}">
+    <span class="lbl">${idx+1} · ${esc(c.label)}</span>
+    <span class="v ${c.strike?'strike':''}">${esc(c.value)}</span>
+    <span class="w">${esc(c.w)}</span>
+    <span class="chip"><span>${esc(ev.file.split('/').pop())}</span><span>${where}</span><span class="m">${esc(ev.method)}</span></span>
+    <span style="display:flex;justify-content:space-between;gap:8px"><span class="fresh ${c.stale?'stale':''}">${esc(c.fresh)}</span><span class="ver ${verCls}">${verTxt}</span></span>
+  </button>`;
+}
+
+function renderCenter(){
+  const it = ITEMS.find(i => i.id===S.sel);
+  if(!it){ $('#center').innerHTML = '<p class="sub" style="margin-top:40px">Pick an item on the left.</p>'; return; }
+  const d = S.decided[it.id];
+  const sevTag = {red:['red','Sources disagree'],orange:['orange','Action needed'],amber:['amber','Missing or unverified'],hist:['grey','History']}[it.sev];
+  let claims;
+  if(it.claims.length===1) claims = `<div class="claims" style="grid-template-columns:1fr">${claimHTML(it.claims[0],0,it)}</div>`;
+  else {
+    const rest = it.claims.slice(1).map((c,i)=>claimHTML(c,i+1,it)).join('');
+    claims = `<div class="claims ${it.claims.length===3?'three':''}">${claimHTML(it.claims[0],0,it)}
+      <div class="delta ${it.deltaAmber?'amber':''}"><span>${esc(it.delta)}</span></div>${rest}</div>`;
+  }
+  const tl = it.shipment ? timelineHTML(TL[it.shipment]) : '';
+  const draft = it.draft ? `<div class="cardsec"><div class="lbl" style="margin-bottom:8px">Prepared mail · not sent</div>
+      <div class="mail"><div class="row"><span class="lbl">To</span><span>${esc(it.draft.to)}</span></div>
+      <div class="row"><span class="lbl">Subject</span><span><span class="ref">${esc(it.draft.ref)}</span> ${esc(it.draft.subject)}</span></div>
+      <div class="body" id="mailbody" contenteditable="${S.editing && !d}">${esc(it.draft.body)}</div></div></div>` : '';
+  const decidedBlock = d ? `<div class="decided ${d.type==='reject'?'rej':''}">${d.type==='reject'?'Rejected':'✓ '+esc(d.label)}<span>· ${esc(d.who)} · ${esc(d.when)}${d.type==='approve' && it.draft ? ' · copied; waiting for "Mark sent"' : ''}</span></div>` : '';
+  const actions = d ? decidedBlock : `
+    <div class="actions">
+      <button class="btn primary" id="approve" ${it.unverified?'disabled title="The quote is not located in the source yet"':''}>${esc(it.primary)} <kbd>A</kbd></button>
+      ${it.alt ? `<button class="btn" id="alt">${esc(it.alt)}</button>` : ''}
+      <button class="btn ghost" id="edit">${it.draft ? (S.editing?'Done editing':'Edit mail') : 'Edit'} <kbd>E</kbd></button>
+      <button class="btn ghost" id="reject">Reject <kbd>R</kbd></button>
+      <span class="note">${it.unverified ? '<span style="color:var(--amber)">Can\'t approve until the quote is found in the contract.</span>' : 'Saved with your name and reason.'}</span>
+    </div>`;
+  const hist = [...it.history, ...(d?[{when:d.when, text:`${d.who}: ${d.label}. ${d.reason}`}]:[])];
+  $('#center').innerHTML = `
+    ${tl}
+    <div class="eyebrow"><span class="tag ${sevTag[0]}">${sevTag[1]}</span><span class="lbl">${esc(it.kind)} · <span class="mono" style="text-transform:none;letter-spacing:0">${esc(it.subject)}</span> · for ${esc(it.forWho)}</span></div>
+    <h1>${esc(it.headline)}</h1>
+    <p class="sub">${esc(it.sub)}</p>
+    <div class="card">
+      <div class="cardsec"><div class="lbl" style="margin-bottom:10px">What the sources say <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink3)">· click one to see it in the original</span></div>${claims}</div>
+      <div class="cardsec"><dl class="prop">
+        <dt class="lbl">We propose</dt><dd><b>${esc(it.action)}</b></dd>
+        <dt class="lbl">This touches</dt><dd class="impact">${it.impact.map(x=>`<div>${esc(x)}</div>`).join('')}</dd>
+      </dl></div>
+      ${draft}
+      <div class="cardsec">
+        ${d ? '' : `<label class="lbl" for="reason" style="display:block;margin-bottom:6px">Reason (saved with the decision)</label>
+        <textarea id="reason" rows="2" placeholder="Why?">${esc(it.reason)}</textarea><div style="height:12px"></div>`}
+        ${actions}
+      </div>
+      <div class="cardsec"><div class="lbl" style="margin-bottom:6px">History</div>
+        <ul class="hist">${hist.length ? hist.map(h=>`<li><span class="when">${esc(h.when)}</span><span>${esc(h.text)}</span></li>`).join('') : '<li><span class="when">—</span><span>No events yet</span></li>'}</ul></div>
+    </div>`;
+  document.querySelectorAll('.claim').forEach(b => b.onclick = () => { S.shown = +b.dataset.claim; S.zoom=false; renderCenter(); renderViewer(); });
+  document.querySelectorAll('.step[data-ev]').forEach(b => b.onclick = () => {
+    const evk = b.dataset.ev, idx = it.claims.findIndex(c=>c.ev===evk);
+    if(idx>=0){ S.shown = idx; renderCenter(); renderViewer(); } else renderViewer(evk);
+  });
+  if(!d){
+    $('#approve') && ($('#approve').onclick = () => decide('approve', it.primary));
+    $('#alt') && ($('#alt').onclick = () => decide('approve', it.alt));
+    $('#reject').onclick = () => decide('reject', 'Rejected');
+    $('#edit').onclick = () => edit();
+  }
+}
+
+function timelineHTML(t){
+  return `<div class="tl"><div class="tlhead"><b>${esc(t.title)}</b><span>${esc(t.meta)}</span></div>
+    <div class="rail">${t.steps.map(s=>`<button class="step ${s.s}" ${s.ev?`data-ev="${s.ev[0]}"`:''} title="${s.ev?'Show source':''}">
+      <div class="dot"></div><div class="n">${esc(s.n)}</div><div class="dt">${esc(s.dt)}</div>${s.x?`<div class="x">${esc(s.x)}</div>`:''}
+      <div class="srcs">${'<i></i>'.repeat(s.src)}</div></button>`).join('')}</div></div>`;
+}
+
+function renderViewer(forceEv){
+  const it = ITEMS.find(i => i.id===S.sel);
+  if(!it){ $('#viewer').innerHTML=''; return; }
+  const key = forceEv || it.claims[S.shown].ev, ev = EV[key];
+  const where = ev.kind==='page' ? `page ${ev.page}` : ev.kind==='row' ? `row ${ev.row}${ev.sheet?' · sheet '+ev.sheet:''} · column ${ev.col}` : '—';
+  let stage;
+  if(ev.kind==='page'){
+    const b = ev.bbox, box = (bb,tag,cls) => `<div class="hl ${cls||''}" style="left:${bb[0]*100}%;top:${bb[1]*100}%;width:${(bb[2]-bb[0])*100}%;height:${(bb[3]-bb[1])*100}%"><span class="hltag" style="${bb[0]>0.5?'right:-2px':'left:-2px'}">${esc(tag)}</span></div>`;
+    stage = `<div class="page" id="page" style="width:${S.zoom?'220%':'100%'}">
+      <img src="${PAGES+ev.img}" alt="${esc(ev.file)}" onerror="this.parentNode.outerHTML=missingHTML()">
+      ${ev.alt ? box(ev.alt.bbox, ev.alt.tag, 'alt') : ''}${box(b, ev.tag)}</div>`;
+  } else if(ev.kind==='row'){
+    const dimRow = (n) => `<tr class="dim"><td class="rn">${n}</td>${ev.header.map(()=>'<td>…</td>').join('')}</tr>`;
+    stage = `<div class="tablewrap"><table class="rowview"><thead><tr><th class="rn">1</th>${ev.header.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+      ${ev.row>2?dimRow(ev.row-1):''}<tr class="hit"><td class="rn">${ev.row}</td>${ev.cells.map((c,i)=>`<td class="${ev.header[i]===ev.col?'cell':''}">${esc(c)}</td>`).join('')}</tr>${dimRow(ev.row+1)}
+      </tbody></table></div><p style="font-size:12px;color:var(--ink2);margin:10px 2px">Row ${ev.row} of the export, header is row 1. The cell the claim comes from is outlined.</p>`;
+  } else {
+    stage = `<div class="missing"><b>Quote not located yet</b>The model read this from the contract, but the exact words were not found on any page.<br>Until they are, the finding is shown as unverified and cannot be approved.</div>`;
+  }
+  $('#viewer').innerHTML = `
+    <div class="vhead"><span class="f" title="${esc(ev.file)}">${esc(ev.file)}</span>
+      ${ev.kind==='page' ? `<span class="vtools"><button id="fit" aria-pressed="${!S.zoom}">Page</button><button id="zoom" aria-pressed="${S.zoom}">Zoom to mark</button></span>` : ''}</div>
+    <div class="stage" id="stage">${stage}</div>
+    <dl class="vfoot">
+      <dt class="lbl">Where</dt><dd>${esc(where)}</dd>
+      <dt class="lbl">Read by</dt><dd>${esc(ev.method)}</dd>
+      <dt class="lbl">Excerpt</dt><dd><span class="ex">${esc(ev.excerpt)}</span></dd>
+      ${ev.observed!==undefined ? `<dt class="lbl">Observed</dt><dd>${ev.observed ? esc(ev.observed) : '<span style="color:var(--amber)">no timestamp in the source</span>'}</dd>` : ''}
+      ${ev.hash ? `<dt class="lbl">Evidence</dt><dd>ev:${esc(ev.hash)}…</dd>` : ''}
+    </dl>`;
+  if(ev.kind==='page'){
+    $('#fit').onclick = () => { S.zoom=false; renderViewer(forceEv); };
+    $('#zoom').onclick = () => { S.zoom=true; renderViewer(forceEv); };
+    if(S.zoom){ const img = $('#page img'); const go = () => { const st=$('#stage'), pg=$('#page');
+        st.scrollTo({left: ev.bbox[0]*pg.offsetWidth - st.clientWidth/3, top: ev.bbox[1]*pg.offsetHeight - st.clientHeight/3, behavior:'smooth'}); };
+      img.complete ? go() : img.onload = go; }
+  }
+}
+function missingHTML(){ return `<div class="missing"><b>File not in this checkout</b>Acme data stays local. Render the pages with<br><span class="mono">render_pages.py</span> (see design/DESIGN.md).</div>`; }
+
+function select(id){ S.sel=id; S.shown=0; S.zoom=false; S.editing=false; renderQueue(); renderCenter(); renderViewer(); }
+function decide(type, label){
+  const it = ITEMS.find(i=>i.id===S.sel); if(!it || S.decided[it.id]) return;
+  if(type==='approve' && it.unverified) return;
+  const who = {felix:'Felix', raj:'Raj', clara:'Clara', all:'Karim'}[S.role];
+  const reason = ($('#reason')||{}).value || '';
+  S.decided[it.id] = {type, label, who, when:'12 Dec 09:1'+Object.keys(S.decided).length, reason};
+  if(type==='approve' && it.draft){ navigator.clipboard && navigator.clipboard.writeText(it.draft.ref+' '+it.draft.subject+'\n\n'+(($('#mailbody')||{}).innerText||it.draft.body)).catch(()=>{}); }
+  toast(type==='reject' ? 'Rejected. Saved with your reason.' : it.draft ? 'Approved and copied. Send it from Gmail, then mark it sent.' : 'Decision saved. Nothing was sent or written to SAP.');
+  const next = visible().find(i => !S.decided[i.id] && i.sev!=='hist');
+  renderQueue(); renderCenter(); renderViewer();
+  if(next) setTimeout(()=>select(next.id), 900);
+}
+function edit(){
+  const it = ITEMS.find(i=>i.id===S.sel); if(!it || S.decided[it.id]) return;
+  if(it.draft){ if(S.editing){ it.draft.body = $('#mailbody').innerText; } S.editing=!S.editing; renderCenter(); if(S.editing) $('#mailbody').focus(); }
+  else { const r=$('#reason'); r.focus(); r.select(); }
+}
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2600); }
+function setRole(r){
+  S.role=r; document.querySelectorAll('#roles button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.role===r));
+  const first = visible()[0]; select(first ? first.id : null);
+}
+document.querySelectorAll('#roles button').forEach(b => b.onclick = () => setRole(b.dataset.role));
+document.addEventListener('keydown', e => {
+  if(e.target.matches('textarea,[contenteditable=true]')){ if(e.key==='Escape') e.target.blur(); return; }
+  const its = visible(), i = its.findIndex(x=>x.id===S.sel);
+  const k = e.key.toLowerCase();
+  if(k==='j' && i<its.length-1) select(its[i+1].id);
+  else if(k==='k' && i>0) select(its[i-1].id);
+  else if(['1','2','3'].includes(k)){ const it=ITEMS.find(x=>x.id===S.sel); if(it && it.claims[+k-1]){ S.shown=+k-1; S.zoom=false; renderCenter(); renderViewer(); } }
+  else if(k==='a'){ const it=ITEMS.find(x=>x.id===S.sel); it && decide('approve', it.primary); }
+  else if(k==='r') decide('reject','Rejected');
+  else if(k==='e'){ e.preventDefault(); edit(); }
+  else if(k==='?') $('#help').classList.toggle('on');
+  else if(k==='escape') $('#help').classList.remove('on');
+});
+$('#help').onclick = () => $('#help').classList.remove('on');
+setRole('felix');
+</script>
+</body>
+</html>
