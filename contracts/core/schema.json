@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://2ko.local/contracts/core/schema.json",
+  "title": "2KO shared core: Evidence, Claim, Conflict, Decision",
+  "description": "Stream 0 contract. Every stream reads and writes these shapes. camelCase, explicit null for unknown, ISO dates/timestamps, ids are strings. Field names follow HACKATHON_PLAN.md sections 3 and 5 where they overlap.",
+  "type": "object",
+  "properties": {
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/Evidence"}},
+    "claims": {"type": "array", "items": {"$ref": "#/$defs/Claim"}},
+    "conflicts": {"type": "array", "items": {"$ref": "#/$defs/Conflict"}},
+    "decisions": {"type": "array", "items": {"$ref": "#/$defs/Decision"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Subject": {
+      "description": "What a claim is about. id formats: po_line '4500318980/1', shipment 'SHP-2026-04234', batch '<site>:<material>:<batch>', supplier 'SUP-0010', material 'CMP-ECP-001', contract '<supplier>:<file>', delivery_note 'WZ-261208-286'.",
+      "type": "object",
+      "required": ["type", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["po_line", "shipment", "batch", "supplier", "material", "contract", "delivery_note", "goods_receipt"]},
+        "id": {"type": "string", "minLength": 1}
+      }
+    },
+    "PageBoxLocator": {
+      "description": "A spot on a PDF page or image. bbox = [x0,y0,x1,y1] as fractions (0..1) of the page, origin top-left. page is 1-based.",
+      "type": "object",
+      "required": ["kind", "page", "bbox", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "page_box"},
+        "page": {"type": "integer", "minimum": 1},
+        "bbox": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4},
+        "method": {"enum": ["pdf-text-layer", "apple-vision-ocr", "tesseract", "manual"]},
+        "ocrConf": {"type": ["number", "null"]}
+      }
+    },
+    "TableRowLocator": {
+      "description": "A row in a CSV or XLSX. row is the 1-based line/row number as shown in a spreadsheet (header = 1).",
+      "type": "object",
+      "required": ["kind", "row"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "table_row"},
+        "sheet": {"type": ["string", "null"]},
+        "row": {"type": "integer", "minimum": 1},
+        "column": {"type": ["string", "null"]}
+      }
+    },
+    "MessageLocator": {
+      "description": "A span in an email body (after quoted history is stripped).",
+      "type": "object",
+      "required": ["kind", "messageId", "charStart", "charEnd"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "message_span"},
+        "messageId": {"type": "string"},
+        "charStart": {"type": "integer", "minimum": 0},
+        "charEnd": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Evidence": {
+      "description": "One located piece of a source. id = 'ev:' + first 12 hex of fileHash + ':' + locator key (p<page>:<x0>,<y0> or r<row>[@sheet] or m<start>-<end>).",
+      "type": "object",
+      "required": ["id", "sourceType", "file", "fileHash", "locator", "excerpt", "observedAt", "capturedAt", "origin"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^ev:"},
+        "sourceType": {"enum": ["pdf_text", "scan_image", "pdf_image", "csv", "xlsx", "email"]},
+        "file": {"type": "string", "description": "Path relative to ACME_DATA_DIR (acme-data/), or 'gmail:<messageId>' for email."},
+        "fileHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "locator": {"oneOf": [{"$ref": "#/$defs/PageBoxLocator"}, {"$ref": "#/$defs/TableRowLocator"}, {"$ref": "#/$defs/MessageLocator"}]},
+        "excerpt": {"type": "string", "description": "The exact text at the locator, as read (OCR text for scans). For table rows: the relevant cells as 'col=value; ...'."},
+        "observedAt": {"type": ["string", "null"], "description": "Timestamp the source itself states, if any."},
+        "capturedAt": {"type": "string", "description": "When we imported it."},
+        "origin": {"enum": ["source", "gmail_metadata", "user_attested", "replay_fixture"]}
+      }
+    },
+    "Claim": {
+      "description": "One fact a source states about a subject. The extractor must return quote; tracing turns the quote into evidence. A claim whose quote cannot be located stays 'unverified'.",
+      "type": "object",
+      "required": ["id", "subject", "field", "value", "valueType", "unit", "milestone", "quote", "evidenceIds", "extractedBy", "verification", "meaning"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^clm:"},
+        "subject": {"$ref": "#/$defs/Subject"},
+        "field": {"type": "string", "description": "e.g. quantity, unit_price, date, status, drawing_revision, valid_until, received_qty, incoterm, payment_terms"},
+        "value": {"type": ["string", "number", "boolean", "null"]},
+        "valueType": {"enum": ["number", "date", "datetime", "string", "boolean"]},
+        "unit": {"type": ["string", "null"], "description": "pcs, CNY, EUR, USD, ..."},
+        "milestone": {"enum": ["requested", "promised", "confirmed", "dispatch", "port_eta", "dock_eta", "received", null], "description": "Only for date/status fields: what the date means (Felix: 'production completion rather than collection')."},
+        "quote": {"type": ["string", "null"], "description": "Exact text the value was read from."},
+        "evidenceIds": {"type": "array", "items": {"type": "string"}},
+        "extractedBy": {
+          "type": "object",
+          "required": ["method"],
+          "additionalProperties": false,
+          "properties": {
+            "method": {"enum": ["deterministic", "llm", "ocr", "human"]},
+            "model": {"type": ["string", "null"]},
+            "promptVersion": {"type": ["string", "null"]},
+            "costUsd": {"type": ["number", "null"]}
+          }
+        },
+        "verification": {"enum": ["verified", "unverified", "superseded", "disputed"], "description": "verified = quote located in source; superseded = source itself overrides it (e.g. crossed out); disputed = in an open conflict."},
+        "meaning": {"type": ["string", "null"], "description": "Short note on how to read it, e.g. 'handwritten correction; printed 80,000 crossed out'."}
+      }
+    },
+    "Conflict": {
+      "description": "Two or more claims about the same subject + field (+ milestone) that disagree. Same shape as HACKATHON_PLAN.md section 5, plus subject/field.",
+      "type": "object",
+      "required": ["id", "kind", "subject", "field", "claimIds", "status", "selectedClaimId", "reason", "evidenceIds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^cnf:"},
+        "kind": {"enum": ["status", "date", "quantity", "price", "revision", "other"]},
+        "subject": {"$ref": "#/$defs/Subject"},
+        "field": {"type": "string"},
+        "claimIds": {"type": "array", "items": {"type": "string"}, "minItems": 2},
+        "status": {"enum": ["open", "decided", "reopened"]},
+        "selectedClaimId": {"type": ["string", "null"]},
+        "reason": {"type": ["string", "null"], "description": "Why it is a conflict (open) or why the decision was made (decided)."},
+        "evidenceIds": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Decision": {
+      "description": "A person's decision on an approval card. Never written by an agent alone.",
+      "type": "object",
+      "required": ["id", "targetType", "targetId", "decision", "selectedClaimId", "actor", "reason", "at", "evidenceIds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^dec:"},
+        "targetType": {"enum": ["conflict", "proposal", "rule_finding", "draft"]},
+        "targetId": {"type": "string"},
+        "decision": {"enum": ["select_claim", "accept", "edit", "reject"]},
+        "selectedClaimId": {"type": ["string", "null"]},
+        "actor": {"type": "string"},
+        "reason": {"type": "string"},
+        "at": {"type": "string"},
+        "evidenceIds": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

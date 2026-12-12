@@ -13,10 +13,10 @@ Folder: `contracts/core/`. It comes first, because all four streams build agains
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | ⬜ | Karim L (main session) | `experiment` | |
-| Fixtures: Felix's 14 later-date OC lines (answer key for stream 1) | ⬜ | Karim L (main session) | `experiment` | |
+| JSON schema for `Claim`, `Evidence`, `Conflict`, `Decision` | ✅ | Karim L (main session) | `main` | `contracts/core/schema.json` + `types.ts`; check with `validate.py` |
+| Fixtures: 3 located examples (OC price, handwritten 8,000, 24,000 under stamp) | ✅ | Karim L (main session) | `main` | `fixtures/located-examples.json`: stream 2's acceptance test |
+| Fixtures: conflicts `SHP-2026-04234` and PO `4500318980` | ✅ | Karim L (main session) | `main` | `fixtures/conflicts.json` + `decisions.json` |
+| Fixtures: the 3 later-date OC lines (answer key for stream 1) | ✅ | Karim L (main session) | `main` | `fixtures/oc-later-than-sap.json`. The earlier "14" was a matching bug (material instead of PO line) |
 
 ## 1. Extraction + experiments
 
@@ -24,12 +24,12 @@ Folder: `experiments/extraction/`, then the code moves to `backend/core/extracti
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Research: best OpenAI-based tools for extraction + source location | ⬜ | extraction-experiments session | | |
-| Price monitoring: cost per document / page / model, running total vs. budget | ⬜ | extraction-experiments session | | |
-| Experiment: models and configuration, scored on the answer key | ⬜ | extraction-experiments session | | |
-| Pick a winner; write the decision with its numbers | ⬜ | | | |
-| Extractor: OCs → claims with quote | ⬜ | | | |
-| Extractor: contracts + scans → claims with quote | ⬜ | | | |
+| Research: best OpenAI-based tools for extraction + source location | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | Table in experiments/extraction/RESULTS.md. Cloud parsers (LlamaExtract, Reducto, Landing AI, Azure/Google) upload to third parties: not used. OpenAI file_search citations have no page or offset. |
+| Price monitoring: cost per document / page / model, running total vs. budget | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | `experiments/extraction/costlog.py` → `tracked(client.responses.create, file=, task=, ...)`; shared log ~/.2ko/openai_costs.jsonl; prices in `openai_prices.json` (verified 12 Dec). Experiments spent $1.49. |
+| Experiment: models and configuration, scored on the answer key | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | 4 models × quote/ids/pdf/ocrtext × detail × prompt, on 19→297 OCs, 60 scans, 2 image-only contracts. Answer key: 3 later-date OC lines (3/3, 0 false). |
+| Pick a winner; write the decision with its numbers | ✅ | extraction-experiments | `claude/extraction-experiments-f10741` | **gpt-5.6-luna, effort none, value+quote → local locator v2 (script-first OCR) + quote–value check.** 99.9% on all 297 OCs, 100% on 60 scans and contracts, 100% boxes. All documents ≈ $0.19. Output validates as contracts/core Claims. |
+| Extractor: OCs → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
+| Extractor: contracts + scans → claims with quote | 🔧 | extraction-experiments | `claude/extraction-experiments-f10741` | `backend/core/extraction/` |
 
 ## 2. Tracing index
 
@@ -60,6 +60,9 @@ Folder: `frontend/`.
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
+| Design: look, UX rules, components + clickable prototype | ✅ | Karim L (design session) | `experiment` | `design/DESIGN.md` + `design/prototype/index.html` (real W51 cases; render pages locally first). Build the screens below from it |
+| Design: colour palette + visual language for change / conflict / stale / decide / decided | 🔧 | design-palette | `claude/design-palette-395d6a` | 3–4 options side by side in `design/palettes/index.html`, tokens in `PALETTES.md` |
+| Design: timeline UX for shortage matching (3–4 directions, research, recommendation) | 🔧 | design-ux | `claude/design-ux-57e310` | `design/ux/index.html` (switch between directions), `RESEARCH.md`, `OPTIONS.md` |
 | Approval card (claim, highlighted evidence, action, approve/edit/reject) | ⬜ | | | |
 | `EvidenceViewer` (page + overlay, or a table row) | ⬜ | | | |
 | Felix: conflicts side by side | ⬜ | | | |

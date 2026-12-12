@@ -1,0 +1,30 @@
+{
+  "decisions": [
+    {
+      "id": "dec:cnf:shipment:SHP-2026-04234:status:1",
+      "targetType": "conflict",
+      "targetId": "cnf:shipment:SHP-2026-04234:status",
+      "decision": "select_claim",
+      "selectedClaimId": "clm:shipment:SHP-2026-04234:status:erp",
+      "actor": "Raj Patel",
+      "reason": "Raj by email, 11 Dec: \"the carrier is right\"; tracker is stale",
+      "at": "2026-12-11T22:58:00+01:00",
+      "evidenceIds": [
+        "ev:754a8a558a01:r2"
+      ]
+    },
+    {
+      "id": "dec:cnf:po_line:4500318980/1:date:1",
+      "targetType": "conflict",
+      "targetId": "cnf:po_line:4500318980/1:date",
+      "decision": "select_claim",
+      "selectedClaimId": "clm:po_line:4500318980/1:date:oc",
+      "actor": "Felix Brunner",
+      "reason": "Felix by email, 11 Dec: the OC is the current promise; SAP is stale",
+      "at": "2026-12-11T22:58:00+01:00",
+      "evidenceIds": [
+        "ev:361f58237bab:p1:0.7988,0.1613"
+      ]
+    }
+  ]
+}

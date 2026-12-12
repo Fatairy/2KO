@@ -1,0 +1,323 @@
+{
+  "evidence": [
+    {
+      "id": "ev:7d9df32266bc:r557",
+      "sourceType": "csv",
+      "file": "acme/erp/purchase_orders_2025H2-2026.csv",
+      "fileHash": "sha256:7d9df32266bc22ba4b0222609d1e8d0b341aad340fa442a631f5ba5fd281f1dc",
+      "locator": {
+        "kind": "table_row",
+        "sheet": null,
+        "row": 557,
+        "column": "promised_date"
+      },
+      "excerpt": "po_number=4500318980; po_line=1; material_id=CMP-ECP-001; promised_date=2027-01-25; status=open",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:361f58237bab:p1:0.7988,0.1613",
+      "sourceType": "pdf_text",
+      "file": "suppliers/SUP-0010_Hwaseong_Electronics/order_confirmations/OA26312573_4500318980.pdf",
+      "fileHash": "sha256:361f58237bab6f43cd8adb592d4a7eb3cc36aeaa74d15a30b462388e6f188e15",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.7988,
+          0.1613,
+          0.8718,
+          0.1714
+        ],
+        "method": "pdf-text-layer"
+      },
+      "excerpt": "2027-02-01",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:7d9df32266bc:r154",
+      "sourceType": "csv",
+      "file": "acme/erp/purchase_orders_2025H2-2026.csv",
+      "fileHash": "sha256:7d9df32266bc22ba4b0222609d1e8d0b341aad340fa442a631f5ba5fd281f1dc",
+      "locator": {
+        "kind": "table_row",
+        "sheet": null,
+        "row": 154,
+        "column": "promised_date"
+      },
+      "excerpt": "po_number=4500318726; po_line=1; material_id=CMP-ECP-001; promised_date=2026-01-05; status=delivered",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:12c62d59e798:p1:0.7988,0.2028",
+      "sourceType": "pdf_text",
+      "file": "suppliers/SUP-0011_Boise_Semi/order_confirmations/OA25451443_4500318726.pdf",
+      "fileHash": "sha256:12c62d59e798166816e95a0068211af4553c85019bbcfc444961883e2ae8300a",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.7988,
+          0.2028,
+          0.8718,
+          0.2167
+        ],
+        "method": "pdf-text-layer"
+      },
+      "excerpt": "2026-01-19",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:7d9df32266bc:r300",
+      "sourceType": "csv",
+      "file": "acme/erp/purchase_orders_2025H2-2026.csv",
+      "fileHash": "sha256:7d9df32266bc22ba4b0222609d1e8d0b341aad340fa442a631f5ba5fd281f1dc",
+      "locator": {
+        "kind": "table_row",
+        "sheet": null,
+        "row": 300,
+        "column": "promised_date"
+      },
+      "excerpt": "po_number=4500318822; po_line=1; material_id=CMP-ECP-009; promised_date=2026-05-11; status=delivered",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    },
+    {
+      "id": "ev:c952aeb497f2:p1:0.7988,0.1725",
+      "sourceType": "pdf_text",
+      "file": "suppliers/SUP-0028_Karton_Nowak/order_confirmations/OA26467474_4500318822.pdf",
+      "fileHash": "sha256:c952aeb497f2f4b92222b675e032980e9d8b13495bb50bca20b4fa02fa30e812",
+      "locator": {
+        "kind": "page_box",
+        "page": 1,
+        "bbox": [
+          0.7988,
+          0.1725,
+          0.8718,
+          0.1864
+        ],
+        "method": "pdf-text-layer"
+      },
+      "excerpt": "2026-05-18",
+      "observedAt": null,
+      "capturedAt": "2026-12-12T00:00:00+01:00",
+      "origin": "source"
+    }
+  ],
+  "claims": [
+    {
+      "id": "clm:po_line:4500318980/1:date:sap",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "value": "2027-01-25",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "promised",
+      "quote": "2027-01-25",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r557"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "SAP promised date; PO status open"
+    },
+    {
+      "id": "clm:po_line:4500318980/1:date:oc",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "value": "2027-02-01",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "confirmed",
+      "quote": "2027-02-01",
+      "evidenceIds": [
+        "ev:361f58237bab:p1:0.7988,0.1613"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "supplier OC 'Confirmed' column"
+    },
+    {
+      "id": "clm:po_line:4500318726/1:date:sap",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318726/1"
+      },
+      "field": "date",
+      "value": "2026-01-05",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "promised",
+      "quote": "2026-01-05",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r154"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "SAP promised date; PO status delivered"
+    },
+    {
+      "id": "clm:po_line:4500318726/1:date:oc",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318726/1"
+      },
+      "field": "date",
+      "value": "2026-01-19",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "confirmed",
+      "quote": "2026-01-19",
+      "evidenceIds": [
+        "ev:12c62d59e798:p1:0.7988,0.2028"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "supplier OC 'Confirmed' column"
+    },
+    {
+      "id": "clm:po_line:4500318822/1:date:sap",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318822/1"
+      },
+      "field": "date",
+      "value": "2026-05-11",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "promised",
+      "quote": "2026-05-11",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r300"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "SAP promised date; PO status delivered"
+    },
+    {
+      "id": "clm:po_line:4500318822/1:date:oc",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318822/1"
+      },
+      "field": "date",
+      "value": "2026-05-18",
+      "valueType": "date",
+      "unit": null,
+      "milestone": "confirmed",
+      "quote": "2026-05-18",
+      "evidenceIds": [
+        "ev:c952aeb497f2:p1:0.7988,0.1725"
+      ],
+      "extractedBy": {
+        "method": "deterministic",
+        "model": null,
+        "promptVersion": null,
+        "costUsd": null
+      },
+      "verification": "disputed",
+      "meaning": "supplier OC 'Confirmed' column"
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "cnf:po_line:4500318980/1:date",
+      "kind": "date",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318980/1"
+      },
+      "field": "date",
+      "claimIds": [
+        "clm:po_line:4500318980/1:date:sap",
+        "clm:po_line:4500318980/1:date:oc"
+      ],
+      "status": "open",
+      "selectedClaimId": null,
+      "reason": "SAP promised 2027-01-25; OC confirms 2027-02-01",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r557",
+        "ev:361f58237bab:p1:0.7988,0.1613"
+      ]
+    },
+    {
+      "id": "cnf:po_line:4500318726/1:date",
+      "kind": "date",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318726/1"
+      },
+      "field": "date",
+      "claimIds": [
+        "clm:po_line:4500318726/1:date:sap",
+        "clm:po_line:4500318726/1:date:oc"
+      ],
+      "status": "open",
+      "selectedClaimId": null,
+      "reason": "SAP promised 2026-01-05; OC confirms 2026-01-19",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r154",
+        "ev:12c62d59e798:p1:0.7988,0.2028"
+      ]
+    },
+    {
+      "id": "cnf:po_line:4500318822/1:date",
+      "kind": "date",
+      "subject": {
+        "type": "po_line",
+        "id": "4500318822/1"
+      },
+      "field": "date",
+      "claimIds": [
+        "clm:po_line:4500318822/1:date:sap",
+        "clm:po_line:4500318822/1:date:oc"
+      ],
+      "status": "open",
+      "selectedClaimId": null,
+      "reason": "SAP promised 2026-05-11; OC confirms 2026-05-18",
+      "evidenceIds": [
+        "ev:7d9df32266bc:r300",
+        "ev:c952aeb497f2:p1:0.7988,0.1725"
+      ]
+    }
+  ]
+}
