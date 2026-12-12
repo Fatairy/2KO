@@ -10,14 +10,12 @@
 When you **start**, **finish** or get **blocked** on a task:
 1. Edit its row in `TASKS.md`: set Status (✅ built · 🔧 in dev · ⬜ not started · ⛔ blocked), Who (your session's short name or the person), Branch, and a short Note (blocker, PR, file, result).
 2. Add a row if you take on a task that isn't listed. Never delete someone else's row.
-3. Push the status to `main` right away, as its own commit that touches only `TASKS.md`:
+3. Do steps 1–2 in the **status checkout**, not on your branch, so status always lands on `main`:
    ```bash
-   git fetch origin && git stash && git checkout main && git pull --rebase origin main
-   git stash pop   # or re-apply your TASKS.md edit on main
-   git add TASKS.md && git commit -m "status: <stream> <task> -> <status>" && git push origin main
+   scripts/status.sh open                      # pulls main, prints the TASKS.md path to edit (../2KO-status/TASKS.md)
+   scripts/status.sh push "status: <stream> <task> -> <status>"   # commits only TASKS.md to main and pushes
    ```
-   If you work in a worktree on your own branch, make the status commit on `main` from the main checkout or with `git worktree`. Keep code on your branch, and keep only status on `main`.
-   If the push is rejected, pull with rebase and push again. Never force-push.
+   It works from any branch or worktree. Keep code on your own branch; only status goes to `main`. If the push still fails, resolve it in `../2KO-status` and never force-push.
 
 ## Rules
 
