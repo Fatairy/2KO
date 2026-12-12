@@ -9,9 +9,9 @@ Agreed with Karim on 12 Dec. Each part has two bars on one day axis:
 - **What to look at** (right column): a bell when the part has a problem, red/amber/grey by severity, with the number of open decisions. Hovering it names the first problem ("First problem: Fri 18 · 5,600 depend on 04287") and lists what to look at, by decide-by. It is not shown when the part is covered.
 - **Shipments & issues** (on demand, under the supply): each delivery's steps on one line (booked → dispatch ? → dock) and the stock issues. For whoever handles shipments; hidden otherwise.
 - **Pegging rule:** certain supply fills the days first, in arrival order; an unconfirmed delivery only fills what nothing certain can. Disputed stock counts as unconfirmed.
-- **Decisions** open the same panel from the right (sources side by side, highlight in the original, approve / edit / reject). Approving a status conflict turns that delivery certain and the days green.
+- **Decisions** open a slim panel from the right: who decides and by when, one headline, the sources side by side (click one to see it highlighted in the original), one effect line in the timeline's colours, and the action with approve / edit / reject. The longer summary, record numbers, reason and history sit under Details; rejecting without a new reason opens Details. On a narrow screen the original stacks under the card. Approving a status conflict turns that delivery certain and the days green. (The effect lines are written by hand from the projection for now.)
 
-Earlier pages are kept in [`versions/`](versions/README.md) (v1–v6); a copy goes there before each change. The four directions are also in [`directions.html`](directions.html); the analysis below is about them.
+Earlier pages are kept in [`versions/`](versions/README.md) (v1–v7); a copy goes there before each change. The four directions are also in [`directions.html`](directions.html); the analysis below is about them.
 
 ---
 
