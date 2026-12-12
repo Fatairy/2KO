@@ -1030,7 +1030,43 @@ def apply_review_decision(conn: sqlite3.Connection, erp: Erp, update_id: str, de
                                       (fresh["subject"]["type"], fresh["subject"]["id"], field, str(value), update_id, u["evidence_ids_json"], now_iso()))
         conn.execute("INSERT INTO loop_events(case_id, type, actor, at, detail_json) VALUES (?,?,?,?,?)",
                      (u["case_id"], f"update_{decision}ed", actor, now_iso(), json.dumps({"updateId": update_id, "reason": reason})))
+        if decision == "accept":
+            _settle_conflicts(conn, fresh["subject"], fresh["after"], json.loads(u["before_json"]), actor=actor, update_id=update_id)
     return u["case_id"]
+
+
+DATE_FIELDS = {"confirmed_date": "date", "eta": "date"}
+
+
+def _settle_conflicts(conn: sqlite3.Connection, subject: dict[str, Any], after: dict[str, Any], before: dict[str, Any], *,
+                      actor: str, update_id: str) -> None:
+    """An accepted supplier reply also decides the open claim conflict on the same field (Karim, 12 Dec).
+
+    The conflict's own claim with the accepted value is selected, so the decision points at a source already
+    in the conflict; the reply's evidence stays on the loop update. No matching claim: the conflict stays open.
+    Runs inside the caller's write transaction.
+    """
+    try:
+        rows = conn.execute("SELECT id, field, claim_ids_json FROM claim_conflicts WHERE active = 1 AND status IN ('open', 'reopened') "
+                            "AND subject_type = ? AND subject_id = ?", (subject["type"], subject["id"])).fetchall()
+    except sqlite3.OperationalError:  # no claim tables in this database
+        return
+    at = now_iso()
+    for field, value in after.items():
+        cfield = DATE_FIELDS.get(field)
+        if not cfield:
+            continue
+        for r in (x for x in rows if x["field"] == cfield):
+            ids = json.loads(r["claim_ids_json"])
+            marks = ",".join("?" * len(ids))
+            pick = next((c["id"] for c in conn.execute(f"SELECT id, value_json FROM claims WHERE id IN ({marks})", ids)
+                         if str(json.loads(c["value_json"]))[:10] == str(value)[:10]), None)
+            if not pick:
+                continue
+            why = f"Supplier reply accepted ({update_id}): {field.replace('_', ' ')} {before.get(field)} -> {value}"
+            conn.execute("INSERT INTO decisions(case_id, target_type, target_id, decision, selected_claim_id, actor, reason, created_at) "
+                         "VALUES (NULL, 'conflict', ?, 'select_status', ?, ?, ?, ?)", (r["id"], pick, actor, why, at))
+            conn.execute("UPDATE claim_conflicts SET status = 'decided', selected_claim_id = ?, updated_at = ? WHERE id = ?", (pick, at, r["id"]))
 
 
 # ------------------------------------------------------------------ routes

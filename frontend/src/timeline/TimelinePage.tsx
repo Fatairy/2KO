@@ -211,7 +211,8 @@ function buildIssues(b: Board, conflicts: ClaimConflict[]): Issue[] {
       if (ship) seen.add(`${m}|${ship}`);
     }
   }
-  for (const lc of b.loopCases.filter((x) => b.listed.includes(x.id))) {
+  const carried = new Set(out.filter((x) => x.kind === 'conflict' && x.caseId).map((x) => x.caseId));
+  for (const lc of b.loopCases.filter((x) => b.listed.includes(x.id) && !carried.has(x.id))) {
     const m = String(lc.facts.material ?? '');
     const ship = lc.kind === 'shipment_eta' ? String(lc.facts.shipment) : null;
     for (const mid of materialsOf(m).filter((x) => b.supply.some((s) => s.materialId === x))) {
@@ -266,7 +267,8 @@ export function TimelinePage({ view, list, materialId }: {
   const [allParts, setAllParts] = useState(false);
   const [board, setBoard] = useState<Board | null>(boardCache);
   const [error, setError] = useState<string | null>(null);
-  const { conflicts } = useClaimConflicts();
+  const [rev, setRev] = useState(0);
+  const { conflicts } = useClaimConflicts(rev);
   const [pump, setPump] = useState(() => view === 'pumps'
     ? new URLSearchParams(window.location.hash.split('?')[1]).get('pump') : null);
   const [alloc, setAlloc] = useState<Record<string, string>>({});
@@ -274,7 +276,6 @@ export function TimelinePage({ view, list, materialId }: {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const stuck = useRef<Issue | null>(null);
 
-  const [rev, setRev] = useState(0);
   const reload = useCallback(async () => {
     try {
       pumpCache.clear();
@@ -291,6 +292,19 @@ export function TimelinePage({ view, list, materialId }: {
   }, []);
   useEffect(() => {
     void reload();
+  }, [reload]);
+  // A supplier reply is read by the backend every minute; reload the board when the mail state changes.
+  const mailSig = useRef<string | null>(null);
+  useEffect(() => {
+    const t = window.setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const sig = JSON.stringify(await loopApi.mailState());
+        if (mailSig.current !== null && sig !== mailSig.current) void reload();
+        mailSig.current = sig;
+      } catch { /* the next pass retries */ }
+    }, 20000);
+    return () => window.clearInterval(t);
   }, [reload]);
 
   const issues = useMemo(() => (board ? buildIssues(board, conflicts ?? []) : []), [board, conflicts]);
