@@ -114,7 +114,7 @@ Owner: B's area (Chaser + Reply Reader). Agree with Omar and Karim E before merg
 
 | Task | Status | Who | Branch | Notes |
 |---|---|---|---|---|
-| Port supplier loop onto MCP mail adapter | 🔧 | supplier-loop (E) | `cp-e-loop-mcp` | `supplier-loop` conflicts with `main` |
+| Port supplier loop onto MCP mail adapter | 🔧 | supplier-loop (E) | `cp-e-loop-mcp` | backend ported, 213 tests green; decision card UI next |
 | `documents` + `claims` tables; load extractor claims into SQLite | 🔧 | cp-a | claude/cp-a-claims-evidence-5ba8ee | checkpoint A |
 | Evidence endpoint: page/scan box + email sentence | 🔧 | cp-a | claude/cp-a-claims-evidence-5ba8ee | checkpoint A; contract in design v1.6 |
 | Conflicts over claims (OC vs SAP, tracker vs ERP, scan vs GR, small print) | ⬜ | cp-c-conflicts (C) | `cp-c-conflicts` | |
