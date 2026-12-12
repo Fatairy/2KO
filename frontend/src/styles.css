@@ -300,12 +300,6 @@ a:hover {
   color: var(--demo-ink);
 }
 
-.mode-live {
-  background: var(--ok-tint);
-  border-color: var(--ok-rule);
-  color: var(--ok-ink);
-}
-
 .page:focus {
   outline: none;
 }

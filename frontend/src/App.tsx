@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CaseList } from './api';
-import { errorText, formatStampShort, plantName, weekOfCaseId } from './format';
+import { errorText } from './format';
 import { LineBoard } from './QueuePage';
 import { ShipmentsPage } from './ShipmentsPage';
 import { ContactsPage } from './ContactsPage';
@@ -93,6 +93,9 @@ function Shell() {
   const [list, setList] = useState<CaseList | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [liveVersion, setLiveVersion] = useState(0);
+  const [updatePending, setUpdatePending] = useState(false);
+  const listRequest = useRef(0);
   const [role, setRole] = useRole();
 
   // The fixed dock stays reachable even at the bottom of a long list.
@@ -128,10 +131,14 @@ function Shell() {
   }, []);
 
   const loadList = useCallback(async () => {
+    const request = ++listRequest.current;
     try {
-      setList(await api.listCases());
+      const next = await api.listCases();
+      if (request !== listRequest.current) return;
+      setList(next);
       setListError(null);
     } catch (err) {
+      if (request !== listRequest.current) return;
       setListError(errorText(err));
     }
     setTick((n) => n + 1);
@@ -141,9 +148,52 @@ function Shell() {
     void loadList();
   }, [loadList]);
 
+  // The scheduled job is the only automatic writer. Tabs just watch the live snapshot.
+  useEffect(() => {
+    if (list?.mode !== 'live') return;
+    let disposed = false;
+    let checking = false;
+    const check = async () => {
+      if (checking || document.hidden) return;
+      const request = listRequest.current;
+      checking = true;
+      try {
+        const next = await api.listCases();
+        if (disposed || request !== listRequest.current || next.mode !== 'live') return;
+        const changed = next.snapshotId !== list.snapshotId;
+        // Preserve unsaved reviews, drafts, allocation previews and open evidence.
+        const reviewing = route.actions || document.querySelector(
+          '.tlm-drawer.on, .source-panel.is-open, [role="dialog"]:not([hidden]), .tlm-pp .notice, ' +
+          'main input:focus, main [aria-busy="true"]'
+        ) || Array.from(document.querySelectorAll<HTMLTextAreaElement>('main textarea')).some(
+          field => field.value && field.getClientRects().length > 0
+        );
+        setUpdatePending(changed && Boolean(reviewing));
+        if (changed && reviewing) return;
+        if (changed) setLiveVersion(v => v + 1);
+        if (changed || next.lastRefresh?.attemptedAt !== list.lastRefresh?.attemptedAt) {
+          setList(next);
+          setListError(null);
+        }
+      } catch {
+        // A temporary disconnect should leave the current forecast available.
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(check, 20_000);
+    document.addEventListener('visibilitychange', check);
+    if (updatePending) void check();
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [list, route, updatePending]);
+
   const { details, detailsLoaded } = useDetails(list, tick);
   const counts = countsOf(list, details);
-  const { conflicts: claimConflicts } = useClaimConflicts();
+  const { conflicts: claimConflicts } = useClaimConflicts(liveVersion);
   const morePages = RECORDS;
   const badge: Partial<Record<Page, { n: number; tone: string }>> = {
     parts: { n: counts.atRisk, tone: 'is-short' },
@@ -153,8 +203,6 @@ function Shell() {
     conflicts: { n: (claimConflicts ?? []).filter(c => isOpen(c) && c.facts.history !== true).length, tone: 'is-warn' },
   };
   const mode = list?.mode ?? null;
-  const plant = list?.cases[0] ? plantName(list.cases[0].plant) : 'Hamburg plant';
-  const week = list?.cases[0] ? weekOfCaseId(list.cases[0].id) : null;
   const navLink = (page: Page) => {
     const active = route.page === page;
     const b = badge[page];
@@ -267,18 +315,10 @@ function Shell() {
           <span className="profile-name">{ROLES[role].name}</span>
         </a>
       </header>
-      <div className="plant-context">
-        <span>{plant}</span>
-        {week && <span>Week {week}</span>}
-        <span>{list?.asOf ? `Data from ${formatStampShort(list.asOf)}` : list ? 'No plant data yet' : 'Loading…'}</span>
-        <div className="nav-mode">
-          {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
-          {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
-          {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
-          <span className="mode-note">Nothing is sent or changed without your approval.</span>
-        </div>
-      </div>
-      <main id="main" className="page" tabIndex={-1}>{body}</main>
+      {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
+      {mode === 'fixture' && <span className="mode-chip">Read-only</span>}
+      {updatePending && <p className="notice" role="status">New forecast available. Finish your review to see the update.</p>}
+      <main key={liveVersion} id="main" className="page" tabIndex={-1}>{body}</main>
     </div>
   );
 }
