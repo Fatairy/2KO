@@ -53,6 +53,20 @@ export function useClaimConflicts(tick = 0): { conflicts: ClaimConflict[] | null
   return { conflicts, error };
 }
 
+/** Decide a conflict from anywhere (timeline drawer, conflicts page) and update the shared list. */
+export async function decideConflict(conflict: ClaimConflict, side: ConflictSide): Promise<ClaimConflict> {
+  try {
+    const next = await api.decideClaimConflict(conflict.id, {
+      selectedClaimId: side.claimId, reason: `Use the ${side.label} value: ${showValue(side)}`, expectedStatus: conflict.status,
+    });
+    put(next);
+    return next;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) void loadAll(true);
+    throw err;
+  }
+}
+
 export const isOpen = (c: ClaimConflict) => c.status === 'open' || c.status === 'reopened';
 const isHistory = (c: ClaimConflict) => c.facts.history === true;
 
@@ -94,7 +108,7 @@ function showValue(side: ConflictSide): string {
 }
 
 /** The word on the big button: SAP, ERP, tracker or supplier. */
-function shortName(side: ConflictSide): string {
+export function shortName(side: ConflictSide): string {
   if (side.role === 'supplier') return 'supplier';
   const first = side.label.split(' ')[0];
   return first === 'Tracker' ? 'tracker' : first;

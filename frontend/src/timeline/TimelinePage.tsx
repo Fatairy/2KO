@@ -18,7 +18,7 @@ import { PumpDetails } from '../PumpsPage';
 import { EvidenceViewer } from '../evidence/EvidenceViewer';
 import { describeError } from '../format';
 import { loopApi, type LoopCase, type LoopCaseSummary, type MailStateInfo } from '../loopApi';
-import { isOpen, useClaimConflicts } from '../claimConflicts';
+import { decideConflict, isOpen, shortName, useClaimConflicts } from '../claimConflicts';
 import { SourceIcon, SupplyLegend } from './SupplyBar';
 
 // The shortage timeline (design/ux v13, Karim: "this is the main feature"). On top, the pump runway: how many
@@ -1142,13 +1142,48 @@ function Card({ issue, part, lc, setEv, ev, onChanged, setMailView, preview, onP
       ) : issue.caseId ? (
         <LoopAction caseId={issue.caseId} lc={lc} onChanged={onChanged} setMailView={setMailView} setEv={setEv} />
       ) : issue.conflict ? (
-        <div className="tlm-act">
-          <a className="tlm-cta" href={`#/conflicts/${encodeURIComponent(issue.conflict.id)}`}>Decide which is right</a>
-        </div>
+        <ConflictAction conflict={issue.conflict} onChanged={onChanged} />
       ) : (
         <p className="tlm-faint">Supplier mail is not available on this server.</p>
       )}
     </>
+  );
+}
+
+function ConflictAction({ conflict, onChanged }: { conflict: ClaimConflict; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const order = conflict.sides.find((s) => s.role === 'order') ?? conflict.sides[0];
+  const supplier = conflict.sides.find((s) => s.role === 'supplier') ?? conflict.sides[1];
+  if (!order || !supplier) return null;
+  const choose = async (side: typeof order) => {
+    setBusy(true); setErr(null);
+    try {
+      await decideConflict(conflict, side);
+      setDone(side.label);
+      await onChanged();
+    } catch (e) {
+      setErr(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (done) {
+    return (
+      <div className="tlm-act">
+        <p className="tlm-eff"><span className="tlm-sw ok" />✓ {done} value kept · <a href={`#/conflicts/${encodeURIComponent(conflict.id)}`}>history</a></p>
+      </div>
+    );
+  }
+  return (
+    <div className="tlm-act">
+      <div className="tlm-btns">
+        <button type="button" className="tlm-cta" disabled={busy} onClick={() => void choose(order)}>Use {shortName(order)} value</button>
+        <button type="button" className="tlm-cta" disabled={busy} onClick={() => void choose(supplier)}>Use {shortName(supplier)} value</button>
+      </div>
+      {err && <p className="tlm-faint" role="alert">{err}</p>}
+    </div>
   );
 }
 
