@@ -86,6 +86,7 @@ Folder: `frontend/`.
 | Floating app navigation | ✅ | parts-ui | `ui/parts-view` | Sticky navy top navigation and mobile dock. Build, 10 views at 15 sizes, More, keyboard dismissal and scroll reset passed. |
 | Harbour glass UI | ✅ | parts-ui | `ui/parts-view` | Frosted controls and panes, water backdrop, reduced transparency. Build, light/dark desktop and mobile checks passed. |
 | Dim glass background | ✅ | parts-ui | `ui/parts-view` | Muted slate backdrop, checked light desktop and dark mobile. Build passed. |
+| Integrate Harbour UI | 🔧 | parts-ui | `ui/parts-view` | Merge with current main, verify Timeline, Pumps, evidence and workflow. |
 | Clara: rule-check findings | ⬜ | | | |
 
 ## 5. Clara's rule check (later, needs 1 + 2)
