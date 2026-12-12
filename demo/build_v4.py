@@ -27,7 +27,7 @@ VOICES = {
             "and 'SAP' as S-A-P."),
 }
 NARRATOR = "ash"
-TEMPO = {"ash": 1.12, "verse": 1.0}   # the narrator a little brisker than the TTS default (pitch kept)
+OLD_VO = OLD.parent / "vo"   # the old promo's own clean voice lines, t1.wav .. t14.wav (ash, its pace)
 HOOK_CUT = 16.9   # the hook's voice ends at 16.55; PROCUREMENT starts fading at 17.0
 LEAD, TAIL = 0.35, 0.55  # silence before and after each line
 MAX_SPEED = 1.35  # the most a screen clip is sped up to fit its line
@@ -36,11 +36,11 @@ MAX_SPEED = 1.35  # the most a screen clip is sped up to fit its line
 SEGMENTS = [
     ([("hook", HOOK_CUT - 0.05, HOOK_CUT)], "I'll leave you with my colleague.", "verse"),
     ([("old", 0.0, 6.27)], "Every morning starts the same way: detective work."),
-    ([("old", 6.27, 13.87)], "Buyers spend two hours cross-checking SAP, their inbox, and PDF order confirmations."),
-    ([("old", 13.87, 21.48)], "Logistics planners spend ninety minutes copying carrier ETAs into spreadsheet version thirty-eight."),
-    ([("old", 21.48, 31.85)], "Monday's shortage meeting is ninety minutes of six Excel files. As one Head of Procurement told us: I pay negotiators to be secretaries."),
-    ([("old", 31.85, 44.25)], "Because nobody owns the hand-over between a supplier's email, a carrier update, and the assembly line, shortages show up on Friday morning, when it's already too late."),
-    ([("old", 44.25, 52.0)], "Meet Keel: the proof-backed operations workspace that keeps every part above zero."),
+    ([("old", 6.27, 13.87)], "Buyers spend two hours cross-checking SAP, their inbox, and PDF order confirmations.", "old:2"),
+    ([("old", 13.87, 21.48)], "Logistics planners spend ninety minutes copying carrier ETAs into spreadsheet version thirty-eight.", "old:3"),
+    ([("old", 21.48, 31.85)], "Monday's shortage meeting is ninety minutes of six Excel files. As one Head of Procurement told us: I pay negotiators to be secretaries.", "old:4"),
+    ([("old", 31.85, 44.25)], "Because nobody owns the hand-over between a supplier's email, a carrier update, and the assembly line, shortages show up on Friday morning, when it's already too late.", "old:5"),
+    ([("old", 44.25, 52.0)], "Meet Keel: the proof-backed operations workspace that keeps every part above zero.", "old:6"),
     ([("p1b", 0.0, 11.0)], "Everything in one place: SAP, trackers, confirmations and mail, on one line per part. All green, except one: pump housings, Wednesday the twenty-third."),
     ([("pillar1", 1.0, 18.8)], "Nothing hidden. Ten days out, Keel shows why: the week hangs on one shipment, at port with no dock date. And it shows where that comes from: the exact SAP row."),
     ([("p1b", 16.5, 19.0), ("p1b", 25.0, 33.4)], "One click, and Keel drafts the mail to the supplier. Nothing leaves until you press Approve and send."),
@@ -48,12 +48,12 @@ SEGMENTS = [
     ([("p2", 23.5, 40.8)], "Even mistakes on paper: SAP booked eighty thousand, the delivery note says eight. You decide, and Keel records who, when and why."),
     ([("p3", 0.0, 11.6)], "Hundreds of documents, and every number is traceable: click it, and you see the row or the line it came from. No claim without proof."),
     # What to do next: the old promo's approval loop (draft, approve, reply, before/after, decision)
-    ([("old", 97.0, 112.4)], "And every person we interviewed drew the same line: software can prepare the work, but a person presses the button. Keel drafts the supplier chase with the exact order, quantity, and dock date—and waits at one clear approval gate."),
-    ([("old", 112.4, 129.0)], "Nothing leaves until the buyer clicks Approve and send. When the supplier replies by email, Keel reads it automatically, parses the new delivery beside the original message, and previews the before-and-after forecast on one chart."),
-    ([("old", 129.0, 136.6)], "One final approval lifts the week back above zero and saves who decided, when, and why."),
+    ([("old", 97.0, 112.4)], "And every person we interviewed drew the same line: software can prepare the work, but a person presses the button. Keel drafts the supplier chase with the exact order, quantity, and dock date—and waits at one clear approval gate.", "old:10"),
+    ([("old", 112.4, 129.0)], "Nothing leaves until the buyer clicks Approve and send. When the supplier replies by email, Keel reads it automatically, parses the new delivery beside the original message, and previews the before-and-after forecast on one chart.", "old:11"),
+    ([("old", 129.0, 136.6)], "One final approval lifts the week back above zero and saves who decided, when, and why.", "old:12"),
     # The rest of the product, quickly: Shipments, Contacts with live Gmail threads, History, dark mode
-    ([("old", 136.6, 155.6)], "Across Shipments, disputed carrier milestones are flagged automatically. Contacts keeps live Gmail threads next to every order. History gives quality and IT a complete audit trail\u2014and every role can switch cleanly between Harbour Mist and low-glare Dark Mode."),
-    ([("old", 156.0, 165.4)], "Every number backed by proof. Every move approved by you. Keel: keep every part above zero."),
+    ([("old", 136.6, 155.6)], "Across Shipments, disputed carrier milestones are flagged automatically. Contacts keeps live Gmail threads next to every order. History gives quality and IT a complete audit trail\u2014and every role can switch cleanly between Harbour Mist and low-glare Dark Mode.", "old:13"),
+    ([("old", 156.0, 165.4)], "Every number backed by proof. Every move approved by you. Keel: keep every part above zero.", "old:14"),
 ]
 
 
@@ -76,6 +76,8 @@ def load_env():
 
 
 def voice(text: str, who: str = NARRATOR) -> Path:
+    if who.startswith("old:"):   # the old promo's recording of this line
+        return OLD_VO / f"t{who[4:]}.wav"
     instructions = VOICES[who]
     path = VO / f"{hashlib.sha1(f'{who}|{instructions}|{text}'.encode()).hexdigest()[:12]}.wav"
     if not path.exists():
@@ -94,7 +96,7 @@ def src(name):
 
 def segment(i, pieces, text, who=NARRATOR) -> Path:
     vo = voice(text, who)
-    said = max(LEAD + duration(vo) / TEMPO[who] + TAIL, 2.0)
+    said = max(LEAD + duration(vo) + TAIL, 2.0)
     pics = sum(b - a for _, a, b in pieces)
     speed = min(max(pics / said, 1.0), MAX_SPEED)   # a long clip plays a bit faster to meet its line...
     total = max(said, pics / speed)                 # ...and what is still longer runs on after the line
@@ -108,7 +110,7 @@ def segment(i, pieces, text, who=NARRATOR) -> Path:
     n = len(pieces)
     hold = max(0.0, total - pics / speed)
     vcat = "".join(f"[v{k}]" for k in range(n)) + f"concat=n={n}:v=1:a=0,setpts=PTS/{speed:.4f},fps=30,tpad=stop_mode=clone:stop_duration={hold:.3f},trim=0:{total:.3f}[v]"
-    audio = f"[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,atempo={TEMPO[who]},adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad,atrim=0:{total:.3f}[a]"
+    audio = f"[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-18:TP=-2:LRA=7,aresample=48000,adelay={int(LEAD*1000)}|{int(LEAD*1000)},apad,atrim=0:{total:.3f}[a]"
     run("ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", str(vo),
         "-filter_complex", ";".join(chains + [vcat, audio]), "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-b:a", "192k", "-r", "30", str(out))

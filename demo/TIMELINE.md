@@ -56,3 +56,4 @@ Text status: ✅ we have it (old promo, `~/Downloads/promo/vo/lines.txt`) · ✏
 - Added back the old promo's "What to do next" loop (old 1:37–2:17, lines 10–12): the drafted chase, Approve & send, the reply read automatically, before/after forecast, the final approval.
 - No background music; soft effects after the hook. Length 3:34.
 - Added back the old features montage (old 2:17–2:36: Shipments, Contacts with live Gmail threads, History, dark mode) before the end card. The ash narrator runs at 1.12× so the tail moves faster. Length 3:35.
+- Lines the old promo already had now use its own recordings (`~/Downloads/promo/vo/t2–t6, t10–t14.wav`) at their original pace; no speed-up. New lines (the hand-over, line 1, the pillar lines) are new TTS. Every line is evened out to the same loudness. Length 3:40.
