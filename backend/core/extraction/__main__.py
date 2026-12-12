@@ -18,7 +18,7 @@ def main():
     ap = argparse.ArgumentParser(prog="python -I backend/core/extraction/cli.py")
     ap.add_argument("files", nargs="*", help="paths relative to ACME_DATA_DIR")
     ap.add_argument("--all", action="store_true")
-    ap.add_argument("--only", choices=["oc", "scan", "contract"])
+    ap.add_argument("--only", choices=list(X.KINDS))
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=8)

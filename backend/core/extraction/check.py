@@ -7,6 +7,8 @@
    reproduced: same subject, field and value, and an evidence box with IoU >= 0.5 against the fixture box.
 3. Felix's answer key: comparing the extracted OC dates with SAP promised_date gives exactly the lines in
    contracts/core/fixtures/oc-later-than-sap.json (checked when every OC was extracted).
+4. Completeness (completeness.py): on the hand-labelled set, at least 95% of the facts Acme's people need are
+   claims with the right value, and nothing the page doesn't state is claimed. Skipped without the labels file.
 """
 import csv, json, pathlib, sys
 
@@ -68,6 +70,19 @@ def run(path):
         fails += not ok
     else:
         print(f"[SKIP] OC dates later than SAP: {len(oc_files)} of {n_ocs} OCs in the bundle")
+
+    # 4. completeness on the labelled set
+    from . import completeness
+    import contextlib, io
+    with contextlib.redirect_stdout(io.StringIO()):
+        r = completeness.run(None, verbose=False)
+    if r is None:
+        print(f"[SKIP] completeness: no labels at {completeness.LABELS}")
+    else:
+        ok = r["found"] >= 0.95 * r["total"] and r["invented"] == 0
+        print(f"[{'OK' if ok else 'FAIL'}] completeness: {r['found']}/{r['total']} labelled facts found ({r['found'] / r['total']:.1%}), "
+              f"{r['wrong']} wrong, {r['missing']} missing, {r['invented']} invented (details: cli.py completeness)")
+        fails += not ok
     return 1 if fails else 0
 
 

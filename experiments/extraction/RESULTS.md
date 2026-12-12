@@ -141,6 +141,24 @@ file ──hash──► cached? ─yes─► claims
 | PyMuPDF4LLM / LiteParse / Marker / MinerU / Unstructured (local) | layout, word/line boxes | partly (Tesseract / Surya / Paddle) | nobody | not needed: PyMuPDF + Apple Vision already give exact boxes |
 | LlamaExtract, Reducto, Landing AI ADE, Unstract LLMWhisperer, Azure DI, Google Document AI | values + page + boxes per field | yes | **third parties** | **not used**: Acme data may only go to OpenAI. Needs Karim's yes. Azure/Google are the production option off-Mac |
 
+## Completeness (12 Dec, after the experiments)
+
+The runs above score only the fields we asked for, and those are complete: 523/523 OC lines and 68/68 scan lines, with no invented lines. They don't show whether we extract every fact Acme's people need. We asked them (Felix, Nils, Raj, Clara, Maren; replies in `Karim/clients/`), labelled 29 documents of every kind by reading them (335 facts, plus 8 facts the page doesn't state), and measured.
+
+| | Fixed fields only (s1-v2) | Fields + `facts` list by topic (s1-v4) |
+|---|---|---|
+| Labelled facts found | 96/335 (29%) | 332/335 (99.1%) |
+| Invented (claimed but not on the page) | 0/8 | 0/8 |
+| OC, scan, contract values on the answer key | 100% | 100% (no regression) |
+| Cost for every document once | $0.14 | $0.22 |
+
+The 3 misses are model misreads (a PO with an extra 0; "Nordhay" for Nordhav, twice). Each is flagged unverified for a person. Over the whole bundle:
+- all 56 Boise EXW/DDP footnotes are claims;
+- all 69 drawing revisions are claims;
+- all 23 RECEIVED stamps are claims, with correct dates once a dotted date is read as day.month.year.
+
+Method, the per-type table and the coverage audit: [`backend/core/extraction/README.md`](../../backend/core/extraction/README.md#completeness). Run `python -I backend/core/extraction/cli.py completeness`.
+
 ## Not tested, and limits
 
 - **`gpt-6-luna`** (half luna's price) isn't available to our key. Re-run `matrix.sh` with it when it is.

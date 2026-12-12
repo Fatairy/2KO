@@ -39,8 +39,12 @@ def readings(token):
     return out
 
 
+DATEISH = re.compile(r"\s*\d{1,4}[./-]\d{1,2}[./-]\d{1,4}\s*")
+
+
 def is_numeric(s):
-    return bool(re.fullmatch(r"\s*\d[\d\s.,':]*\s*", str(s)))
+    """A number to match as a number; dates like 08.12.2026 or 2026/11/02 are matched as text."""
+    return bool(re.fullmatch(r"\s*\d[\d\s.,':]*\s*", str(s))) and not DATEISH.fullmatch(str(s))
 
 
 def number_spans(text, target):
@@ -183,6 +187,24 @@ def _find_ocr(path, needle, anchor):
     return hits
 
 
+def _find_fuzzy(path, needle):
+    """OCR only: the line closest to `needle` (handwriting, 'YimazD.' for 'Yilmaz D.'). Ratio >= 0.75."""
+    import difflib
+    n = re.sub(r"\W", "", str(needle)).lower()
+    if len(n) < 4:
+        return []
+    best, hit = 0.0, None
+    for l in layout_lines(path):
+        t = re.sub(r"\W", "", l["text"]).lower()
+        for cand in {t, t[-len(n) - 2:], t[:len(n) + 2]}:
+            r = difflib.SequenceMatcher(None, n, cand).ratio()
+            if r > best:
+                best, hit = r, l
+    if best < 0.75:
+        return []
+    return [dict(page=hit["page"], bbox=hit["bbox"], text=hit["text"], method="apple-vision-ocr", ocr_conf=hit["conf"], _line=hit)]
+
+
 def find(path, needle, anchor=None):
     fn = _find_pdf if is_text_pdf(path) else _find_ocr
     return (fn(path, needle, anchor) if anchor else []) or fn(path, needle, None)
@@ -220,9 +242,17 @@ def locate(path, quote, value=None, anchor=None):
             hits = find(path, re.findall(r"\d{6,}", quote)[0], anchor)
     if not hits and value not in (None, ""):
         hits, how = find(path, value, anchor), "value"
+    if not hits and quote and len(quote) > 40 and not is_text_pdf(path):  # a clause that wraps over OCR lines
+        words = re.findall(r"\S+", quote)
+        for n in (8, 6, 4):
+            hits, how = find(path, " ".join(words[:n]), None), "quote-start"
+            if hits:
+                break
+    if not hits and not is_text_pdf(path):  # handwriting and OCR slips: closest line, a person confirms
+        hits, how = _find_fuzzy(path, quote or value), "fuzzy"
     if not hits:
         return None
-    hit = _narrow(path, hits[0], value) if how == "quote" else hits[0]
+    hit = _narrow(path, hits[0], value) if how == "quote" else hits[0]  # how: quote | value | quote-start | fuzzy
     hit = {k: v for k, v in hit.items() if not k.startswith("_")}
     hit["bbox"] = [round(min(1.0, max(0.0, v)), 4) for v in hit["bbox"]]
     hit["how"] = how
