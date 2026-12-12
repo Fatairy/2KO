@@ -203,9 +203,21 @@
 .records .data-table td:first-child { min-width: 155px; }
 .records .data-table td:has(.btn) { text-align: right; white-space: nowrap; }
 .records .table-scroll:focus-visible { outline-offset: -3px; }
+.emails-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.emails-search { flex: 1 1 15rem; min-width: 0; max-width: 30rem; }
+.emails-search > span { font-weight: 600; }
+.records .data-table .emails-supplier { background: var(--mist); }
+.records .data-table .emails-supplier th { border-top: 1px solid var(--rule); }
 @container records (max-width: 810px) {
   .records .data-table, .records .data-table :is(thead, tbody, tr, td) { display: block; }
-  .records th:not([aria-sort]) {
+  .records th:not([aria-sort]):not([scope="rowgroup"]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -216,6 +228,8 @@
   .records th[aria-sort] { display: block; }
   .records tbody tr { padding: 10px 16px; }
   .records tbody tr + tr { border-top: 1px solid var(--rule); }
+  .records .data-table .emails-supplier { padding: 0; }
+  .records .data-table .emails-supplier th { display: block; padding-block: 10px; }
   .records .data-table tbody td {
     position: relative;
     padding: 6px 0;

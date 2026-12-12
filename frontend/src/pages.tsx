@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, type CaseDetail, type CaseList, type MailStatus } from './api';
+import { api, type CaseDetail, type CaseList, type SupplierContact, type MailStatus } from './api';
 import { Badge, MailIcon, SourcesProvider, TableScroll } from './components';
 import { SupplierDecisions } from './decisions';
 import { PumpsHomeCard } from './PumpsPage';
@@ -455,14 +455,40 @@ function MailFreshness() {
 
 const LOOP_HREF = '#/home'; // supplier-loop decisions live on Home ("Supplier decisions")
 
+function recipientAddress(recipient: string): string {
+  return (/<([^<>]+)>/.exec(recipient)?.[1] ?? recipient).trim().toLowerCase();
+}
+
 export function EmailsPage({ list, details }: { list: CaseList | null; details: Map<string, CaseDetail> }) {
   const loopMail = useLoopMail();
+  const [contacts, setContacts] = useState<SupplierContact[]>([]);
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    let active = true;
+    void api.contacts().then(({ contacts: directory }) => {
+      if (active) setContacts(directory);
+    }, () => {
+      // Existing case emails can still be grouped by recipient if the directory is unavailable.
+    });
+    return () => { active = false; };
+  }, []);
+
+  const [bySupplier, setBySupplier] = useState(true);
   if (!list || details.size === 0) return <Loading list={list} />;
-  type Row = { key: string; waiting: boolean; at: number; cells: ReactNode };
+  const directory = new Map(contacts.map((c) => [recipientAddress(c.email), c]));
+  function metadata(recipient: string, subject: string, reference: string, company?: string | null) {
+    const address = recipientAddress(recipient);
+    const contact = directory.get(address);
+    const supplier = contact?.company || company || address || 'Unknown supplier';
+    const searchText = [supplier, contact?.name, recipient, subject, reference].join(' ').toLowerCase();
+    return { supplier, searchText };
+  }
+  type Row = { supplier: string; searchText: string; key: string; waiting: boolean; at: number; cells: ReactNode };
   const rows: Row[] = [...details.values()].flatMap((d) =>
     d.drafts.map((x) => {
       const send = d.recordedSends.find((s) => s.draftId === x.id) ?? null;
       return {
+        ...metadata(x.recipient, x.subject, [x.chaseReference, x.poLineId, poLabel(x.poLineId), partName(d)].join(' ')),
         key: x.id,
         waiting: x.state === 'draft',
         at: when(send?.sentAt ?? send?.approvedAt),
@@ -491,6 +517,7 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
   );
   for (const m of loopMail.sends) {
     rows.push({
+      ...metadata(m.recipient, m.subject, m.title, m.supplier),
       key: `loop-${m.id}`,
       waiting: false,
       at: when(m.sentAt),
@@ -515,17 +542,42 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
   }
   // Drafts waiting for approval first, then the newest email first.
   rows.sort((a, b) => Number(b.waiting) - Number(a.waiting) || b.at - a.at);
+  const query = search.trim().toLowerCase();
+  const grouped = new Map<string, Row[]>();
+  for (const row of rows) {
+    if (!row.searchText.includes(query)) continue;
+    const group = bySupplier ? row.supplier : '';
+    if (!grouped.has(group)) grouped.set(group, []);
+    grouped.get(group)!.push(row);
+  }
+  const groups = [...grouped].sort(([a], [b]) => a.localeCompare(b));
   return (
     <>
       <PageHead title="Emails" lead="Review supplier drafts before sending. Pending approvals appear first; new emails from the team mailbox appear within a minute." />
       <MailFreshness />
       <section className="panel records">
+        <div className="emails-toolbar">
+          <label className="field-block emails-search">
+            <span>Search emails</span>
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Supplier, recipient, subject or PO" />
+          </label>
+          <label className="field-block">
+            <span>Order</span>
+            <select value={bySupplier ? 'supplier' : 'recent'} onChange={(e) => setBySupplier(e.target.value === 'supplier')}>
+              <option value="supplier">Supplier A–Z</option>
+              <option value="recent">Newest first</option>
+            </select>
+          </label>
+          <a className="btn small-btn" href="#/contacts">Supplier contacts</a>
+        </div>
         {rows.length === 0 ? (
           <div className="empty">
             <p className="empty-title">No emails yet</p>
             <p className="muted">Choose a part to draft your first supplier email.</p>
             <a className="btn primary" href="#/parts">Open parts</a>
           </div>
+        ) : groups.length === 0 ? (
+          <p className="empty" role="status">No emails match your search</p>
         ) : (
           <TableScroll label="Emails">
             <table className="data-table">
@@ -541,11 +593,12 @@ export function EmailsPage({ list, details }: { list: CaseList | null; details: 
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.key}>{r.cells}</tr>
-                ))}
-              </tbody>
+              {groups.map(([name, messages]) => (
+                <tbody key={name}>
+                  {bySupplier && <tr className="emails-supplier"><th scope="rowgroup" colSpan={6}>{name}</th></tr>}
+                  {messages.map((r) => <tr key={r.key}>{r.cells}</tr>)}
+                </tbody>
+              ))}
             </table>
           </TableScroll>
         )}
