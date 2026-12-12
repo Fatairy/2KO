@@ -140,7 +140,9 @@ def compute(
     if not plant_stock:
         raise ValueError(f"no stock snapshot rows for plant {plant}")
     stock_date = max(date.fromisoformat(s["snapshot_date"]) for s in plant_stock)
-    stock_cut = datetime.combine(stock_date, time(23, 59, 59))
+    timed = [s["snapshot_at"] for s in plant_stock if s["snapshot_date"] == stock_date.isoformat() and s.get("snapshot_at")]
+    # A timed snapshot cuts at its time; a date-only snapshot cuts at the end of its date.
+    stock_cut = datetime.fromisoformat(max(timed)) if timed else datetime.combine(stock_date, time(23, 59, 59))
     shipment_times = [
         datetime.fromisoformat(s["updated_at"]["value"])
         for s in inputs["shipments"]
@@ -246,6 +248,37 @@ def compute(
             "detail": f"{unattributed} goods receipt(s) have no PO number or line; they reduce no PO balance",
         })
 
+    # Receipts after the stock cut are stock inflows, counted once per receipt number.
+    # A receipt dated before the cut is already in stock. A same-day receipt cannot be
+    # ordered against the cut, so it gets no credit and is flagged.
+    receipt_groups: dict[str, list[dict[str, Any]]] = {}
+    for gr in inputs["receipts"]:
+        if gr["plant"] == plant and gr.get("gr_date"):
+            receipt_groups.setdefault(gr["gr_number"], []).append(gr)
+    receipt_credit: dict[str, dict[str, Any]] = {}
+    for gr_number, rows in sorted(receipt_groups.items()):
+        quantities = {r["qty_received"] for r in rows}
+        first = rows[0]
+        gr_day = date.fromisoformat(first["gr_date"])
+        if gr_day < stock_date:
+            continue
+        if len(quantities) > 1:
+            diagnostics.append({"kind": "receipt_conflict",
+                                "detail": f"receipt {gr_number} has conflicting quantities; withheld until a corrected refresh"})
+            continue
+        if gr_day == stock_date:
+            diagnostics.append({"kind": "same_day_receipt",
+                                "detail": f"receipt {gr_number} is dated on the stock date; no stock credit until the cut is known"})
+            continue
+        receipt_credit[gr_number] = {
+            "material_id": first["material_id"],
+            "po_key": (first["po_number"], first["po_line"]) if first["po_number"] and first["po_line"] else None,
+            "gr_date": first["gr_date"],
+            "qty": first["qty_received"],
+            "row": first["row"],
+        }
+    link_by_receipt = {l["receiptId"]: l for l in inputs.get("receipt_links", [])}
+
     # Shipment and Inbound join: the W51 Inbound reference set decides what can credit supply.
     inbound_by_ref: dict[str, list[dict[str, Any]]] = {}
     for row in inputs["inbound"]:
@@ -305,6 +338,22 @@ def compute(
                 "evidence_ids": ev_ids,
                 "promised": po["promised_date"],
             }
+
+    # Unlinked post-cut receipts withhold their PO line's installment until attributable evidence
+    # says which quantity was fulfilled. A valid link (same PO line and material) lifts the hold.
+    lines_held: set[tuple[str, str]] = set()
+    for gr_number, rec in receipt_credit.items():
+        if rec["po_key"] is None:
+            continue
+        link = link_by_receipt.get(gr_number)
+        if link and link.get("installmentId", "").split("#")[0] in allocations:
+            target = allocations[link["installmentId"].split("#")[0]]
+            if target["po_key"] == rec["po_key"] and target["material_id"] == rec["material_id"]:
+                continue
+        lines_held.add(rec["po_key"])
+    for aid, alloc in allocations.items():
+        if alloc["po_key"] in lines_held and alloc["excluded_reason"] is None:
+            alloc["excluded_reason"] = "unlinked receipt on this PO line: installment attribution unresolved, withheld"
 
     # Budget per PO line: eligible allocations may not exceed the open balance.
     eligible_by_line: dict[tuple[str, str], list[str]] = {}
@@ -384,6 +433,24 @@ def compute(
             working_inst.setdefault(mat, []).append(rec)
             alloc["reviewed"] = False
             alloc["unconfirmed"] = 0
+
+    # Post-cut receipts enter both projections as stock inflows, dated by the receipt day
+    # (date-only, so they count at the next cutoff).
+    for gr_number, rec in receipt_credit.items():
+        inst = {
+            "id": f"receipt:{gr_number}",
+            "allocation_id": f"receipt:{gr_number}",
+            "shipment_id": None,
+            "po_line_id": f"{rec['po_key'][0]}/{rec['po_key'][1]}" if rec["po_key"] else None,
+            "dock_eta": rec["gr_date"],
+            "timed": False,
+            "quantity": rec["qty"],
+            "reviewed": False,
+            "overdue": False,
+            "evidence_ids": [ev.add("goods_receipt", rec["row"], f"goods receipt {gr_number}: {rec['qty']} units on {rec['gr_date']}, after the stock cut")],
+        }
+        working_inst.setdefault(rec["material_id"], []).append(inst)
+        delay_inst.setdefault(rec["material_id"], []).append({**inst, "id": inst["id"]})
 
     # 7. Shipment status conflicts (tracker vs export) ----------------------------------
     tracker_by_ship = {t["shipment_id"]: t for t in inputs["tracker"] if t["shipment_id"]}
@@ -489,7 +556,12 @@ def compute(
                     cut = max(cut, first_sim)
                     in_horizon = plan_start <= cut.date() <= plan_end
                     status = "credited" if in_horizon else "scheduled"
-                    reason = "reviewed commitment" if rec["reviewed"] else "booked dock arrival in the working projection"
+                    if rec["reviewed"]:
+                        reason = "reviewed commitment"
+                    elif rec["id"].startswith("receipt:"):
+                        reason = "goods receipt after the stock cut"
+                    else:
+                        reason = "booked dock arrival in the working projection"
                     cdate = cut.date().isoformat() if in_horizon else None
                 credited.append({
                     "id": rec["id"], "allocationId": rec["allocation_id"], "poLineId": rec["po_line_id"],

@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import glob
 import hashlib
+import json
 import re
 from datetime import date, datetime
 from pathlib import Path
@@ -190,7 +191,8 @@ def required_paths(data_dir: Path, plan_file: str) -> list[Path]:
 
 def build_manifest(data_dir: Path, plan_file: str) -> list[dict[str, Any]]:
     manifest = []
-    for path in required_paths(data_dir, plan_file):
+    optional = [data_dir / "acme/erp/receipt_installment_links.json"]  # synthetic normalised fixture, when present
+    for path in [*required_paths(data_dir, plan_file), *[p for p in optional if p.exists()]]:
         if not path.exists():
             raise SourceError("missing_source", f"required file missing: {_rel(data_dir, path) if path.is_absolute() and data_dir in path.parents else path.name}")
         manifest.append({"path": _rel(data_dir, path), "sha256": _sha256(path), "size": path.stat().st_size})
@@ -297,17 +299,19 @@ def load_inputs(
             "row": f"acme/master/bom.csv:{row['_row']}",
         })
 
-    stock = [
-        {
+    stock = []
+    for row in stock_rows:
+        snapshot_date = _date(row["snapshot_date"])
+        snapshot_time = _str(row.get("snapshot_time"))  # optional HH:MM; absent means end of day
+        stock.append({
             "site": row["site"].strip(),
             "material_id": row["material_id"].strip(),
             "batch": row["batch"].strip(),
             "quantity": _int(row["quantity"], f"stock {row['material_id']}"),
-            "snapshot_date": _date(row["snapshot_date"]),
+            "snapshot_date": snapshot_date,
+            "snapshot_at": f"{snapshot_date}T{snapshot_time}:00" if snapshot_time else None,
             "row": f"acme/erp/stock_snapshot.csv:{row['_row']}",
-        }
-        for row in stock_rows
-    ]
+        })
 
     pos = [
         {
@@ -390,8 +394,12 @@ def load_inputs(
         for row in component_rows
     }
 
+    links_path = acme / "erp/receipt_installment_links.json"
+    receipt_links = json.loads(links_path.read_text(encoding="utf-8")) if links_path.exists() else []
+
     return {
         "plant": plant,
+        "receipt_links": receipt_links,
         "plan_start": plan_start,
         "plan_end": plan_end,
         "workweek": list(workweek),

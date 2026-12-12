@@ -80,7 +80,7 @@ class PortalClient:
         dest.write_bytes(resp.content)
 
 
-def fetch_snapshot(settings) -> dict[str, Any]:
+def fetch_snapshot(settings, transport: Any = None) -> dict[str, Any]:
     """Stage a complete snapshot from the portal and load it through the local importer."""
     import os
 
@@ -89,7 +89,7 @@ def fetch_snapshot(settings) -> dict[str, Any]:
         raise PortalError("not_configured", "ACME_API_KEY is not set")
     base = os.environ.get("ACME_PORTAL_BASE_URL", DEFAULT_BASE_URL)
     cache = Path(settings.db_path).parent / "portal-cache"
-    client = PortalClient(base, token)
+    client = PortalClient(base, token, transport=transport)
     last_error: PortalError | None = None
     for _attempt in range(2):  # one fresh listing after a checksum mismatch
         try:

@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -89,6 +90,7 @@ class Service:
         # Snapshot evidence is local data in every mode. Mode is shown separately, and only the
         # simulated reply itself carries the replay_fixture origin.
         self.origin = "local_snapshot"
+        self._refresh_lock = threading.Lock()
 
     # ------------------------------------------------------------ reads
 
@@ -374,9 +376,14 @@ class Service:
             raise ApiError(403, "fixture_read_only", "fixture mode is read-only")
         if self.settings.mode == "replay" and source != "local":
             raise ApiError(422, "replay_local_only", "replay supports local import only")
-        if self.settings.mode == "live" and source == "portal":
-            return self._refresh_portal()
-        return self._refresh_local()
+        if not self._refresh_lock.acquire(blocking=False):
+            raise ApiError(409, "refresh_in_progress", "an import is already running; wait for it to finish")
+        try:
+            if self.settings.mode == "live" and source == "portal":
+                return self._refresh_portal()
+            return self._refresh_local()
+        finally:
+            self._refresh_lock.release()
 
     def _refresh_local(self) -> dict[str, Any]:
         attempted = now_iso()
@@ -450,13 +457,13 @@ class Service:
             )
         return {"snapshotId": prior_id, "changedCaseIds": [], "lastRefresh": self.refresh_state()}
 
-    def _refresh_portal(self) -> dict[str, Any]:
+    def _refresh_portal(self, transport: Any = None) -> dict[str, Any]:
         attempted = now_iso()
         prior_id = self._active_snapshot_id()
         from . import portal  # local import keeps the offline path free of network code
 
         try:
-            inputs = portal.fetch_snapshot(self.settings)
+            inputs = portal.fetch_snapshot(self.settings, transport=transport)
         except portal.PortalError as exc:
             return self._record_failure("portal", attempted, prior_id, exc.code)
         except import_acme.SourceError as exc:

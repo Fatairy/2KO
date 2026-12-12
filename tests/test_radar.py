@@ -274,3 +274,78 @@ def test_earlier_tracker_observation_turns_the_conflict_into_history(data_dir):
     rotor = compute(data_dir)["cases"][ROTOR_ID]
     assert rotor["conflicts"] == []
     assert rotor["allocations"][0]["status"] == "excluded"  # ETA, status and quantity are unchanged
+
+
+def write_stock(data_dir: Path, snapshot_date: str, carton_qty: int, snapshot_time: str | None = None) -> None:
+    """Rewrite the plant's stock rows to one date; the carton quantity is set; time is optional."""
+    path = data_dir / "acme/erp/stock_snapshot.csv"
+    rows = list(csv.reader(path.open(encoding="utf-8")))
+    header, body = rows[0], rows[1:]
+    out = []
+    for r in body:
+        r = list(r)
+        r[header.index("snapshot_date")] = snapshot_date
+        if r[header.index("material_id")] == synth.CARTON:
+            r[header.index("quantity")] = str(carton_qty)
+        out.append(r)
+    if snapshot_time is not None:
+        header = [*header, "snapshot_time"]
+        out = [[*r, snapshot_time] for r in out]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([header, *out])
+
+
+def add_receipt(data_dir: Path, gr_number: str, gr_date: str, po: str, line: str, qty: int) -> None:
+    path = data_dir / "acme/erp/goods_receipts.csv"
+    with path.open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerow([gr_number, gr_date, po, line, "SUP-S01", synth.CARTON, synth.PLANT, qty, qty, "DN", "Insp", ""])
+
+
+def test_timed_snapshot_before_the_cutoff_starts_that_day(data_dir):
+    write_stock(data_dir, "2026-12-16", 31000, snapshot_time="05:00")
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["working"]["days"][0]["date"] == "2026-12-16"
+
+
+def test_date_only_snapshot_on_the_same_day_starts_the_next_day(data_dir):
+    write_stock(data_dir, "2026-12-16", 31000)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    assert carton["working"]["days"][0]["date"] == "2026-12-17"
+
+
+def test_unlinked_post_cut_receipt_is_credited_once_and_holds_its_installment(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (37000, 6000)  # 31,000 + the receipt; installment withheld
+    line = [a for a in carton["allocations"] if a["id"].startswith(f"{synth.PO_CARTON}/1@")][0]
+    assert line["status"] == "excluded" and "unlinked receipt" in line["reason"]
+
+
+def test_receipt_already_in_a_refreshed_stock_cut_is_not_counted_again(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    write_stock(data_dir, "2026-12-13", 37000)  # the cut now includes the 6,000
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert monday["opening"] == 37000  # the receipt is in opening stock once; not added again
+    assert monday["inbound"] == 0      # the 14,000 balance is now overdue: its ETA (12 Dec) passed before the 13 Dec cut
+    line = [a for a in carton["allocations"] if a["id"].startswith(f"{synth.PO_CARTON}/1@")][0]
+    assert line["status"] == "excluded" and "overdue" in line["reason"]
+
+
+def test_same_day_receipt_gets_no_credit_and_is_flagged(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-11", synth.PO_CARTON, "1", 6000)
+    out = compute(data_dir)
+    assert any(d["kind"] == "same_day_receipt" for d in out["diagnostics"])
+    monday = days_by_date(out["cases"][CARTON_ID]["working"])["2026-12-14"]
+    assert monday["inbound"] == 14000  # the 14,000 balance only; the same-day receipt adds nothing
+
+
+def test_a_valid_receipt_installment_link_lifts_the_hold(data_dir):
+    add_receipt(data_dir, "GR-3", "2026-12-12", synth.PO_CARTON, "1", 6000)
+    (data_dir / "acme/erp/receipt_installment_links.json").write_text(
+        '[{"receiptId": "GR-3", "installmentId": "' + f"{synth.PO_CARTON}/1@SHP-S-287" + '#booked", "evidenceId": "ev-link"}]',
+        encoding="utf-8")
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (51000, 20000)  # 6,000 receipt + 14,000 installment
