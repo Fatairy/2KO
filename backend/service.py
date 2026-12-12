@@ -495,6 +495,12 @@ class Service:
             raise ApiError(422, "no_supplier_contact", "supplier has no eligible contact address")
         po_number, line = alloc["poLineId"].split("/")
         with write_txn(self.conn):
+            open_draft = self.conn.execute(
+                "SELECT id FROM drafts WHERE case_id = ? AND allocation_id = ? AND state = 'draft'",
+                (case_id, allocation_id),
+            ).fetchone()
+            if open_draft is not None:
+                raise ApiError(409, "open_draft_exists", "an open draft already exists for this allocation; edit or reject it first")
             ref = self._next_chase_reference()
             draft_id = new_id("drf")
             detail = self.conn.execute("SELECT detail_json FROM cases WHERE id = ?", (case_id,)).fetchone()

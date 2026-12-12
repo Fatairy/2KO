@@ -1,0 +1,381 @@
+// Typed client for the 2KO FastAPI backend. Paths are relative to the origin (/api/...),
+// so the same build works behind the Vite dev proxy and when FastAPI serves frontend/dist.
+
+export type Mode = 'fixture' | 'live' | 'replay';
+export type Risk = 'shortage' | 'conditional' | 'unavailable' | 'clear';
+export type ReviewState = 'proposal_pending' | 'conflict_open' | 'none';
+export type RefreshSource = 'local' | 'portal';
+export type RefreshResult = 'updated' | 'unchanged' | 'failed';
+
+export interface RefreshState {
+  source: RefreshSource;
+  result: RefreshResult;
+  attemptedAt: string;
+  lastSuccessfulAt: string | null;
+  errorCode: string | null;
+}
+
+export interface CaseSummary {
+  id: string;
+  materialId: string;
+  plant: string;
+  revision: number;
+  risk: Risk;
+  riskScenario: string | null;
+  unavailableReason: string | null;
+  firstShortDay: string | null;
+  deficitUnits: number | null;
+  affectedLines: string[];
+  nextDockEta: string | null;
+  reviewState: ReviewState;
+}
+
+export interface CaseList {
+  snapshotId: number | null;
+  asOf: string | null;
+  mode: Mode;
+  lastRefresh: RefreshState | null;
+  cases: CaseSummary[];
+}
+
+export interface ForecastDay {
+  date: string;
+  opening: number;
+  inbound: number;
+  demand: number;
+  closing: number;
+  unmet: number;
+  phase: 'prior_projection' | 'active';
+  demandEvidenceIds?: string[];
+  countedInstallmentIds: string[];
+  receiptEvidenceIds?: string[];
+}
+
+export interface CreditedInstallment {
+  id: string;
+  allocationId: string;
+  poLineId?: string;
+  shipmentId?: string | null;
+  dockEta: string;
+  creditedDate: string | null;
+  quantity: number;
+  status: 'credited' | 'scheduled' | 'excluded' | 'superseded' | string;
+  reason: string;
+  evidenceIds: string[];
+}
+
+export interface Forecast {
+  revision?: number;
+  label: string;
+  asOf: string;
+  firstShortDay: string | null;
+  deficitUnits: number;
+  stockBasis: string;
+  stockEvidenceIds?: string[];
+  creditedInstallments: CreditedInstallment[];
+  days: ForecastDay[];
+  demandEvidenceIds?: string[];
+}
+
+export interface Evidence {
+  id: string;
+  sourceType: string;
+  locator: string;
+  excerpt: string;
+  observedAt: string | null;
+  origin: string;
+}
+
+export interface Milestone {
+  id: string;
+  scope: 'po_line' | 'allocation' | 'shipment';
+  poLineId: string | null;
+  shipmentId: string | null;
+  type: string;
+  status: string;
+  date: string | null;
+  time: string | null;
+  quantity: number | null;
+  evidenceIds: string[];
+  source: string;
+  observedAt: string | null;
+}
+
+export interface AllocationInstallment {
+  id: string;
+  dockEta: string;
+  creditedDate: string | null;
+  quantity: number;
+  status: string;
+  reason: string;
+  evidenceIds: string[];
+}
+
+export interface AllocationSummary {
+  id: string;
+  poLineId: string;
+  shipmentId: string | null;
+  quantity: number;
+  unconfirmedUnits: number;
+  status: 'credited' | 'unconfirmed' | 'excluded' | 'disputed' | string;
+  reason: string;
+  evidenceIds: string[];
+  installments: AllocationInstallment[];
+  supplierId?: string;
+  promised?: string | null;
+}
+
+export interface Conflict {
+  id: string;
+  shipmentId: string | null;
+  claimIds: string[];
+  claims: Milestone[];
+  kind: string;
+  status: 'open' | 'selected' | string;
+  selectedClaimId: string | null;
+  reason: string;
+  evidenceIds: string[];
+}
+
+export interface AuditEvent {
+  id: string;
+  type: string;
+  actor: string;
+  at: string;
+  reason: string;
+  targetId: string;
+  beforeProjectionRevision: number | null;
+  afterProjectionRevision: number | null;
+  evidenceIds: string[];
+}
+
+export type DraftState = 'draft' | 'frozen' | 'rejected';
+
+export interface Draft {
+  id: string;
+  caseId: string;
+  allocationId: string;
+  poLineId: string;
+  recipient: string;
+  subject: string;
+  body: string;
+  chaseReference: string;
+  revision: number;
+  state: DraftState;
+  origin: string;
+  evidenceIds: string[];
+  rejectReason: string | null;
+}
+
+export type SendStatus = 'sending' | 'sent' | 'failed' | 'delivery_unknown' | 'simulated';
+
+export interface RecordedSend {
+  id: string;
+  caseId: string;
+  allocationId: string;
+  poLineId: string;
+  draftId: string;
+  draftRevision: number;
+  senderMailbox: string | null;
+  recipient: string;
+  subject: string;
+  body: string;
+  chaseReference: string;
+  approvedAt: string;
+  sentAt: string | null;
+  actor: string;
+  status: SendStatus;
+  providerMessageId: string | null;
+  threadId: string | null;
+  failureReason: string | null;
+}
+
+export interface ProposalAllocation {
+  date: string;
+  time: string | null;
+  quantity: number;
+}
+
+export interface PreviewForecast {
+  working: Forecast | null;
+  comparison: Forecast | null;
+}
+
+export type ProposalSource = 'gmail_metadata' | 'user_attested' | 'replay_fixture';
+export type ProposalState = 'ready' | 'needs_review' | 'accepted' | 'rejected';
+
+export interface Proposal {
+  id: string;
+  baseRevision: number;
+  sendId: string | null;
+  allocationId: string | null;
+  poLineId: string | null;
+  shipmentId: string | null;
+  milestone: string | null;
+  commitment: string | null;
+  source: ProposalSource;
+  sender: string;
+  receivedAt: string;
+  state: ProposalState;
+  allocations: ProposalAllocation[] | null;
+  quote: string | null;
+  body?: string | null;
+  evidenceIds: string[];
+  previewId: string | null;
+  preview: { previewId: string; forecast: PreviewForecast } | null;
+  manualCorrection: unknown | null;
+  reason: string | null;
+}
+
+export interface CaseDetail extends CaseSummary {
+  projectionRevision: number;
+  asOf: string | null;
+  stockCutoff: string | null;
+  working: Forecast | null;
+  priorWorking: Forecast | null;
+  comparison: Forecast | null;
+  milestones: Milestone[];
+  allocations: AllocationSummary[];
+  conflicts: Conflict[];
+  evidence: Evidence[];
+  events: AuditEvent[];
+  drafts: Draft[];
+  recordedSends: RecordedSend[];
+  proposals: Proposal[];
+  lastRefresh: RefreshState | null;
+  snapshotId: number | null;
+  snapshotAsOf: string | null;
+}
+
+export interface RefreshResponse {
+  snapshotId: number | null;
+  changedCaseIds: string[];
+  lastRefresh: RefreshState | null;
+}
+
+export interface ApproveResponse {
+  draft: Draft;
+  send: RecordedSend;
+}
+
+export interface PreviewResponse {
+  previewId: string;
+  forecast: PreviewForecast;
+}
+
+export interface ReviewResponse {
+  event: AuditEvent | null;
+  case: CaseDetail;
+}
+
+export interface SpendSummary {
+  attempts: number;
+  settledUsd: number;
+  reservedUsd: number;
+  ceilingUsd: number;
+}
+
+export type ReplayScenario = 'split' | 'slip';
+
+export interface PreviewRequest {
+  expectedRevision: number;
+  proposalId: string;
+  allocations: ProposalAllocation[];
+  evidenceIds: string[];
+  manualCorrection: null;
+}
+
+export type ReviewRequest =
+  | { expectedRevision: number; reason: string; targetType: 'proposal'; decision: 'accept'; targetId: string; previewId: string; allocations: ProposalAllocation[] }
+  | { expectedRevision: number; reason: string; targetType: 'proposal'; decision: 'reject'; targetId: string }
+  | { expectedRevision: number; reason: string; targetType: 'conflict'; decision: 'select_status'; targetId: string; selectedClaimId: string };
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export class WriteCancelled extends Error {
+  constructor() {
+    super('No operator token was entered, so nothing was changed.');
+    this.name = 'WriteCancelled';
+  }
+}
+
+const enc = (value: string) => encodeURIComponent(value);
+
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown, token?: string): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', 'The local API did not respond. Check that the backend is running on 127.0.0.1:8000.');
+  }
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const err = (data && typeof data === 'object' ? data : {}) as { code?: unknown; message?: unknown };
+    const code = typeof err.code === 'string' ? err.code : `http_${response.status}`;
+    const message = typeof err.message === 'string' ? err.message : response.statusText || 'The request failed.';
+    throw new ApiError(response.status, code, message);
+  }
+  return data as T;
+}
+
+export const api = {
+  listCases: () => request<CaseList>('GET', '/cases'),
+  getCase: (caseId: string) => request<CaseDetail>('GET', `/cases/${enc(caseId)}`),
+  spend: () => request<SpendSummary>('GET', '/spend'),
+
+  refresh: (source: RefreshSource, token: string) =>
+    request<RefreshResponse>('POST', '/data/refresh', { source }, token),
+
+  createDraft: (caseId: string, allocationId: string, token: string) =>
+    request<Draft>('POST', `/cases/${enc(caseId)}/drafts`, { allocationId }, token),
+
+  saveDraft: (draftId: string, expectedRevision: number, subject: string, body: string, token: string) =>
+    request<Draft>('PATCH', `/drafts/${enc(draftId)}`, { expectedRevision, subject, body }, token),
+
+  rejectDraft: (draftId: string, expectedRevision: number, reason: string, token: string) =>
+    request<Draft>('POST', `/drafts/${enc(draftId)}/reject`, { expectedRevision, reason }, token),
+
+  approveDraft: (draftId: string, expectedRevision: number, token: string) =>
+    request<ApproveResponse>('POST', `/drafts/${enc(draftId)}/approve-send`, { expectedRevision }, token),
+
+  reconcileSend: (sendId: string, token: string) =>
+    request<RecordedSend>('POST', `/sends/${enc(sendId)}/reconcile`, undefined, token),
+
+  replayReply: (caseId: string, sendId: string, scenario: ReplayScenario, token: string) =>
+    request<Proposal>('POST', `/cases/${enc(caseId)}/replay-reply`, { sendId, scenario }, token),
+
+  previewReview: (caseId: string, body: PreviewRequest, token: string) =>
+    request<PreviewResponse>('POST', `/cases/${enc(caseId)}/reviews/preview`, body, token),
+
+  submitReview: (caseId: string, body: ReviewRequest, token: string) =>
+    request<ReviewResponse>('POST', `/cases/${enc(caseId)}/reviews`, body, token),
+};

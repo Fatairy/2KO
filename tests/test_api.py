@@ -135,6 +135,15 @@ def test_draft_carries_the_chase_prefix_and_revisions(refreshed):
     assert stale.status_code == 409 and stale.json()["code"] == "stale_revision"
 
 
+def test_only_one_open_draft_per_allocation(refreshed):
+    draft = new_draft(refreshed)
+    second = refreshed.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert second.status_code == 409 and second.json()["code"] == "open_draft_exists"
+    refreshed.post(f"/api/drafts/{draft['id']}/reject", json={"expectedRevision": draft["revision"], "reason": "superseded"}, headers=AUTH)
+    third = refreshed.post(f"/api/cases/{CARTON_ID}/drafts", json={"allocationId": CARTON_ALLOC}, headers=AUTH)
+    assert third.status_code == 200 and third.json()["chaseReference"] == "C-002"
+
+
 def test_approval_sends_once_and_repeats_return_the_same_send(refreshed):
     draft = new_draft(refreshed)
     first = refreshed.post(f"/api/drafts/{draft['id']}/approve-send", json={"expectedRevision": draft["revision"]}, headers=AUTH).json()
