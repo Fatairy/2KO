@@ -53,6 +53,7 @@ When you **start**, **finish** or get **blocked** on a task:
 
 ## Rules
 
+- **Data snapshots: never delete.** Before any portal pull, copy every local file the pull will replace into `Karim/data/snapshots/<YYYY-MM-DD>/` (same relative paths), plus the old `Karim/data/files.json`. Never delete or overwrite an existing snapshot. If that date's folder already exists, use `<YYYY-MM-DD>-2`, and so on. Verify each download's sha256 against the portal listing. Plan section 12 has the details.
 - Raw Acme data stays local: `Karim/data/` and `Karim/.env` (portal token, OpenAI key) are git-ignored. Never commit them, and never print the key.
 - Acme data is for this hackathon only. Don't send it anywhere except OpenAI, and only the fields needed.
 - Every agent action ends in an approval card: an agent prepares, a person approves (plan sections 4 and 8).
