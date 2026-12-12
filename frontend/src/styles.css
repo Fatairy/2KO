@@ -1839,6 +1839,56 @@ textarea:focus-visible {
   max-width: none;
 }
 
+/* Overlay mode (the timeline): an opened source slides in over the page, like the problem drawer,
+   so the timeline keeps its width and position. It sits above that drawer when opened from it. */
+.with-sources.is-overlay,
+.with-sources.is-overlay.has-panel {
+  display: block;
+}
+
+.source-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(17, 24, 39, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+
+.source-scrim.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.with-sources.is-overlay .source-panel,
+.with-sources.is-overlay .source-panel.is-open {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  z-index: 45;
+  width: min(560px, 92vw);
+  max-height: none;
+  margin: 0;
+  overflow: auto;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.1);
+  animation: source-slide-in 0.18s ease;
+}
+
+@keyframes source-slide-in {
+  from { transform: translateX(105%); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .with-sources.is-overlay .source-panel { animation: none; }
+  .source-scrim { transition: none; }
+}
+
 /* Below the wide layout, an opened source sits over the page. */
 @media (max-width: 1359px) {
   .source-panel.is-open {
