@@ -387,3 +387,43 @@ def test_duplicate_stock_lots_give_the_same_result_in_either_row_order(data_dir)
         results.append((carton["risk"], carton["unavailableReason"]))
     assert results[0] == results[1]
     assert results[0][0] == "unavailable"
+
+
+def add_timed_receipt(data_dir: Path, gr_number: str, gr_date: str, receipt_time: str | None, qty: int) -> None:
+    """Append a receipt with no PO line (so it holds no installment) and an optional time."""
+    path = data_dir / "acme/erp/goods_receipts.csv"
+    rows = list(csv.reader(path.open(encoding="utf-8")))
+    header, body = rows[0], rows[1:]
+    if "receipt_time" not in header:
+        header = [*header, "receipt_time"]
+        body = [[*r, ""] for r in body]
+    new = [""] * len(header)
+    for name, value in {"gr_number": gr_number, "gr_date": gr_date, "po_number": "", "po_line": "",
+                        "supplier_id": "SUP-S01", "material_id": synth.CARTON, "plant": synth.PLANT,
+                        "qty_ordered": str(qty), "qty_received": str(qty), "delivery_note": "DN",
+                        "inspector": "Insp", "remark": "", "receipt_time": receipt_time or ""}.items():
+        new[header.index(name)] = value
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([header, *body, new])
+
+
+def test_a_timed_receipt_counts_its_day_and_a_date_only_receipt_counts_the_next_cutoff(data_dir):
+    write_stock(data_dir, "2026-12-11", 0)  # no stock: the receipts are the only supply
+    add_timed_receipt(data_dir, "GR-T", "2026-12-14", "05:00", 10)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    monday = days_by_date(carton["working"])["2026-12-14"]
+    assert (monday["opening"], monday["inbound"]) == (20010, 20010)  # 20,000 booked + the 10 timed before 06:00: both count Monday
+    add_timed_receipt(data_dir, "GR-D", "2026-12-15", None, 4)
+    carton = compute(data_dir)["cases"][CARTON_ID]
+    tuesday = days_by_date(carton["working"])["2026-12-15"]
+    assert tuesday["inbound"] == 0  # date-only Tuesday receipt counts at the next cutoff (Wednesday)
+    assert days_by_date(carton["working"])["2026-12-16"]["inbound"] == 4
+
+
+def test_housing_port_eta_with_a_po_promise_shows_both_and_gives_no_dock_credit(data_dir):
+    rotor = compute(data_dir)["cases"][ROTOR_ID]
+    types = {m["type"]: m for m in rotor["milestones"]}
+    assert types["port_eta"]["date"] == "2026-12-10"
+    assert types["promised"]["date"] == "2026-12-12"
+    assert all(i["status"] != "credited" for a in rotor["allocations"] for i in a["installments"])
+    assert rotor["nextDockEta"] is None

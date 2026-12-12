@@ -333,6 +333,8 @@ def load_inputs(
         {
             "gr_number": row["gr_number"].strip(),
             "gr_date": _date(row["gr_date"]),
+            # Optional receipt time (HH:MM). Without it a receipt counts at the next cutoff after its day.
+            "receipt_at": (f"{_date(row['gr_date'])}T{_str(row.get('receipt_time'))}:00" if _str(row.get("receipt_time")) else None),
             # Blank PO numbers are kept as unattributed receipts; radar reports them as diagnostics.
             "po_number": _str(row["po_number"]),
             "po_line": str(int(row["po_line"])) if _str(row["po_line"]) else None,

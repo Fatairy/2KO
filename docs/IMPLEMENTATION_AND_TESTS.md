@@ -43,8 +43,8 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 
 | Command | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | **92 passed** in about 1.6 s |
-| `… pytest -q tests/test_radar.py` | 32 passed |
+| `.venv/bin/python -m pytest -q` | **94 passed** in about 1.7 s |
+| `… pytest -q tests/test_radar.py` | 35 passed |
 | `… pytest -q tests/test_api.py` | 24 passed |
 | `… pytest -q tests/test_adapters.py` | 15 passed |
 | `… pytest -q tests/test_flows.py` | 14 passed |
@@ -57,7 +57,7 @@ All commands ran from the repository root on macOS (Python 3.13.2, Node 20.18.0,
 | Live portal listing and staged refresh into `.local/portal-live.sqlite` | Passed (section 5) |
 | Browser runs in Chrome against `127.0.0.1:8000` (replay and live) | Completed (section 8) |
 
-Test count by file: radar 32, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 92.
+Test count by file: radar 35, API and workflow 24, flows 14, adapters 15, real-snapshot 7. Total 95.
 
 ## 3. Observed forecast numbers (authorized local snapshot)
 
@@ -87,7 +87,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 | Same snapshot gives the same forecast | Covered | `test_same_snapshot_gives_the_same_forecast` |
 | Booking past its ETA is excluded with a reason | Covered | `test_overdue_booking_is_excluded_with_reason` |
 | Wednesday snapshot before 06:00 starts Wednesday; date-only Wednesday starts Thursday | Covered (timed snapshots read an optional `snapshot_time` column) | `test_timed_snapshot_before_the_cutoff…`, `test_date_only_snapshot_on_the_same_day…` |
-| Zero-stock 10-unit Monday receipt covers Monday; Thursday opens at zero | Not covered | Receipt crediting is covered at 6,000 units, not this example |
+| Zero-stock Monday receipt covers Monday's demand | Covered as a mechanism: a receipt timed before 06:00 counts its day; a date-only receipt counts at the next cutoff. The plan's exact 10-unit numbers are not replicated | `test_a_timed_receipt_counts_its_day_and_a_date_only_receipt_counts_the_next_cutoff` |
 | Thursday shipment-only update with Sunday stock labels Monday as elapsed | Covered | `test_a_later_shipment_update_marks_earlier_days_as_elapsed` |
 
 **Baseline 2: allocation and receipts**
@@ -113,7 +113,7 @@ Status key: **Covered** means a named test or a walkthrough step. **Partial** me
 |---|---|---|
 | ProRotor status conflict queued with both claims; choosing a status changes no supply | Covered | `test_status_conflict_is_attached_…`, `test_selecting_a_status_claim_…`; walkthrough step 4 |
 | Earlier tracker observation time turns the conflict into history; both timestamps traceable | Covered (the supplied tracker has no observation column; the rule reads an optional one) | `test_earlier_tracker_observation_turns_the_conflict_into_history` |
-| Housing port ETA with PO promise yields no dock credit | Partial: the port-only rule is covered; the housing scenario is not in the synthetic data | `test_port_arrival_gives_no_dock_credit` |
+| Housing port ETA with PO promise shows both dates and gives no dock credit | Covered on the synthetic ProRotor-style case | `test_housing_port_eta_with_a_po_promise_…`, `test_port_arrival_gives_no_dock_credit` |
 | Status choice without an attributable PO line uses the same controls | Covered | `test_status_conflict_is_attached_…` (shipment-scoped key) |
 
 **Baseline 4: human review and concurrency**
@@ -258,7 +258,7 @@ SQLite: the file is created on first start at `APP_DB_PATH` and pinned to its mo
 - The receipt-installment link source is an optional normalised fixture; the supplied data has no links.
 - Timed stock snapshots: the supplied stock file is date-only, so the timed cutoff applies only when a team supplies a time.
 - Graphical timeline markers (the daily table carries the same information).
-- Housing ETA scenario in the synthetic data. The zero-stock 10-unit receipt example is not built: the plan's Monday-receipt wording conflicts with its own end-of-day receipt rule, so the team should settle which applies.
+- The plan's exact zero-stock 10-unit numbers are not replicated. The timed-receipt rule covers the mechanism; the team should confirm whether a Monday receipt without a time counts Monday, which the end-of-day rule does not give.
 - Origin matching is exact: `http://127.0.0.1:5173` and `:8000` work; `localhost` origins are refused with 403, by design.
 
 **Behaviour the team should know:**

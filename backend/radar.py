@@ -271,6 +271,7 @@ def compute(
                                 "detail": f"receipt {gr_number} is dated on the stock date; no stock credit until the cut is known"})
             continue
         receipt_credit[gr_number] = {
+            "at": first.get("receipt_at"),
             "material_id": first["material_id"],
             "po_key": (first["po_number"], first["po_line"]) if first["po_number"] and first["po_line"] else None,
             "gr_date": first["gr_date"],
@@ -442,8 +443,8 @@ def compute(
             "allocation_id": f"receipt:{gr_number}",
             "shipment_id": None,
             "po_line_id": f"{rec['po_key'][0]}/{rec['po_key'][1]}" if rec["po_key"] else None,
-            "dock_eta": rec["gr_date"],
-            "timed": False,
+            "dock_eta": rec["at"] or rec["gr_date"],
+            "timed": rec["at"] is not None,
             "quantity": rec["qty"],
             "reviewed": False,
             "overdue": False,
