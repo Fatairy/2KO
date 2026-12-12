@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type CaseList } from './api';
 import { CasePage } from './CasePage';
+import { LoopCasePage, LoopListPage } from './LoopPage';
 import { errorText } from './format';
 import { QueuePage } from './QueuePage';
 import { TokenProvider } from './operatorToken';
 
-type Route = { name: 'queue' } | { name: 'case'; caseId: string };
+type Route = { name: 'queue' } | { name: 'case'; caseId: string } | { name: 'loop' } | { name: 'loopCase'; caseId: string };
 
 /** Hash routing keeps the case open across a reload without needing server rewrites. */
 function parseRoute(hash: string): Route {
+  if (hash === '#/loop') return { name: 'loop' };
+  const loop = /^#\/loop\/(.+)$/.exec(hash);
+  if (loop) {
+    try {
+      return { name: 'loopCase', caseId: decodeURIComponent(loop[1]) };
+    } catch {
+      return { name: 'loop' };
+    }
+  }
   const match = /^#\/cases\/(.+)$/.exec(hash);
   if (match) {
     try {
@@ -76,13 +86,20 @@ function Shell() {
         <a className="brand" href="#/">
           Shortage Radar
         </a>
+        <a className="nav-link" href="#/loop">
+          Supplier loop
+        </a>
         {mode === 'replay' && <span className="mode-chip mode-demo">Demo mode: emails are simulated</span>}
         {mode === 'fixture' && <span className="mode-chip">Read-only: changes are refused</span>}
         {mode === 'live' && <span className="mode-chip mode-live">Live mode</span>}
       </header>
 
       <main id="main" className="page" tabIndex={-1}>
-        {route.name === 'case' ? (
+        {route.name === 'loop' ? (
+          <LoopListPage />
+        ) : route.name === 'loopCase' ? (
+          <LoopCasePage key={route.caseId} caseId={route.caseId} />
+        ) : route.name === 'case' ? (
           <CasePage key={route.caseId} caseId={route.caseId} mode={mode} />
         ) : (
           <QueuePage list={list} listError={listError} mode={mode} onListChanged={loadList} />

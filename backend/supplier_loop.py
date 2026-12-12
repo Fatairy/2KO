@@ -329,10 +329,12 @@ OPTIONS_INSTRUCTIONS = (
     "You help a procurement buyer at Acme's Hamburg plant decide what to do about one supplier case. "
     "Propose 2 to 4 distinct options. Each option states the change it makes, its cost and risk in one or two "
     "sentences, the evidence ids (only from the given evidence list) it relies on, and whether it is the one you "
-    "recommend: exactly one option is recommended. Options with action email_supplier include the email to send "
-    "(English, short, polite, signed with the buyer's name and 'Acme Procurement'), asking the supplier for exactly "
-    "the facts needed to settle the case: a firm date and the quantity. Other actions have email null. Use only the "
-    "facts given; never invent numbers, prices, dates or names. Address the supplier contact by name."
+    "recommend: exactly one option is recommended. Options with action email_supplier include the email to send: "
+    "English, under 120 words, polite, addressed to the supplier contact by name, signed with the buyer's name and "
+    "'Acme Procurement'. The email names the PO line and material, states the discrepancy with both values and where "
+    "each comes from (e.g. 'your order confirmation states ..., our order requests ...'), and asks for exactly what "
+    "settles the case: a firm date and the quantity for that date, and whether a partial quantity could still arrive "
+    "by our date. Other actions have email null. Use only the facts given; never invent numbers, prices, dates or names."
 )
 
 

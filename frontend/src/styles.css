@@ -1568,3 +1568,96 @@ h1,
 .inline-details {
   margin: 0.4rem 0;
 }
+
+/* Supplier loop */
+
+.nav-link {
+  color: inherit;
+  font-weight: 700;
+}
+
+.loop-block {
+  margin: 1.5rem 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.loop-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+}
+
+.loop-option {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.loop-option.recommended {
+  border-color: var(--covered);
+}
+
+.loop-option.chosen {
+  border-color: var(--harbour);
+  background: var(--tint-harbour);
+}
+
+.loop-option-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.loop-mail {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--steel);
+  background: var(--surface);
+  max-width: 75ch;
+}
+
+.loop-mark {
+  background: var(--tint-signal);
+  outline: 2px solid var(--signal);
+  border-radius: 2px;
+  color: inherit;
+}
+
+.loop-mark.focus {
+  background: color-mix(in srgb, var(--signal) 45%, var(--surface));
+  outline-width: 3px;
+}
+
+.loop-changed td {
+  background: var(--tint-covered);
+}
+
+.loop-update {
+  padding: 0.5rem 1rem;
+  border-left: 4px solid var(--signal);
+  margin-bottom: 0.75rem;
+}
+
+.loop-update.accepted {
+  border-left-color: var(--covered);
+}
+
+.loop-update.rejected,
+.loop-update.superseded {
+  border-left-color: var(--rule);
+  opacity: 0.75;
+}
+
+.loop-ev {
+  margin-right: 0.6rem;
+}
+
+.field-block input,
+.field-block textarea {
+  width: 100%;
+  max-width: 75ch;
+  font: inherit;
+}
