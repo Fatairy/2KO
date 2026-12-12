@@ -86,7 +86,9 @@ class Service:
     def __init__(self, conn: sqlite3.Connection, settings: Settings):
         self.conn = conn
         self.settings = settings
-        self.origin = "replay_fixture" if settings.mode == "replay" else "local_snapshot"
+        # Snapshot evidence is local data in every mode. Mode is shown separately, and only the
+        # simulated reply itself carries the replay_fixture origin.
+        self.origin = "local_snapshot"
 
     # ------------------------------------------------------------ reads
 
