@@ -85,6 +85,7 @@ Folder: `frontend/`.
 | Responsive app fit | ✅ | parts-ui | `ui/parts-view` | Adaptive sidebar, compact six-step navigation and laptop layout. Build and 10 views at 13 sizes (320–2560px) passed. |
 | Floating app navigation | ✅ | parts-ui | `ui/parts-view` | Sticky navy top navigation and mobile dock. Build, 10 views at 15 sizes, More, keyboard dismissal and scroll reset passed. |
 | Harbour glass UI | ✅ | parts-ui | `ui/parts-view` | Frosted controls and panes, water backdrop, reduced transparency. Build, light/dark desktop and mobile checks passed. |
+| Harbour update screens | ✅ | parts-ui | `ui/harbour-update` | 3f8664a Timeline, Pumps, Conflicts and supply. Build and six views at five widths passed, including drawer and pump decision at 320px. |
 | Dim glass background | ✅ | parts-ui | `ui/parts-view` | Muted slate backdrop, checked light desktop and dark mobile. Build passed. |
 | Integrate Harbour UI | ✅ | parts-ui | `integrate/harbour-ui` | Merged 0579b9e. Build, replay UI and clean suite (266 passed, 22 skipped) verified. Four local snapshot Pumps failures reproduced on pre-merge main. |
 | Clara: rule-check findings | ⬜ | | | |

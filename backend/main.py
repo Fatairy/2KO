@@ -453,8 +453,36 @@ def _pump_result(settings: Settings, svc: Service | None, allocate: str | None) 
     holds_key = f"holds|{settings.data_dir}|{settings.plant}"
     if holds_key not in _pump_inputs_cache:
         _pump_inputs_cache[holds_key] = pumps.read_holds(settings.data_dir, settings.plant)
-    return pumps.compute(inputs, holds=_pump_inputs_cache[holds_key], allocation=allocation, captured_at=inputs.get("plan_start", ""),
-                         confirmed=_confirmed_arrivals(svc))
+    result = pumps.compute(inputs, holds=_pump_inputs_cache[holds_key], allocation=allocation, captured_at=inputs.get("plan_start", ""),
+                           confirmed=_confirmed_arrivals(svc))
+    _store_pump_evidence(svc, result.get("evidence") or {})
+    return result
+
+
+def _store_pump_evidence(svc: Service | None, records: dict[str, dict[str, Any]]) -> None:
+    """Save the sources the pump and supply pages cite, so every one opens through /api/evidence/{id}.
+
+    pumps.compute builds its own Evidence (PO lines, shipments, BOM rows, notes, ECNs) and only part of it
+    overlaps the case evidence a refresh saves. Only missing ids are written, so a repeat page load writes nothing.
+    IDs come from business keys and content, so an existing row is the same source; it is left as the refresh wrote it.
+    """
+    if svc is None or not records:
+        return
+    ids = list(records)
+    present: set[str] = set()
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        present.update(r[0] for r in svc.conn.execute(
+            f"SELECT id FROM evidence WHERE id IN ({','.join('?' * len(part))})", part))
+    missing = [records[i] for i in ids if i not in present]
+    if not missing:
+        return
+    with write_txn(svc.conn):
+        svc.conn.executemany(
+            "INSERT OR IGNORE INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            [(r["id"], None, r["sourceType"], r["locator"], r["excerpt"], r.get("observedAt"), r["origin"], r["capturedAt"])
+             for r in missing])
 
 
 def _confirmed_arrivals(svc: Service | None) -> dict[str, dict[str, Any]]:

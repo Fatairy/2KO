@@ -554,3 +554,64 @@ def test_two_reviewed_shipments_on_one_po_line_cap_at_the_line_balance_in_previe
     assert allocations[CARTON_ALLOC]["status"] == "credited"
     assert allocations[other]["status"] == "excluded"
     assert allocations[other]["reason"] == "reviewed quantity exceeds the open PO balance"
+
+
+# ---------------------------------------------------------------- pump and supply pages: every source opens
+
+
+def _evidence_ids(payload) -> set[str]:
+    found: set[str] = set()
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in ("evidenceIds", "stockEvidenceIds") and isinstance(v, list):
+                    found.update(x for x in v if isinstance(x, str))
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(payload)
+    return found
+
+
+def test_every_source_on_the_pump_and_supply_pages_opens(refreshed):
+    pages = [refreshed.get("/api/pumps/FG-SYN-1"), refreshed.get("/api/supply"), refreshed.get(f"/api/supply/{synth.CARTON}")]
+    assert all(p.status_code == 200 for p in pages), [p.text for p in pages if p.status_code != 200]
+    ids = set().union(*(_evidence_ids(p.json()) for p in pages))
+    assert ids, "the pages cite their sources"
+    missing = sorted(i for i in ids if refreshed.get(f"/api/evidence/{i}").status_code != 200)
+    assert not missing, f"{len(missing)} of {len(ids)} sources do not open: {missing[:5]}"
+
+
+def test_a_source_that_cites_a_whole_pdf_opens_on_the_page_that_names_it(refreshed, tmp_path, data_dir):
+    import sqlite3
+
+    import fitz  # pymupdf
+
+    rel = "acme/context/engineering_change_TEST.pdf"
+    pdf = fitz.open()
+    pdf.new_page().insert_text((72, 72), "Cover page")
+    pdf.new_page().insert_text((72, 300), "ECN-2026-118: housing revision C from 21 Dec")
+    pdf.save(data_dir / rel)
+    conn = sqlite3.connect(tmp_path / "app.sqlite")
+    with conn:
+        conn.execute("INSERT INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
+                     "VALUES ('ev-pdftest00001', NULL, 'engineering_change', ?, 'ECN-2026-118 CMP-ECP-005: rev C', NULL, 'local_snapshot', '2026-12-12')",
+                     (rel,))
+        conn.execute("INSERT INTO evidence(id, case_id, source_type, locator, excerpt, observed_at, origin, captured_at) "
+                     "VALUES ('ev-pdftest00002', NULL, 'inspection', ?, 'no identifier in this file', NULL, 'local_snapshot', '2026-12-12')",
+                     (rel,))
+    conn.close()
+
+    found = refreshed.get("/api/evidence/ev-pdftest00001")
+    assert found.status_code == 200, found.text
+    loc = found.json()["evidence"]["locator"]
+    assert loc["kind"] == "page_box" and loc["page"] == 2 and loc["method"] == "pdf-text-layer"
+    x0, y0, x1, y1 = loc["bbox"]
+    assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1 and (x1 - x0) < 1
+    assert found.json()["document"]["path"] == rel and found.json()["evidence"]["sourceType"] == "pdf_text"
+
+    whole = refreshed.get("/api/evidence/ev-pdftest00002").json()["evidence"]["locator"]
+    assert (whole["page"], whole["bbox"]) == (1, [0, 0, 1, 1])
